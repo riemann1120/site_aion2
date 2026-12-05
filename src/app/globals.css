@@ -1,26 +1,67 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  /* 底色：aion2hub 式深蓝黑，非纯黑 */
+  --color-abyss: #070b15;
+  --color-abyss-deep: #04070f;
+  --color-surface: #0d1424;
+  --color-surface-2: #141d33;
+
+  /* 描边：极细、低透明度 */
+  --color-line: rgba(148, 163, 199, 0.14);
+
+  /* 品牌金：金属质感（logo / 按钮 / 徽章 / 装饰线） */
+  --color-gold: #d9a93f;
+  --color-gold-soft: #f0c75e;
+  --color-gold-deep: #9a741f;
+
+  /* 功能色 */
+  --color-azure: #58a6e8;
+  --color-ember: #e8703a;
+  --color-violet: #b57be8;
+  --color-jade: #4fc98a;
+
+  /* 文字 */
+  --color-ink: #e8ecf6;
+  --color-ink-dim: #9aa4bd;
+  --color-ink-faint: #5f6a85;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans:
+    var(--font-geist-sans), "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-cinzel), "Songti SC", "STSong", "SimSun", serif;
+  --font-mono:
+    var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-abyss);
+  color: var(--color-ink);
+}
+
+::selection {
+  background: rgba(217, 169, 63, 0.3);
+  color: #fff;
+}
+
+/* 英雄区背景：多层径向光晕（金 + 蓝），呼应 aion2hub 的"深色渐变/噪点"处理 */
+.hero-glow {
+  background:
+    radial-gradient(1100px 480px at 50% -8%, rgba(217, 169, 63, 0.16), transparent 62%),
+    radial-gradient(820px 400px at 82% 14%, rgba(88, 166, 232, 0.1), transparent 60%),
+    radial-gradient(700px 380px at 12% 26%, rgba(181, 123, 232, 0.07), transparent 60%);
+}
+
+/* 金色渐变文字（AION 2 标题） */
+.text-gilt {
+  background: linear-gradient(180deg, #fdf3d7 0%, #f0c75e 46%, #b98a24 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }

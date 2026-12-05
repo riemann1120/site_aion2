@@ -1,0 +1,116 @@
+"use client";
+
+import { useState } from "react";
+import { GoldDiamond, Icon } from "./icons";
+
+const links = [
+  { label: "首页", href: "#top" },
+  { label: "数据库", href: "#database" },
+  { label: "职业", href: "#classes" },
+  { label: "装备", href: "#gear" },
+  { label: "工具", href: "#tools" },
+  { label: "赛季", href: "#season" },
+];
+
+export function Nav() {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <header className="sticky top-0 z-50 px-3 pt-3 md:px-6">
+      <div className="mx-auto max-w-7xl rounded-2xl border border-line bg-abyss/85 px-4 py-2.5 backdrop-blur-md md:px-5">
+        <div className="flex items-center justify-between gap-4">
+          {/* Logo：金色菱形 + 站名 */}
+          <a href="#top" className="flex items-center gap-2.5">
+            <GoldDiamond className="h-2.5 w-2.5" />
+            <span className="leading-tight">
+              <span className="block text-[15px] font-semibold tracking-wide">
+                永恒之塔2
+              </span>
+              <span className="block text-[10px] uppercase tracking-[0.28em] text-gold-soft/80">
+                Aion 2 · 国服资料站
+              </span>
+            </span>
+          </a>
+
+          {/* 桌面导航 */}
+          <nav className="hidden items-center gap-6 lg:flex">
+            {links.map((l) => (
+              <a
+                key={l.href}
+                href={l.href}
+                className="text-sm text-ink-dim transition-colors hover:text-ink"
+              >
+                {l.label}
+              </a>
+            ))}
+          </nav>
+
+          <div className="flex items-center gap-2.5">
+            {/* 搜索（⌘K，呼应 aion2hub） */}
+            <button
+              type="button"
+              className="hidden items-center gap-2 rounded-full border border-line bg-surface/70 px-3.5 py-1.5 text-xs text-ink-dim transition-colors hover:border-gold/40 hover:text-ink sm:flex"
+            >
+              <Icon name="search" className="h-3.5 w-3.5" />
+              <span>搜索</span>
+              <kbd className="rounded border border-line px-1.5 py-px font-mono text-[10px] text-ink-faint">
+                ⌘K
+              </kbd>
+            </button>
+            <button
+              type="button"
+              className="hidden rounded-full border border-gold/40 px-4 py-1.5 text-xs text-gold-soft transition-colors hover:bg-gold/10 md:block"
+            >
+              登录
+            </button>
+            <button
+              type="button"
+              className="hidden rounded-full bg-gold px-4 py-1.5 text-xs font-semibold text-abyss transition-colors hover:bg-gold-soft md:block"
+            >
+              注册
+            </button>
+            {/* 移动端菜单 */}
+            <button
+              type="button"
+              onClick={() => setOpen((v) => !v)}
+              className="rounded-full border border-line p-2 text-ink-dim lg:hidden"
+              aria-label="菜单"
+            >
+              <Icon name={open ? "close" : "menu"} className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* 移动端下拉 */}
+        {open && (
+          <nav className="mt-2 grid gap-1 border-t border-line pt-2 lg:hidden">
+            {links.map((l) => (
+              <a
+                key={l.href}
+                href={l.href}
+                onClick={() => setOpen(false)}
+                className="rounded-lg px-3 py-2 text-sm text-ink-dim hover:bg-surface hover:text-ink"
+              >
+                {l.label}
+              </a>
+            ))}
+            <div className="flex gap-2 px-3 py-2">
+              <button
+                type="button"
+                className="flex-1 rounded-full border border-gold/40 px-4 py-2 text-xs text-gold-soft"
+              >
+                登录
+              </button>
+              <button
+                type="button"
+                className="flex-1 rounded-full bg-gold px-4 py-2 text-xs font-semibold text-abyss"
+              >
+                注册
+              </button>
+            </div>
+          </nav>
+        )}
+      </div>
+    </header>
+  );
+}

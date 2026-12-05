@@ -1,0 +1,74 @@
+import { timeline } from "@/data/content";
+import { SectionTitle } from "./SectionTitle";
+
+const barTone = {
+  ember: "bg-ember/70",
+  azure: "bg-azure/60",
+  gold: "bg-gold/80",
+  "gold-soft": "bg-gold-soft/70",
+} as const;
+
+/** 国服节点与赛季日历（aion2hub SCHEDULE 的 Gantt 行，按计划书排期） */
+export function SeasonSection() {
+  const cols = timeline.months.length;
+  return (
+    <section id="season" className="mx-auto w-full max-w-7xl px-4 py-12 md:px-6">
+      <SectionTitle
+        kicker="Schedule"
+        title="国服节点与赛季日历"
+        desc="跟随官方节奏——封测、预约、公测与赛季，一图看清。"
+        href="#"
+        cta="完整日历"
+      />
+      <div className="rounded-2xl border border-line bg-surface p-5 md:p-7">
+        {/* 月份刻度 */}
+        <div
+          className="grid gap-2 text-[10px] uppercase tracking-wider text-ink-faint"
+          style={{ gridTemplateColumns: `140px repeat(${cols}, 1fr)` }}
+        >
+          <span />
+          {timeline.months.map((m) => (
+            <span key={m} className="text-center">
+              {m}
+            </span>
+          ))}
+        </div>
+        {/* 事件行 */}
+        <div className="mt-3 space-y-3">
+          {timeline.events.map((e) => (
+            <div
+              key={e.name}
+              className="grid items-center gap-2"
+              style={{ gridTemplateColumns: `140px repeat(${cols}, 1fr)` }}
+            >
+              <span className="truncate text-xs text-ink-dim">
+                {e.name}
+                {e.live && (
+                  <span className="ml-2 rounded-full border border-ember/40 bg-ember/15 px-1.5 py-px text-[9px] text-ember">
+                    进行中
+                  </span>
+                )}
+              </span>
+              <div
+                className={`relative h-6 overflow-hidden rounded-md ${barTone[e.tone]}`}
+                style={{
+                  gridColumn: `${e.start} / span ${Math.min(e.span, cols - e.start + 1)}`,
+                  gridRow: 1,
+                }}
+              >
+                {e.more && (
+                  <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-xs text-abyss">
+                    →
+                  </span>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+        <p className="mt-5 text-[11px] text-ink-faint">
+          * 时间为计划排期（示例），具体节点以国服官方公告为准。
+        </p>
+      </div>
+    </section>
+  );
+}
