@@ -42,6 +42,7 @@
 | 2026-12-05 | 技术框架：Next.js 16.5.0（App Router + src 目录 + Turbopack）+ Tailwind CSS 4.3.5，均取最新版；TypeScript strict；React 19 | 用户指定 nextjs + tailwind css 且要最新版；已通过 `npm run dev` + tsc 验证 |
 | 2026-12-05 | 首页设计方向（三站融合）：骨架←台服（倒计时条→Hero+大搜索→资料库分类+数量→职业→装备）；美术←aion2hub（深蓝黑底+金属金、宽字距章节标题+金色菱形、大圆角细边卡片、金色胶囊徽章、⌘K 搜索）；数据呈现←韩服（图标+数字统计行、数据版本戳、清爽分类） | 见进度记录 |
 | 2026-12-05 | 首页图片策略：从台服抓真实游戏图（Hero 背景 hero.avif + 9 职业立绘 webp + 武器图标 png）下载至 `public/images/`，仅原型演示用（用户确认无侵权顾虑） | 拳星仅有 256px 纹章素材→按"纹章卡"设计处理；韩服图尚未侦察 |
+| 2026-12-06 | 静态导出配置：`output: 'export'` 开启；`cacheComponents` / `partialPrefetching` 关闭（Next 16 中二者与静态导出不兼容，create-next-app 默认开启会导致导出阶段报错） | 构建+静态服务器实测通过；访问方式须以 `out/` 为网站根目录走 http，详见进度记录第四轮 |
 
 ## 五、待办任务
 
@@ -84,3 +85,11 @@
   - ✅ 截图存档：`docs/home-img-hero.png` / `docs/home-img-classes.png` / `docs/home-img-gear.png`
   - ⚠️ 遗留：① 武器图标文件名→具体装备名映射未完全确认（按命名缩写推断：GS 剑/SW 短剑/DA/BW 弓/MB 巨剑/OR/MA 魔法书/ST 法杖/GT 拳套/Guarder 盾）；② 韩服图片尚未侦察；③ vision 服务间歇故障（批量请求易失败，单张重试可恢复）
   - ▶ 下一步：等待用户第二轮评审；可继续补韩服图/公告缩略图
+- **2026-12-06（第四轮：静态导出诊断与修复）**
+  - 背景：用户用 `output: 'export'` 静态构建后，访问时 CSS/图片无法渲染
+  - ✅ 根因定位（实际复现）：Next 16 create-next-app 默认 `cacheComponents: true` + `partialPrefetching: true` 与 `output: 'export'` 不兼容 → 构建在"✓ Compiled successfully"之后仍于 export 阶段报 `Build error occurred: cacheComponents is not yet supported with output: 'export'`（极易被前面的成功日志误导为"构建成功"）
+  - ✅ 修复：`next.config.ts` 启用 `output: 'export'`，注释掉 `cacheComponents`/`partialPrefetching`（dev 模式不受影响）
+  - ✅ 验证：重新构建成功，`out/` 产物完整（index.html + _next/static + images/）；以 `out/` 为根起静态服务器（python http.server 8080）→ HTML/CSS chunk/图片全部 200，浏览器实测主题样式生效、图片加载
+  - ✅ 结论：产物无问题，渲染失败源于访问方式——① file:// 直接双击打开（绝对路径 /_next/... 被解析到磁盘根）② 静态服务器根目录未指向 out/ ③ 部署子路径未配 basePath。诊断顺序与操作要点已沉淀为技能 `nextjs-static-export`
+  - ⚠️ 附注：Hero 背景实际使用 `public/images/cover.jpg`（韩服风格奇幻场景 1568×882），`hero.avif` 已下载但当前未引用
+  - ▶ 下一步：部署方案确定时按目标主机配置（nginx try_files / GitHub Pages basePath）；MVP 信息架构与数据源方案

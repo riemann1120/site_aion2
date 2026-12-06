@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // output: 'export',
+  output: 'export',
   // Optional: Change links `/me` -> `/me/` and emit `/me.html` -> `/me/index.html`
   // trailingSlash: true,
   // Optional: Prevent automatic `/me` -> `/me/`, instead preserve `href`
@@ -10,8 +10,8 @@ const nextConfig: NextConfig = {
   // distDir: './dist',
 
   /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  // cacheComponents: true, // 静态导出（output: 'export'）不兼容，需关闭
+  // partialPrefetching: true,
   turbopack: {
     rules: {
       "*.css": {
