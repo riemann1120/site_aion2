@@ -69,10 +69,10 @@ body {
   color: transparent;
 }
 
-/* ---- 滚动显现（html 带 data-anim 时启用；JS 禁用时内容直接可见）
-   注意：标记必须是 React 不托管的属性（不能是 <html> 的 class），
-   否则 hydration 前后属性不一致会触发 mismatch 警告 ---- */
-html[data-anim] [data-reveal] {
+/* ---- 滚动显现（html 带 .js 类时启用；.js 由 AnimFlag 在 hydration 后添加，
+   脚本不得在 hydration 前改 <html>（React 托管节点，会触发属性 mismatch 警告）。
+   JS 禁用时内容直接可见 ---- */
+html.js [data-reveal] {
   opacity: 0;
   transform: translateY(24px);
   transition:
@@ -80,7 +80,7 @@ html[data-anim] [data-reveal] {
     transform 0.6s var(--ease-out-expo);
   transition-delay: var(--reveal-delay, 0ms);
 }
-html[data-anim] [data-reveal].is-revealed {
+html.js [data-reveal].is-revealed {
   opacity: 1;
   transform: translateY(0);
 }
@@ -106,7 +106,7 @@ html[data-anim] [data-reveal].is-revealed {
   html {
     scroll-behavior: auto;
   }
-  html[data-anim] [data-reveal] {
+  html.js [data-reveal] {
     opacity: 1;
     transform: none;
     transition: none;

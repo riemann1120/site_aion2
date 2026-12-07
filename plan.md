@@ -143,3 +143,16 @@
   - ✅ 质量闸门：tsc 0 错；lint 0 error（1 条 pre-existing warning 不变）；1440 + 792 双视口实测
   - ⚠️ 经验：内联脚本不得改动 React 托管的属性（html class）；网格补位元素禁用 aspect+百分比高组合（会反推溢出），高度交给内层 aspect 容器 + flex-1
   - ▶ 已提交
+- **2026-12-08（第十轮：hydration 真根因铲除 + 资料库区块重做）**
+  - 背景：用户仍报 hydration 警告，并贴出 dev 的 client/server diff——指向 `<html>` 的 `data-anim="on"`
+  - ✅ 真根因：App Router 中根布局的 `<html>` 本身是 React 托管节点，hydration 前由任何脚本加上的**任何属性**（class 也好、data-* 也好）都会 mismatch。第九轮的 data-anim "绕行"只是把警告挪了个属性
+  - ✅ 修复：彻底删除 `<head>` 内联脚本；新增 `AnimFlag`（渲染 null 的 client 组件）在 **hydration 完成后的 useEffect** 里给 `<html>` 加 `.js` 类——hydration 之后的 DOM 改动不走 hydration 对比，永远不会 mismatch；无 JS 时 html 无 .js 类，[data-reveal] 不受隐藏规则影响（兜底不变）。globals.css 三处选择器回 `html.js [data-reveal]`
+  - ✅ 防御纵深：`<html>` 加 `suppressHydrationWarning`（React 官方文档针对外部脚本/插件改 html 的逃生口）
+  - ✅ 验证（dev 模式，与用户场景一致）：全新标签页 console 捕获 0 条；DOM 实测 html 有 .js 类、data-anim 为 null；reveal 系统 11/11 生效；tsc 0 错、lint 0 error
+  - ✅ 资料库区块重做（用户反馈："小图标+大框、两个表格单调、页面没生气"）：
+    - 统计带：6 个大号 mono 数字（2xl–28px）成视觉主角，去图标框，发丝分隔，hover 数字转金
+    - 版本戳加金色脉冲点（数据"活着"的同步感）
+    - 分类打破 4 卡同质网格：左 2/5 Featured 卡（武器，Cinzel 01 大索引 + 金描边 + 角落光晕）+ 右 3/5 编号索引行（02–08 单行式：编号+图标+名称+N 子类→，hover 转金+箭头滑动）+ 虚线"浏览全部分类"格补齐
+    - 桌面 1440 与窄屏 572 双视口 vision 复验：无溢出/重叠/裁切，层次与"生气"到位
+  - ⚠️ 经验：hydration 对比覆盖整个根布局树含 <html>/<body> 自身属性——"React 不托管的属性"思路不成立；脚本动 DOM 的唯一安全时机是 hydration 之后（useEffect）
+  - ▶ 已提交

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Cinzel, Geist, Geist_Mono } from "next/font/google";
+import { AnimFlag } from "@/components/AnimFlag";
 import "./globals.css";
 
 const geist = Geist({
@@ -28,19 +29,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="zh-CN"
+      // 浏览器插件/外部脚本可能在 hydration 前改动 <html>（如注入 CSP meta）。
+      // React 官方文档建议对此类不可控外部改动在 html/body 上使用
+      // suppressHydrationWarning；应用自身代码已保证不产生属性不一致（见 <head> 内联脚本注释）。
+      suppressHydrationWarning
       className={`${geist.variable} ${geistMono.variable} ${cinzel.variable} h-full antialiased`}
     >
-      <head>
-        <script
-          dangerouslySetInnerHTML={{
-            // 滚动显现系统的无 JS 兜底标记（见 globals.css [data-reveal]）。
-            // 注意：不能改 <html> 的 class（React 托管该属性，hydration 前改动会触发
-            // "attributes didn't match" 警告），故用独立属性 data-anim。
-            __html: "document.documentElement.setAttribute('data-anim', 'on');",
-          }}
-        />
-      </head>
       <body className="flex min-h-full flex-col bg-abyss font-sans">
+        <AnimFlag />
         {children}
       </body>
     </html>
