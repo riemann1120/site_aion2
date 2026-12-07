@@ -14,6 +14,7 @@ const badgeTone = {
  * 工具区（aion2hub "The Arsenal / Forged for every Daeva" 口径）
  * P1：bento 布局——首卡（构筑规划器）双列宽 + 金色描边强调，末卡双列宽收尾，
  *     打破 6 张等宽卡片的清一色重复；整区改为 abyss-deep 色带
+ * P2：卡名统一 text-h3；hover 时图标框描边转金 + 箭头右移；键盘焦点金环
  */
 export function ToolsSection() {
   return (
@@ -40,7 +41,7 @@ export function ToolsSection() {
               >
                 <a
                   href="#"
-                  className={`group flex h-full flex-col gap-3 rounded-xl border bg-surface-2 p-5 transition-all duration-500 ease-out-expo hover:border-gold/40 motion-safe:hover:-translate-y-0.5 ${
+                  className={`group flex h-full flex-col gap-3 rounded-xl border bg-surface-2 p-5 transition-all duration-500 ease-out-expo hover:border-gold/40 motion-safe:hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold/60 ${
                     feature
                       ? "border-gold/50 p-6"
                       : "border-line"
@@ -52,7 +53,7 @@ export function ToolsSection() {
                     }`}
                   >
                     <span
-                      className={`rounded-lg border border-line bg-abyss/70 text-gold-soft ${
+                      className={`rounded-lg border border-line bg-abyss/70 text-gold-soft transition-colors duration-300 group-hover:border-gold/50 ${
                         feature ? "h-11 w-11 p-3" : "p-2.5"
                       }`}
                     >
@@ -69,8 +70,8 @@ export function ToolsSection() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <p
-                      className={`font-medium text-ink group-hover:text-gold-soft ${
-                        feature ? "text-xl font-semibold" : "text-[15px]"
+                      className={`text-h3 font-medium text-ink group-hover:text-gold-soft ${
+                        feature ? "font-semibold" : ""
                       }`}
                     >
                       {t.name}
@@ -84,7 +85,14 @@ export function ToolsSection() {
                       wide ? "md:mt-0" : "mt-auto"
                     }`}
                   >
-                    {feature ? "进入规划器 →" : "进入 →"}
+                    {feature ? "进入规划器" : "进入"}
+                    <span
+                      aria-hidden
+                      className="inline-block transition-transform duration-300 ease-out-expo group-hover:translate-x-0.5 motion-reduce:transition-none"
+                    >
+                      {" "}
+                      →
+                    </span>
                   </span>
                 </a>
               </Reveal>

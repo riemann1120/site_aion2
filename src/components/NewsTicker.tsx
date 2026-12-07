@@ -30,7 +30,7 @@ export function NewsTicker() {
           <Reveal key={n.title} delay={i * 90}>
             <a
               href="#"
-              className="group flex items-center gap-4 py-5 transition-colors md:gap-6"
+              className="group flex items-center gap-4 rounded-lg px-2 py-5 transition-colors md:gap-6 md:px-3 hover:bg-surface/40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold/60"
             >
               <span
                 className={`w-fit shrink-0 rounded border px-2.5 py-0.5 text-[11px] ${toneMap[n.badgeTone]}`}

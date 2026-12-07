@@ -2,6 +2,7 @@ import { classes, type Role } from "@/data/content";
 import { Reveal } from "./Reveal";
 import { GoldDiamond } from "./icons";
 import { SectionTitle } from "./SectionTitle";
+import { SmartImage } from "./SmartImage";
 
 const roleTone: Record<Role, string> = {
   输出: "border-gold/40 text-gold-soft",
@@ -10,10 +11,15 @@ const roleTone: Record<Role, string> = {
   辅助: "border-violet/40 text-violet",
 };
 
+/** P2 统一卡片 hover 语言：金色顶发丝线自隐至显 + 抬升 + 焦点金环 */
+const cardHover =
+  "after:absolute after:inset-x-4 after:top-0 after:h-px after:bg-gradient-to-r after:from-transparent after:via-gold/70 after:to-transparent after:opacity-0 after:transition-opacity after:duration-500 group-hover:after:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold/60";
+
 /**
  * 职业区（台服职业口径 × aion2hub "Two factions" 叙事）
  * 立绘 = 台服职业原画（public/images/classes/*.webp）
  * P1：整区改为 abyss-deep 色带 + 上下发丝线，打破同色堆叠
+ * P2：立绘/纹章接入 SmartImage 骨架屏；hover 金色发丝线；卡名统一 text-h3
  */
 export function ClassesSection() {
   return (
@@ -33,7 +39,7 @@ export function ClassesSection() {
             <Reveal key={c.name} delay={(i % 5) * 80}>
               <a
                 href="#"
-                className={`group relative block h-full overflow-hidden rounded-xl border border-line bg-surface-2 transition-all duration-500 ease-out-expo hover:border-gold/50 motion-safe:hover:-translate-y-0.5 ${
+                className={`group relative block h-full overflow-hidden rounded-xl border border-line bg-surface-2 transition-all duration-500 ease-out-expo hover:border-gold/50 motion-safe:hover:-translate-y-0.5 ${cardHover} ${
                   c.unreleased ? "opacity-70" : ""
                 }`}
               >
@@ -43,24 +49,20 @@ export function ClassesSection() {
                     <>
                       {/* 纹章卡：职业徽记 + 角色色晕（拳星仅有 256px 纹章素材） */}
                       <div className="absolute inset-0 bg-gradient-to-b from-gold/20 via-transparent to-transparent" />
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
+                      <SmartImage
                         src={`/images/classes/${c.img}.webp`}
                         alt={c.name}
-                        loading="lazy"
-                        className="absolute inset-0 m-auto h-3/5 w-3/5 object-contain opacity-90"
+                        wrapperClassName="absolute inset-0 m-auto h-3/5 w-3/5"
+                        imgClassName="h-full w-full object-contain opacity-90"
                       />
                     </>
                   ) : (
-                    <>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={`/images/classes/${c.img}.webp`}
-                        alt={c.name}
-                        loading="lazy"
-                        className="absolute inset-0 h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.04]"
-                      />
-                    </>
+                    <SmartImage
+                      src={`/images/classes/${c.img}.webp`}
+                      alt={c.name}
+                      wrapperClassName="absolute inset-0"
+                      imgClassName="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.04]"
+                    />
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-surface-2 via-surface-2/25 to-transparent" />
                   {c.unreleased && (
@@ -71,7 +73,7 @@ export function ClassesSection() {
                 </div>
                 {/* 底部信息条 */}
                 <div className="relative -mt-9 px-4 pb-4">
-                  <p className="font-medium text-ink group-hover:text-gold-soft">
+                  <p className="text-h3 font-medium text-ink group-hover:text-gold-soft">
                     {c.name}
                   </p>
                   <div className="mt-2 flex items-center gap-2">
@@ -93,7 +95,7 @@ export function ClassesSection() {
           <Reveal delay={4 * 80}>
             <a
               href="#"
-              className="group flex h-full w-full flex-col overflow-hidden rounded-xl border border-dashed border-line bg-surface-2/40 transition-all duration-500 ease-out-expo hover:border-gold/40 motion-safe:hover:-translate-y-0.5"
+              className={`group flex h-full w-full flex-col overflow-hidden rounded-xl border border-dashed border-line bg-surface-2/40 transition-all duration-500 ease-out-expo hover:border-gold/40 motion-safe:hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold/60`}
             >
               <div className="flex aspect-[3/4] w-full flex-1 flex-col items-center justify-center gap-3">
                 <GoldDiamond className="h-6 w-6 text-gold/40 transition-colors group-hover:text-gold" />

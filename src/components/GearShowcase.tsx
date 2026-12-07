@@ -3,6 +3,7 @@ import { items } from "@/data/items";
 import Link from "next/link";
 import { Reveal } from "./Reveal";
 import { SectionTitle } from "./SectionTitle";
+import { SmartImage } from "./SmartImage";
 
 const rarityTone: Record<
   Rarity,
@@ -39,6 +40,7 @@ const rarityTone: Record<
  * 图标 = 台服顶级武器图标（public/images/items/*.png，透明底）
  * 数据驱动链接：卡片带 itemId 且同 ID 词条已收录 → 卡片链接到详情页
  * P1：卡片 hover 抬升 + expo 缓动，统一动效语言
+ * P2：图标接入 SmartImage 骨架屏；hover 金色顶发丝线；键盘焦点金环
  */
 export function GearShowcase() {
   return (
@@ -61,15 +63,14 @@ export function GearShowcase() {
               : undefined;
             const card = (
               <>
-                {/* 图标区：品质色晕 + 武器原图 */}
+                {/* 图标区：品质色晕 + 武器原图（P2：SmartImage 骨架屏） */}
                 <div className="relative h-28 overflow-hidden bg-surface-2">
                   <div className={`absolute inset-0 bg-gradient-to-b ${t.tile}`} />
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
+                  <SmartImage
                     src={`/images/items/${g.icon}.png`}
                     alt={g.name}
-                    loading="lazy"
-                    className="relative mx-auto h-24 w-24 object-contain transition-transform duration-300 group-hover:scale-110"
+                    wrapperClassName="relative mx-auto h-24 w-24"
+                    imgClassName="h-full w-full object-contain transition-transform duration-300 group-hover:scale-110"
                   />
                 </div>
                 <div className="p-4">
@@ -109,7 +110,7 @@ export function GearShowcase() {
                 </div>
               </>
             );
-            const cls = `group w-[220px] shrink-0 overflow-hidden rounded-xl border bg-surface transition-all duration-500 ease-out-expo hover:brightness-110 motion-safe:hover:-translate-y-0.5 ${t.border} ${t.glow}`;
+            const cls = `group relative w-[220px] shrink-0 overflow-hidden rounded-xl border bg-surface transition-all duration-500 ease-out-expo hover:brightness-110 motion-safe:hover:-translate-y-0.5 after:absolute after:inset-x-4 after:top-0 after:h-px after:bg-gradient-to-r after:from-transparent after:via-gold/70 after:to-transparent after:opacity-0 after:transition-opacity after:duration-500 group-hover:after:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold/60 ${t.border} ${t.glow}`;
             return entry ? (
               <Link key={g.name} href={`/db/item/${entry.id}`} className={cls}>
                 {card}

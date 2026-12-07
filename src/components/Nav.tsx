@@ -12,6 +12,12 @@ const links = [
   { label: "赛季", href: "#season" },
 ];
 
+/** P2 统一交互语言：文本链接 = 金色下划线扫入 + 键盘焦点金环 */
+const linkFocus =
+  "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold/60";
+const btnFocus =
+  "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold/60";
+
 export function Nav() {
   const [open, setOpen] = useState(false);
 
@@ -20,7 +26,10 @@ export function Nav() {
       <div className="mx-auto max-w-7xl rounded-2xl border border-line bg-abyss/85 px-4 py-2.5 backdrop-blur-md md:px-5">
         <div className="flex items-center justify-between gap-4">
           {/* Logo：金色菱形 + 站名 */}
-          <a href="#top" className="flex items-center gap-2.5">
+          <a
+            href="#top"
+            className={`flex items-center gap-2.5 rounded-sm ${linkFocus}`}
+          >
             <GoldDiamond className="h-2.5 w-2.5" />
             <span className="leading-tight">
               <span className="block text-[15px] font-semibold tracking-wide">
@@ -32,13 +41,13 @@ export function Nav() {
             </span>
           </a>
 
-          {/* 桌面导航 */}
+          {/* 桌面导航：P2 hover = 金色下划线自左扫入（expo 缓动） */}
           <nav className="hidden items-center gap-6 lg:flex">
             {links.map((l) => (
               <a
                 key={l.href}
                 href={l.href}
-                className="text-sm text-ink-dim transition-colors hover:text-ink"
+                className={`relative rounded-sm text-sm text-ink-dim transition-colors after:absolute after:-bottom-1 after:left-0 after:h-px after:w-full after:origin-left after:scale-x-0 after:bg-gold-soft/80 after:transition-transform after:duration-300 after:ease-out-expo hover:text-ink hover:after:scale-x-100 motion-reduce:after:transition-none ${linkFocus}`}
               >
                 {l.label}
               </a>
@@ -49,7 +58,7 @@ export function Nav() {
             {/* 搜索（⌘K，呼应 aion2hub） */}
             <button
               type="button"
-              className="hidden items-center gap-2 rounded-full border border-line bg-surface/70 px-3.5 py-1.5 text-xs text-ink-dim transition-colors hover:border-gold/40 hover:text-ink sm:flex"
+              className={`hidden items-center gap-2 rounded-full border border-line bg-surface/70 px-3.5 py-1.5 text-xs text-ink-dim transition-colors hover:border-gold/40 hover:text-ink sm:flex ${btnFocus}`}
             >
               <Icon name="search" className="h-3.5 w-3.5" />
               <span>搜索</span>
@@ -59,13 +68,13 @@ export function Nav() {
             </button>
             <button
               type="button"
-              className="hidden rounded-full border border-gold/40 px-4 py-1.5 text-xs text-gold-soft transition-colors hover:bg-gold/10 md:block"
+              className={`hidden rounded-full border border-gold/40 px-4 py-1.5 text-xs text-gold-soft transition-colors hover:border-gold/70 hover:bg-gold/10 md:block ${btnFocus}`}
             >
               登录
             </button>
             <button
               type="button"
-              className="hidden rounded-full bg-gold px-4 py-1.5 text-xs font-semibold text-abyss transition-colors hover:bg-gold-soft md:block"
+              className={`hidden rounded-full bg-gold px-4 py-1.5 text-xs font-semibold text-abyss transition-all hover:bg-gold-soft hover:shadow-[0_0_18px_rgba(217,169,63,0.35)] md:block ${btnFocus}`}
             >
               注册
             </button>
@@ -73,7 +82,7 @@ export function Nav() {
             <button
               type="button"
               onClick={() => setOpen((v) => !v)}
-              className="rounded-full border border-line p-2 text-ink-dim lg:hidden"
+              className={`rounded-full border border-line p-2 text-ink-dim transition-colors hover:border-gold/40 lg:hidden ${btnFocus}`}
               aria-label="菜单"
             >
               <Icon name={open ? "close" : "menu"} className="h-4 w-4" />
@@ -89,7 +98,7 @@ export function Nav() {
                 key={l.href}
                 href={l.href}
                 onClick={() => setOpen(false)}
-                className="rounded-lg px-3 py-2 text-sm text-ink-dim hover:bg-surface hover:text-ink"
+                className={`rounded-lg px-3 py-2 text-sm text-ink-dim hover:bg-surface hover:text-ink ${linkFocus}`}
               >
                 {l.label}
               </a>
@@ -97,13 +106,13 @@ export function Nav() {
             <div className="flex gap-2 px-3 py-2">
               <button
                 type="button"
-                className="flex-1 rounded-full border border-gold/40 px-4 py-2 text-xs text-gold-soft"
+                className={`flex-1 rounded-full border border-gold/40 px-4 py-2 text-xs text-gold-soft transition-colors hover:bg-gold/10 ${btnFocus}`}
               >
                 登录
               </button>
               <button
                 type="button"
-                className="flex-1 rounded-full bg-gold px-4 py-2 text-xs font-semibold text-abyss"
+                className={`flex-1 rounded-full bg-gold px-4 py-2 text-xs font-semibold text-abyss transition-all hover:bg-gold-soft hover:shadow-[0_0_18px_rgba(217,169,63,0.35)] ${btnFocus}`}
               >
                 注册
               </button>

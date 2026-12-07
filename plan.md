@@ -164,3 +164,12 @@
   - ✅ 验证：桌面 1440 点 03/05/01 三轮切换正确（行选中态/大索引/图 src 同步变化、无回页首、console 0 条）；移动端 572 点 03 切换 + scrollIntoView 回 Featured 卡正常；tsc 0 错、lint 0 error（1 条 pre-existing）、build 6/6
   - ⚠️ 经验：aion2.dvg.cn 的 pantheon 分组列表接口空返回（站方 bug），需走全站搜索 /zh/search.php 绕过；浏览器标签页周期性漂到 about:blank，截图类验证必须在单次调用内完成 + 白帧重试（PIL 中心像素采样）
   - ▶ 已提交
+- **2026-12-08（第十二轮：P2 清单落地——字阶 / hover 细节 / 骨架屏）**
+  - 背景：P0+P1 落地后 P2 清单（字体字阶精修 / 卡片 hover 细节 / 骨架屏等）留待后续评审；用户指示"继续优化 P2 清单"，本轮全量落地
+  - ✅ 字阶（globals.css）：新增流式字体 token `--text-hero`（52→76px）/ `--text-band`（30→48）/ `--text-h2`（28→36）/ `--text-h3`（20），含统一行高/字距/字重；Hero / BreathBand / SectionTitle / NewsTicker 等改用语义 token，取代散落的 text-3xl/6xl
+  - ✅ 卡片 hover 细节：gear 卡金色顶发丝线（`after:` 渐变 + group-hover 渐显）+ `focus-visible` 金环；Nav 链接 hover 金色下划线自左扫入（scale-x expo）；注册按钮 hover 金色 glow 阴影；全站统一 focus ring（linkFocus/btnFocus）
+  - ✅ 骨架屏（新组件 `SmartImage.tsx`）：wrapper + `.skel` shimmer 占位（1.8s 线性扫光）+ `onLoad`/`complete && naturalWidth>0` 双守卫 → `.skel-loaded` 0.6s expo 淡入；职业立绘 / gear 图标 / DB Featured / Hero / BreathBand / Tools 共 16 张 lazy 图全接入；无 JS 时 html 无 `.js` 类 → shimmer 隐藏、图片直接显示（零降级代价）；reduced-motion 关闭 shimmer 动画
+  - ✅ 质量闸门：tsc 0 错；lint 0 error（1 条 pre-existing warning 不变）；build 7/7 全静态
+  - ✅ 视觉验证（1440 桌面 + 移动双视口 + vision 逐区复核）：gear 6 卡（图标/名称/品质边框/属性行/来源，无溢出）；职业 8 立绘 + 待上线徽标卡 + 虚线占位卡（stddev 10/10 解码上屏）；DB Featured 桌面（代表图+名称+描述+计数）与移动端（索引单列堆叠、01 高亮）；移动端 hero/顶栏与资料库统计 2×2——全部通过
+  - ⚠️ headless 验证环境陷阱（均非产品 bug，验证时勿误判）：① 首屏下 lazy 图在 headless 永不触发 load（无视口 IO）→ 截图前须 `i.loading='eager'; i.src=i.src` 强制；② Reveal transform 层的合成帧在 headless 可能整块不合成（DOM 正常、帧里空白）→ 截图验证时临时注入 `[data-reveal]{opacity:1!important;transform:none!important;transition:none!important}`；③ `decoding=async` 图片解码晚于截图帧提交 → 截图后须按 DOM rect 裁 PIL 瓦片、stddev>12 才算上屏，不过重试；④ daemon 复用久了标签页漂 about:blank、override 停生效 → 全部步骤单调用完成，异常即 `pkill -f browser-harness` 重启 daemon 换新 session
+  - ▶ 已提交

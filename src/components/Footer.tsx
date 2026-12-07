@@ -56,7 +56,7 @@ export function Footer() {
                   <li key={l}>
                     <a
                       href="#"
-                      className="text-xs text-ink-dim transition-colors hover:text-ink"
+                      className="inline-block text-xs text-ink-dim transition-all duration-300 hover:translate-x-0.5 hover:text-ink focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold/60 motion-reduce:transition-none"
                     >
                       {l}
                     </a>

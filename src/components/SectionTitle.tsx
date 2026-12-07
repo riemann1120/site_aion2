@@ -1,7 +1,8 @@
 import { GoldDiamond } from "./icons";
 
 /** 章节标题（aion2hub 风格：细线 + 金色菱形 + 宽字距英文 kicker）
- *  P1：标题放大至 30/36px + 加粗，描述降为 light 字重，拉开对比
+ *  P1：标题放大 + 加粗，描述降为 light 字重，拉开对比
+ *  P2：字阶 token text-h2（28→36px 流式）+ text-balance 平衡断行
  */
 export function SectionTitle({
   kicker,
@@ -26,7 +27,7 @@ export function SectionTitle({
           </span>
           <GoldDiamond className="h-1.5 w-1.5" />
         </div>
-        <h2 className="mt-3 text-3xl font-bold tracking-wide text-ink md:text-4xl">
+        <h2 className="mt-3 text-h2 text-balance tracking-wide text-ink">
           {title}
         </h2>
         {desc && (

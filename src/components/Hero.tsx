@@ -33,7 +33,8 @@ export function Hero() {
           你的亚特雷亚冒险指南
         </p>
 
-        {/* 主标题：Cinzel 拉丁字 + 金色辉光（白字，不再用渐变金） */}
+        {/* 主标题：Cinzel 拉丁字 + 金色辉光（白字，不再用渐变金）
+            P2：字阶 token text-hero（52→76px 流式；字重 900 / 行高 1.08 / 字距 0.03em 由 token 提供） */}
         <h1
           data-rise
           style={
@@ -43,7 +44,7 @@ export function Hero() {
                 "0 0 44px rgba(217,169,63,0.4), 0 2px 26px rgba(0,0,0,0.7)",
             } as CSSProperties
           }
-          className="mt-6 font-display text-6xl font-black tracking-wide text-white md:text-7xl"
+          className="mt-6 font-display text-hero text-white"
         >
           AION 2
         </h1>
@@ -89,13 +90,13 @@ export function Hero() {
         >
           <a
             href="#database"
-            className="rounded-full bg-gold px-7 py-3 text-sm font-semibold text-abyss transition-colors hover:bg-gold-soft"
+            className="rounded-full bg-gold px-7 py-3 text-sm font-semibold text-abyss transition-all hover:bg-gold-soft hover:shadow-[0_10px_28px_-10px_rgba(217,169,63,0.55)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold-soft focus-visible:ring-offset-2 focus-visible:ring-offset-abyss"
           >
             进入数据库
           </a>
           <a
             href="#news"
-            className="rounded-full border border-gold/40 px-7 py-3 text-sm text-gold-soft transition-colors hover:bg-gold/10"
+            className="rounded-full border border-gold/40 px-7 py-3 text-sm text-gold-soft transition-colors hover:border-gold/70 hover:bg-gold/10 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold/60 focus-visible:ring-offset-2 focus-visible:ring-offset-abyss"
           >
             查看封测资讯
           </a>

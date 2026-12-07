@@ -18,7 +18,8 @@ export function BreathBand() {
         <p className="text-[11px] font-semibold uppercase tracking-[0.4em] text-gold-soft/80">
           Data is Truth
         </p>
-        <h2 className="mt-5 text-3xl font-bold leading-snug tracking-wide text-ink md:text-5xl md:leading-tight">
+        {/* P2：字阶 token text-band（30→48px 流式，字重 700 由 token 提供） */}
+        <h2 className="mt-5 text-band tracking-wide text-ink">
           数据源自游戏客户端
           <br className="hidden md:block" />
           逐版本同步，官方可溯源

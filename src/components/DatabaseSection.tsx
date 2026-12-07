@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { dataVersion, dbCategories, dbStats } from "@/data/content";
 import { Reveal } from "./Reveal";
+import { SmartImage } from "./SmartImage";
 import type { IconName } from "./icons";
 import { GoldDiamond, Icon } from "./icons";
 import { SectionTitle } from "./SectionTitle";
@@ -99,15 +100,16 @@ export function DatabaseSection() {
               className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-gold/15 opacity-60 blur-3xl transition-opacity duration-700 group-hover:opacity-100"
             />
 
-            {/* 分类代表图：右上角，径向淡出融入卡片 */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
+            {/* 分类代表图：右上角，径向淡出融入卡片
+                P2：接入 SmartImage 骨架屏——.db-swap 移到 wrapper（key 切换分类时 remount 重放） */}
+            <SmartImage
               key={`img-${featured.key}`}
               src={featured.img}
               alt={`${featured.name}·代表物`}
               width={256}
               height={256}
-              className="db-swap pointer-events-none absolute right-3 top-3 h-36 w-36 select-none object-contain opacity-90 transition-transform duration-700 ease-out-expo [mask-image:radial-gradient(circle_at_55%_45%,black_52%,transparent_74%)] group-hover:scale-[1.04] md:h-40 md:w-40"
+              wrapperClassName="db-swap pointer-events-none absolute right-3 top-3 h-36 w-36 select-none md:h-40 md:w-40"
+              imgClassName="h-full w-full object-contain opacity-90 transition-transform duration-700 ease-out-expo [mask-image:radial-gradient(circle_at_55%_45%,black_52%,transparent_74%)] group-hover:scale-[1.04]"
             />
 
             {/* 卡内容：随分类切换，轻升起 */}
@@ -202,7 +204,7 @@ export function DatabaseSection() {
             <Reveal delay={140 + dbCategories.length * 40} className="sm:col-span-2">
               <a
                 href="#database"
-                className="group flex items-center justify-center gap-2 border-t border-line px-1 py-5 text-sm text-ink-faint transition-colors duration-300 hover:text-gold-soft"
+                className="group flex items-center justify-center gap-2 border-t border-line px-1 py-5 text-sm text-ink-faint transition-colors duration-300 hover:text-gold-soft focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold/50"
               >
                 浏览全部分类
                 <GoldDiamond className="h-1.5 w-1.5" />
