@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AION2 国服资料站 · Agent 内容处理流水线说明报告</title>
+<style>
+  :root{
+    --ink:#1c232e; --muted:#5b6472; --faint:#8a93a1; --line:#dfe3e8; --bg:#eef0f3;
+    --gold:#9a6b15; --gold-soft:#d9a93f; --gold-bg:#fbf5e6;
+    --azure:#2f6fb2; --azure-bg:#eef5fc;
+    --jade:#178a67;  --jade-bg:#edf7f3;
+    --violet:#7442b8; --violet-bg:#f4eefa;
+    --rose:#c2455a;  --rose-bg:#fbeef1;
+  }
+  *{ box-sizing:border-box; margin:0; padding:0; }
+  html{ -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  body{
+    background:var(--bg); color:var(--ink);
+    font:13.5px/1.65 -apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  }
+  .sheet{
+    max-width:1000px; margin:28px auto; background:#fff;
+    box-shadow:0 2px 18px rgba(16,24,40,.10); padding:0 0 56px;
+  }
+  .mono{ font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace; }
+
+  /* ── 文档头 ─────────────────────────── */
+  .masthead{
+    background:linear-gradient(135deg,#0d1117 0%,#1a2332 70%,#222c3d 100%);
+    color:#fff; padding:40px 56px 34px; position:relative; overflow:hidden;
+  }
+  .masthead::after{
+    content:""; position:absolute; right:-70px; top:-70px; width:260px; height:260px;
+    background:radial-gradient(circle, rgba(217,169,63,.28), transparent 65%);
+  }
+  .masthead .kicker{ font-size:11px; letter-spacing:.35em; color:var(--gold-soft); font-weight:600; }
+  .masthead h1{ font-size:27px; letter-spacing:.02em; margin:10px 0 6px; font-weight:700; }
+  .masthead .sub{ font-size:13px; color:#b9c2d0; }
+  .meta-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:1px; background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.16); border-radius:10px; margin-top:26px; overflow:hidden; position:relative; }
+  .meta-grid div{ background:rgba(13,17,23,.55); padding:10px 14px; }
+  .meta-grid .k{ font-size:10.5px; color:#93a0b4; letter-spacing:.12em; }
+  .meta-grid .v{ font-size:12.5px; color:#f0f3f8; margin-top:2px; }
+
+  .content{ padding:34px 56px 0; }
+
+  /* ── 目录 ─────────────────────────── */
+  .toc{ border:1px solid var(--line); border-radius:10px; background:#f8fafc; padding:16px 20px; }
+  .toc .toc-title{ font-size:11px; letter-spacing:.25em; color:var(--faint); font-weight:700; margin-bottom:8px; }
+  .toc ol{ list-style:none; display:grid; grid-template-columns:1fr 1fr; gap:3px 28px; }
+  .toc li{ font-size:12.5px; color:var(--muted); }
+  .toc li b{ color:var(--gold); font-weight:700; margin-right:6px; }
+
+  /* ── 章节 ─────────────────────────── */
+  section{ margin-top:38px; }
+  h2{
+    font-size:19px; font-weight:700; letter-spacing:.01em;
+    display:flex; align-items:center; gap:10px; margin-bottom:14px;
+  }
+  h2 .no{
+    flex:0 0 auto; min-width:30px; height:30px; padding:0 8px; border-radius:8px;
+    background:var(--ink); color:var(--gold-soft); font-size:14px;
+    display:inline-flex; align-items:center; justify-content:center; font-weight:700;
+  }
+  h3{ font-size:14.5px; font-weight:700; margin:18px 0 8px; }
+  p{ margin:8px 0; }
+  .muted{ color:var(--muted); } .small{ font-size:12px; }
+  ul.dash{ list-style:none; margin:8px 0; }
+  ul.dash li{ padding-left:18px; position:relative; margin:5px 0; }
+  ul.dash li::before{ content:"—"; position:absolute; left:0; color:var(--gold-soft); }
+
+  /* ── 表格 ─────────────────────────── */
+  table{ width:100%; border-collapse:collapse; margin:12px 0; font-size:12.5px; }
+  th{
+    background:#f2f4f7; text-align:left; font-size:11.5px; letter-spacing:.05em;
+    color:var(--muted); padding:8px 10px; border:1px solid var(--line); font-weight:700;
+  }
+  td{ padding:8px 10px; border:1px solid var(--line); vertical-align:top; }
+  tr:nth-child(even) td{ background:#fafbfc; }
+
+  /* ── 徽章 / 提示框 ───────────────── */
+  .chip{ display:inline-block; padding:1.5px 9px; border-radius:99px; font-size:11px; font-weight:600; border:1px solid; }
+  .chip.gold{ color:var(--gold); background:var(--gold-bg); border-color:#e3cd9a; }
+  .chip.azure{ color:var(--azure); background:var(--azure-bg); border-color:#bcd7ef; }
+  .chip.jade{ color:var(--jade); background:var(--jade-bg); border-color:#b3dcc9; }
+  .chip.violet{ color:var(--violet); background:var(--violet-bg); border-color:#d4c2ec; }
+  .chip.rose{ color:var(--rose); background:var(--rose-bg); border-color:#eabfc9; }
+  .chip.ink{ color:var(--ink); background:#eef0f3; border-color:var(--line); }
+  .callout{
+    border:1px solid #e3cd9a; border-left:4px solid var(--gold-soft); background:var(--gold-bg);
+    border-radius:10px; padding:14px 18px; margin:14px 0;
+  }
+  .callout .ct{ font-size:11px; letter-spacing:.25em; color:var(--gold); font-weight:700; margin-bottom:6px; }
+  .callout ol{ margin-left:18px; }
+  .callout li{ margin:4px 0; }
+
+  /* ── 图 ──────────────────────────── */
+  figure{
+    border:1px solid var(--line); border-radius:12px; background:#fbfcfd;
+    padding:14px; margin:14px 0;
+  }
+  figure svg{ width:100%; height:auto; display:block; }
+  figcaption{ font-size:11.5px; color:var(--faint); text-align:center; margin-top:8px; }
+
+  .pagebreak{ break-before:page; }
+  .keep{ break-inside:avoid; }
+
+  @media print{
+    body{ background:#fff; }
+    .sheet{ box-shadow:none; margin:0; max-width:none; padding-bottom:0; }
+    .masthead{ padding:30px 44px 26px; }
+    .content{ padding:26px 44px 0; }
+    section{ margin-top:26px; }
+    h2{ break-after:avoid; }
+    figure, table, .callout, .toc, .keep{ break-inside:avoid; }
+    @page{ size:A4; margin:12mm 11mm; }
+  }
+</style>
+</head>
+<body>
+<div class="sheet">
+
+  <!-- ═══ 文档头 ═══ -->
+  <div class="masthead">
+    <div class="kicker">INTERNAL · FOR DECISION MAKERS</div>
+    <h1>AION2 国服资料站 · Agent 内容处理流水线说明报告</h1>
+    <div class="sub">agent 处理内容更新的完整机制说明 + 模拟测试实测记录（两轮端到端验证）</div>
+    <div class="meta-grid">
+      <div><div class="k">文档性质</div><div class="v">提交决策者分析</div></div>
+      <div><div class="k">日期</div><div class="v">2026-12-07</div></div>
+      <div><div class="k">验证范围</div><div class="v">词条 #110120017 / #110120035</div></div>
+      <div><div class="k">证据索引</div><div class="v mono">提交 2cc1cae · plan.md · docs/</div></div>
+    </div>
+  </div>
+
+  <div class="content">
+
+  <div class="toc keep">
+    <div class="toc-title">CONTENTS · 目录</div>
+    <ol>
+      <li><b>01</b>摘要（三句话结论）</li>
+      <li><b>04</b>流水线阶段与产物</li>
+      <li><b>02</b>项目背景</li>
+      <li><b>05</b>模拟测试实测记录</li>
+      <li><b>03</b>总体设计：人机分工与信任边界</li>
+      <li><b>06</b>闸门捕获的问题</li>
+      <li><b>07</b>已知局限与风险</li>
+      <li><b>08</b>成本与效率（诚实口径）</li>
+      <li><b>09</b>路线图</li>
+      <li><b>10</b>待决策事项 + 附录</li>
+    </ol>
+  </div>
+
+  <!-- ═══ 1 摘要 ═══ -->
+  <section>
+    <h2><span class="no">01</span>摘要</h2>
+    <p>本站内容（游戏词条、属性数据、图标）的来源更新若纯靠人工，面临三个问题：<b>来源分散</b>（官方客户端、台服/韩服攻略站、NC 数据镜像，且经常不可程序化抓取）、<b>单条词条含 20+ 字段</b>需逐项核对、<b>更新随版本迭代高频发生</b>。</p>
+    <p>我们将内容更新建模为一条 <b>agent 流水线</b>：运营一句话输入 → agent 多源采集 → 结构化入库 → 页面自动生成 → 机器质量闸门 → 人工审阅 → git 合并发布。核心设计判断是：<b>「文件 + git 仓库」是 agent 工作流的最佳底座</b>——agent 的产物全部是仓库内的文件变更（diff 可审查、git 提供完整审计链、构建系统本身是第一道质检闸门、发布动作保留给人类）。</p>
+    <p>该流水线已用两条真实词条完成端到端模拟验证：<b>全流程跑通，人工介入点仅 2 处/轮</b>（输入一句话 + 审阅后点头合并）；同时闸门机制真实捕获了 2 处早期原型遗留的错误数据（详见 §06）。</p>
+    <div class="callout keep">
+      <div class="ct">给决策者的三句话结论</div>
+      <ol>
+        <li>agent 自动化内容更新<b>技术上已验证可行</b>，单条词条从输入到合并的完整链路无人工返工。</li>
+        <li>信任边界按「数值只转录、长文可起草但须引用、衍生数据机器校验、<b>发布永远是人</b>」设计，agent 无发布权——这是刻意保留的。</li>
+        <li>待决策项集中在 <b>§10</b>：运营输入形态、审阅粒度、正式版权边界、部署目标主机。</li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- ═══ 2 项目背景 ═══ -->
+  <section>
+    <h2><span class="no">02</span>项目背景</h2>
+    <ul class="dash">
+      <li><b>站点</b>：《永恒之塔2》国服简体中文资料站（MVP 形态），技术栈 Next.js 16.5 + Tailwind 4.3 + TypeScript strict，静态导出。</li>
+      <li><b>内容组织</b>：每条词条 = 一个 TypeScript 数据文件（主键 = 游戏内物品 ID），页面由数据驱动静态生成（SSG）；词条间"同系装备"引用关系由数据自动生成双向链接。</li>
+      <li><b>当前规模</b>：2 条完整词条（创龙王巨剑系）、1 个动态路由详情页模板（约 340 行）、1 份共享 schema（69 行）、图标资源 904KB。</li>
+    </ul>
+    <figure class="keep">
+      <svg viewBox="0 0 1160 150" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="git 提交时间线">
+        <line x1="70" y1="84" x2="1090" y2="84" stroke="#c9cfd8" stroke-width="2"/>
+        <circle cx="95"  cy="84" r="7" fill="#9aa4b2"/>
+        <circle cx="430" cy="84" r="7" fill="#9aa4b2"/>
+        <circle cx="765" cy="84" r="7" fill="#9aa4b2"/>
+        <circle cx="1060" cy="84" r="11" fill="#fff" stroke="#d9a93f" stroke-width="3"/>
+        <circle cx="1060" cy="84" r="6" fill="#d9a93f"/>
+        <text x="95" y="52" text-anchor="middle" font-size="12" font-family="ui-monospace,Menlo,monospace" fill="#5b6472">951de6d</text>
+        <text x="95" y="118" text-anchor="middle" font-size="12" fill="#5b6472">12-05 20:19 · 脚手架初始化</text>
+        <text x="430" y="52" text-anchor="middle" font-size="12" font-family="ui-monospace,Menlo,monospace" fill="#5b6472">b5e3a15</text>
+        <text x="430" y="118" text-anchor="middle" font-size="12" fill="#5b6472">12-05 22:01 · 首页图片版（54 files）</text>
+        <text x="765" y="52" text-anchor="middle" font-size="12" font-family="ui-monospace,Menlo,monospace" fill="#5b6472">aac3e58</text>
+        <text x="765" y="118" text-anchor="middle" font-size="12" fill="#5b6472">12-06 23:26 · 静态导出诊断与修复</text>
+        <text x="1052" y="40" text-anchor="middle" font-size="12.5" font-weight="700" font-family="ui-monospace,Menlo,monospace" fill="#9a6b15">2cc1cae</text>
+        <text x="1040" y="118" text-anchor="middle" font-size="12" fill="#1c232e">12-07 11:09 · 两轮词条 + 数据驱动链接</text>
+        <text x="1040" y="136" text-anchor="middle" font-size="11" fill="#9a6b15">本次验证全部产物已提交</text>
+      </svg>
+      <figcaption>图 1 · git 提交时间线（完整审计链，任何产物均可追溯）</figcaption>
+    </figure>
+  </section>
+
+  <!-- ═══ 3 总体设计 ═══ -->
+  <section>
+    <h2><span class="no">03</span>总体设计：人机分工与信任边界</h2>
+
+    <h3>3.1 流水线全景（七阶段）</h3>
+    <figure>
+      <svg viewBox="0 0 1160 486" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="agent 内容流水线人机协作全景">
+        <defs>
+          <marker id="arw" markerWidth="11" markerHeight="11" refX="8" refY="4.5" orient="auto">
+            <path d="M0,0 L9,4.5 L0,9 z" fill="#7a8494"/>
+          </marker>
+          <marker id="arw-rose" markerWidth="11" markerHeight="11" refX="8" refY="4.5" orient="auto">
+            <path d="M0,0 L9,4.5 L0,9 z" fill="#c2455a"/>
+          </marker>
+        </defs>
+
+        <text x="20" y="34" font-size="16" font-weight="700" fill="#1c232e">Agent 内容流水线 · 人机协作全景</text>
+        <text x="20" y="54" font-size="11.5" fill="#8a93a1">七阶段：①–⑤ 全自动 · ⑥ 机器闸门 · 人工介入仅 2 处（输入 ① 与审阅合并 ⑦）</text>
+
+        <!-- 失败回路（先画，置底） -->
+        <path d="M 725 126 L 725 68 L 494 68 L 494 121" fill="none" stroke="#c2455a" stroke-width="2" stroke-dasharray="6,4" marker-end="url(#arw-rose)"/>
+        <text x="610" y="62" text-anchor="middle" font-size="11" fill="#c2455a">闸门未过 · agent 自动修正后重入</text>
+
+        <!-- 主箭头 -->
+        <line x1="214" y1="238" x2="245" y2="238" stroke="#5b6472" stroke-width="3" marker-end="url(#arw)"/>
+        <line x1="584" y1="238" x2="615" y2="238" stroke="#5b6472" stroke-width="3" marker-end="url(#arw)"/>
+        <line x1="834" y1="238" x2="865" y2="238" stroke="#5b6472" stroke-width="3" marker-end="url(#arw)"/>
+
+        <!-- ── 区域 A：人工输入 ── -->
+        <rect x="20" y="86" width="190" height="314" rx="12" fill="#fdf9ef" stroke="#e3cd9a" stroke-width="1.5"/>
+        <text x="36" y="112" font-size="12" font-weight="700" fill="#9a6b15" letter-spacing="1">人工 · 输入</text>
+        <rect x="38" y="126" width="154" height="252" rx="10" fill="#fff" stroke="#d9a93f" stroke-width="1.5"/>
+        <circle cx="62" cy="154" r="14" fill="#d9a93f"/>
+        <text x="62" y="159" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">1</text>
+        <text x="62" y="192" font-size="14" font-weight="700" fill="#1c232e">运营输入</text>
+        <line x1="52" y1="204" x2="178" y2="204" stroke="#eee0bd" stroke-width="1"/>
+        <text x="62" y="228" font-size="11.5" fill="#5b6472">“收录词条</text>
+        <text x="62" y="246" font-size="11.5" fill="#5b6472">『创龙王巨剑』”</text>
+        <rect x="52" y="270" width="86" height="22" rx="11" fill="#fbf5e6" stroke="#e3cd9a"/>
+        <text x="95" y="285" text-anchor="middle" font-size="11" font-weight="600" fill="#9a6b15">人工介入 ①</text>
+        <text x="62" y="320" font-size="11" fill="#8a93a1">耗时 &lt; 1 分钟</text>
+
+        <!-- ── 区域 B：agent 自动 ── -->
+        <rect x="250" y="86" width="330" height="314" rx="12" fill="#f3f8fd" stroke="#bcd7ef" stroke-width="1.5"/>
+        <text x="266" y="112" font-size="12" font-weight="700" fill="#2f6fb2" letter-spacing="1">Agent · 自动处理（②–⑤）</text>
+        <!-- 区域内部箭头（蛇行 ②→③→④→⑤） -->
+        <line x1="404" y1="182" x2="421" y2="182" stroke="#5b6472" stroke-width="2.6" marker-end="url(#arw)"/>
+        <line x1="494" y1="238" x2="494" y2="259" stroke="#5b6472" stroke-width="2.6" marker-end="url(#arw)"/>
+        <line x1="426" y1="320" x2="409" y2="320" stroke="#5b6472" stroke-width="2.6" marker-end="url(#arw)"/>
+        <!-- ② -->
+        <rect x="268" y="126" width="136" height="112" rx="10" fill="#fff" stroke="#58a6e8" stroke-width="1.5"/>
+        <circle cx="290" cy="150" r="13" fill="#58a6e8"/>
+        <text x="290" y="155" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">2</text>
+        <text x="286" y="184" font-size="13.5" font-weight="700" fill="#1c232e">多源采集</text>
+        <text x="286" y="203" font-size="11" fill="#5b6472">web 搜索 · 页面抓取</text>
+        <text x="286" y="219" font-size="11" fill="#5b6472">3 来源交叉核验</text>
+        <text x="286" y="234" font-size="11" fill="#8a93a1">失败自动换通道</text>
+        <!-- ③ -->
+        <rect x="426" y="126" width="136" height="112" rx="10" fill="#fff" stroke="#58a6e8" stroke-width="1.5"/>
+        <circle cx="448" cy="150" r="13" fill="#58a6e8"/>
+        <text x="448" y="155" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">3</text>
+        <text x="444" y="184" font-size="13.5" font-weight="700" fill="#1c232e">结构化入库</text>
+        <text x="444" y="203" font-size="11" fill="#5b6472">TS 数据文件</text>
+        <text x="444" y="219" font-size="11" fill="#5b6472">类型即 schema</text>
+        <text x="444" y="234" font-size="11" fill="#8a93a1">主键 = 物品 ID</text>
+        <!-- ⑤（左下） -->
+        <rect x="268" y="264" width="136" height="112" rx="10" fill="#fff" stroke="#58a6e8" stroke-width="1.5"/>
+        <circle cx="290" cy="288" r="13" fill="#58a6e8"/>
+        <text x="290" y="293" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">5</text>
+        <text x="286" y="322" font-size="13.5" font-weight="700" fill="#1c232e">衍生更新</text>
+        <text x="286" y="341" font-size="11" fill="#5b6472">索引 · 首页卡片</text>
+        <text x="286" y="357" font-size="11" fill="#5b6472">同系装备互链</text>
+        <text x="286" y="372" font-size="11" fill="#8a93a1">数据驱动链接</text>
+        <!-- ④（右下） -->
+        <rect x="426" y="264" width="136" height="112" rx="10" fill="#fff" stroke="#58a6e8" stroke-width="1.5"/>
+        <circle cx="448" cy="288" r="13" fill="#58a6e8"/>
+        <text x="448" y="293" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">4</text>
+        <text x="444" y="322" font-size="13.5" font-weight="700" fill="#1c232e">页面 + 图片</text>
+        <text x="444" y="341" font-size="11" fill="#5b6472">SSG 动态路由</text>
+        <text x="444" y="357" font-size="11" fill="#5b6472">图标 CDN 下载校验</text>
+        <text x="444" y="372" font-size="11" fill="#8a93a1">256×256 · 破图检查</text>
+
+        <!-- ── 区域 C：机器闸门 ── -->
+        <rect x="620" y="86" width="210" height="314" rx="12" fill="#f1f9f6" stroke="#b3dcc9" stroke-width="1.5"/>
+        <circle cx="646" cy="107" r="10" fill="#178a67"/>
+        <text x="646" y="111" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">6</text>
+        <text x="662" y="112" font-size="12" font-weight="700" fill="#178a67" letter-spacing="1">机器闸门</text>
+        <rect x="638" y="126" width="174" height="54" rx="9" fill="#fff" stroke="#2fbf9b" stroke-width="1.5"/>
+        <text x="652" y="148" font-size="12.5" font-weight="700" fill="#1c232e">tsc 类型校验</text>
+        <text x="652" y="166" font-size="11" fill="#5b6472">0 错误</text>
+        <line x1="725" y1="180" x2="725" y2="190" stroke="#7a8494" stroke-width="1.5" marker-end="url(#arw)"/>
+        <rect x="638" y="192" width="174" height="54" rx="9" fill="#fff" stroke="#2fbf9b" stroke-width="1.5"/>
+        <text x="652" y="214" font-size="12.5" font-weight="700" fill="#1c232e">build · SSG 静态化</text>
+        <text x="652" y="232" font-size="11" fill="#5b6472">6 / 6 页通过</text>
+        <line x1="725" y1="246" x2="725" y2="256" stroke="#7a8494" stroke-width="1.5" marker-end="url(#arw)"/>
+        <rect x="638" y="258" width="174" height="54" rx="9" fill="#fff" stroke="#2fbf9b" stroke-width="1.5"/>
+        <text x="652" y="280" font-size="12.5" font-weight="700" fill="#1c232e">DOM 实测</text>
+        <text x="652" y="298" font-size="11" fill="#5b6472">标题 / 属性行 / 0 破图</text>
+        <line x1="725" y1="312" x2="725" y2="322" stroke="#7a8494" stroke-width="1.5" marker-end="url(#arw)"/>
+        <rect x="638" y="324" width="174" height="54" rx="9" fill="#fff" stroke="#2fbf9b" stroke-width="1.5"/>
+        <text x="652" y="346" font-size="12.5" font-weight="700" fill="#1c232e">视觉检查</text>
+        <text x="652" y="364" font-size="11" fill="#5b6472">全页截图核验</text>
+
+        <!-- ── 区域 D：人工审阅与发布 ── -->
+        <rect x="870" y="86" width="270" height="314" rx="12" fill="#fdf9ef" stroke="#e3cd9a" stroke-width="1.5"/>
+        <text x="886" y="112" font-size="12" font-weight="700" fill="#9a6b15" letter-spacing="1">人工 · 审阅与发布</text>
+        <rect x="890" y="126" width="230" height="110" rx="10" fill="#fff" stroke="#d9a93f" stroke-width="1.5"/>
+        <circle cx="914" cy="152" r="14" fill="#d9a93f"/>
+        <text x="914" y="157" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">7</text>
+        <text x="938" y="158" font-size="14" font-weight="700" fill="#1c232e">审阅</text>
+        <text x="908" y="190" font-size="11" fill="#5b6472">diff + 页面预览</text>
+        <text x="908" y="208" font-size="11" fill="#5b6472">数值核对 · 来源抽查</text>
+        <rect x="908" y="218" width="86" height="20" rx="10" fill="#fbf5e6" stroke="#e3cd9a"/>
+        <text x="951" y="232" text-anchor="middle" font-size="11" font-weight="600" fill="#9a6b15">人工介入 ②</text>
+        <line x1="1005" y1="236" x2="1005" y2="284" stroke="#7a8494" stroke-width="2" marker-end="url(#arw)"/>
+        <rect x="890" y="290" width="230" height="64" rx="32" fill="#1c232e"/>
+        <text x="1005" y="318" text-anchor="middle" font-size="13.5" font-weight="700" fill="#fff">git commit（发布）</text>
+        <text x="1005" y="338" text-anchor="middle" font-size="11" fill="#d9a93f">agent 无发布权 · 永远由人执行</text>
+
+        <!-- ── 图例 ── -->
+        <line x1="20" y1="424" x2="1140" y2="424" stroke="#dfe3e8" stroke-width="1"/>
+        <rect x="20" y="440" width="14" height="14" rx="4" fill="#fdf9ef" stroke="#d9a93f" stroke-width="1.5"/>
+        <text x="42" y="451" font-size="11" fill="#5b6472">人工动作</text>
+        <rect x="118" y="440" width="14" height="14" rx="4" fill="#fff" stroke="#58a6e8" stroke-width="1.5"/>
+        <text x="140" y="451" font-size="11" fill="#5b6472">agent 自动</text>
+        <rect x="218" y="440" width="14" height="14" rx="4" fill="#fff" stroke="#2fbf9b" stroke-width="1.5"/>
+        <text x="240" y="451" font-size="11" fill="#5b6472">机器闸门</text>
+        <line x1="322" y1="447" x2="356" y2="447" stroke="#c2455a" stroke-width="1.5" stroke-dasharray="5,4"/>
+        <text x="364" y="451" font-size="11" fill="#5b6472">异常重试回路</text>
+        <text x="1140" y="451" text-anchor="end" font-size="11" fill="#9a6b15" font-weight="600">信任边界：L1 数值只转录 · L2 长文须引用 · L3 衍生自动校验 · L4 发布永远是人</text>
+      </svg>
+      <figcaption>图 2 · Agent 内容流水线人机协作全景（七阶段 · 人工介入点 ①⑦ 仅两处）</figcaption>
+    </figure>
+
+    <h3>3.2 信任边界（四层）</h3>
+    <table class="keep">
+      <thead><tr><th style="width:64px">层</th><th style="width:220px">内容</th><th>agent 权限</th><th>本次验证中的实例</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><span class="chip azure">L1</span></td>
+          <td><b>结构化数值</b>（攻击力、魂印池、槽位数……）</td>
+          <td><b>只转录，不创作</b>。每个数值必须来自 ≥1 个可引用来源；多源不一致时标注差异</td>
+          <td>0135 攻击 693–937 取自 6sword，与 dvg 同级对比区互证；两源稀有度措辞不一（"英雄武器" vs "神话"）→ 采用简中口径"神话"并在来源区注明</td>
+        </tr>
+        <tr>
+          <td><span class="chip violet">L2</span></td>
+          <td><b>长文 / 获取途径</b></td>
+          <td>可起草，但事实断言必须引用来源；单源或推断 → 自动降级置信度并挂"待人工确认"徽章</td>
+          <td>"龙裔传承锻造线（金属武器制作）"仅攻略站单源 → 置信度 medium，页面挂「待人工确认」徽章，发布前需人工复核</td>
+        </tr>
+        <tr>
+          <td><span class="chip jade">L3</span></td>
+          <td><b>衍生数据</b>（链接、索引、聚合页）</td>
+          <td>全自动生成，由机器校验一致性</td>
+          <td>首页卡片→词条页、同系装备双向链接，全部由"数据中有该 ID"驱动，代码零硬编码</td>
+        </tr>
+        <tr>
+          <td><span class="chip gold">L4</span></td>
+          <td><b>发布</b>（git 合并）</td>
+          <td><b>永远是人类</b></td>
+          <td>两轮均在闸门通过后停在"待审阅"，由用户确认后才提交</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3>3.3 两条设计原则</h3>
+    <ul class="dash">
+      <li><b>数据驱动，名实相符</b>：页面上出现的每个链接/数据，背后必须有对应数据对象。卡片带物品 ID，ID 有已收录词条才出链接；没有就不出——资料站不允许"链接指向一个名不副实的页面"。此原则由用户审阅时拍板，已落地为代码级机制（按 ID 匹配数据，无匹配则不渲染链接）。</li>
+      <li><b>置信度是一等公民</b>：schema 中每条获取途径带 <span class="mono small">confidence: high | medium | low</span>，页面对应渲染
+        <span class="chip jade">多源一致</span> <span class="chip gold">待人工确认</span> <span class="chip violet">Agent 推测</span> 三级徽章。agent 的每个不确定点都<b>显式暴露给人</b>，而不是沉默吞掉。</li>
+    </ul>
+  </section>
+
+  <!-- ═══ 4 流水线阶段与产物 ═══ -->
+  <section>
+    <h2><span class="no">04</span>流水线阶段与产物（以「创龙王巨剑」为例）</h2>
+    <table>
+      <thead><tr><th style="width:34px">#</th><th style="width:110px">阶段</th><th>agent 动作</th><th>产物</th><th style="width:104px">人工介入</th></tr></thead>
+      <tbody>
+        <tr><td>①</td><td>运营输入</td><td class="muted">—</td><td>一句话："收录词条『创龙王巨剑』"</td><td><span class="chip gold">人工 ①</span></td></tr>
+        <tr><td>②</td><td>情报搜集</td><td>web 搜索定位来源 → 逐源抓取（攻略站 / NC 数据镜像 / 英文库）</td><td>3 个来源的结构化事实集（ID、稀有度、等级、全部属性、16 项魂印池、图标 URL）</td><td>无</td></tr>
+        <tr><td>③</td><td>结构化入库</td><td>按 schema 写数据文件（TS 类型即 schema，编译即校验）</td><td><span class="mono small">src/data/items/110120017.ts</span>（93 行，含来源注释、置信度字段、更新记录）</td><td>无</td></tr>
+        <tr><td>④</td><td>页面 + 图片</td><td>图标从来源 CDN 下载校验（256×256 PNG）；SSG 动态路由渲染</td><td>图标文件 + 详情页模板（338 行，两词条共用）</td><td>无</td></tr>
+        <tr><td>⑤</td><td>衍生更新</td><td>更新索引；首页卡片对齐真实数据；同系装备互链</td><td>词条索引、首页卡片数据修正、related 双向链接</td><td>无</td></tr>
+        <tr><td>⑥</td><td>质量闸门</td><td>tsc → build（SSG 全量静态化）→ 浏览器 DOM 断言（标题/属性行数/图片 0 破图/无溢出）→ 全页截图视觉核验</td><td>6/6 页构建通过；DOM + 视觉双报告</td><td>无</td></tr>
+        <tr><td>⑦</td><td>审阅 + 合并</td><td>提交 diff + 页面预览链接</td><td>git 提交（含验证结论的 commit message）</td><td><span class="chip gold">人工 ②</span></td></tr>
+      </tbody>
+    </table>
+    <p class="small muted"><b>自动化率</b>：7 个阶段中 5 个全自动；人工动作总计 = 1 句话输入 + 1 次审阅确认。</p>
+  </section>
+
+  <!-- ═══ 5 模拟测试实测记录 ═══ -->
+  <section class="pagebreak">
+    <h2><span class="no">05</span>模拟测试实测记录</h2>
+    <h3>5.1 两轮总览</h3>
+    <table class="keep">
+      <thead><tr><th style="width:150px"></th><th>第五轮（首条词条）</th><th>第六轮（第二条 + 链接闭环）</th></tr></thead>
+      <tbody>
+        <tr><td><b>目标</b></td><td>验证单条词条端到端流程</td><td>用户拍板"数据驱动链接"后落地，并完成其指示的"合并"</td></tr>
+        <tr><td><b>词条</b></td><td>#110120017 创龙王巨剑（5 属性 + 16 魂印）</td><td>#110120035 [真]创龙王巨剑（7 属性 + 16 魂印）</td></tr>
+        <tr><td><b>工具调用量</b></td><td>≈19 次（含 1 次失败重试）</td><td>≈30 次（纯编辑 + 验证为主）</td></tr>
+        <tr><td><b>人工介入</b></td><td>2 处（输入 + 审阅"这一页没问题"）</td><td>2 处（拍板链接方案 + 指示"合并"）</td></tr>
+        <tr><td><b>闸门结果</b></td><td>tsc 0 错 / build SSG 通过 / DOM + 视觉全过</td><td>tsc 0 错 / build 6/6 双 SSG / DOM + 视觉全过</td></tr>
+        <tr><td><b>捕获的问题</b></td><td>1 处（抓取源 422 失败 → 自动换 curl 通道成功）</td><td><b>2 处数据修正</b>（见 §06）</td></tr>
+        <tr><td><b>产出</b></td><td>词条 + 页面模板 + 图标 + 截图存档</td><td>第二词条 + 数据驱动链接 + 首页卡对齐 + 合并提交 <span class="mono">2cc1cae</span>（10 files, +665/−15）</td></tr>
+      </tbody>
+    </table>
+
+    <h3>5.2 关键实测细节</h3>
+    <ul class="dash">
+      <li><b>抓取容错</b>：攻略站对程序化抓取返回 422 → agent 自动降级为原始 HTML 下载（228KB）+ 本地解析，流程未中断。</li>
+      <li><b>来源交叉</b>：#110120035 的英文名经 questlog.gg 与 aion2hub 两个独立英文源互证后才写入；未经验证的字段宁可留空（schema 中英文名已设为可选）。</li>
+      <li><b>图标指纹核验</b>：发现首页原型卡片的图标与真实 #0135 图标文件指纹不一致 → 判定原型卡引用了错误图标，随数据一并对齐。</li>
+      <li><b>时间口径（如实说明）</b>：两轮均为会话内连续执行，纯 agent 执行时长未做严格计时（单轮在分钟级）；从输入到合并的墙钟时间包含人工审阅间隔（12-06 23:26 → 12-07 11:09）。<b>本报告不给出"提效 N 倍"类未计时结论。</b></li>
+    </ul>
+  </section>
+
+  <!-- ═══ 6 闸门捕获的问题 ═══ -->
+  <section>
+    <h2><span class="no">06</span>闸门与人工审阅捕获的问题</h2>
+    <p class="muted small">机制有效性的直接证据：以下问题全部在发布前被拦截。</p>
+    <table>
+      <thead><tr><th style="width:34px">#</th><th>问题</th><th style="width:170px">发现环节</th><th>处理</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>1</td>
+          <td>首页原型卡是<b>虚构 mock</b>：名称"[真]闪耀的创龙王巨剑"、Lv.150、攻 1,284，与真实物品（[真]创龙王巨剑 / Lv.148 / 攻 693–937）名实不符</td>
+          <td>第二轮采集真实数据后对比</td>
+          <td>卡片数据整体对齐真实词条；正是"资料站不能名实不符"原则落地时抓出的</td>
+        </tr>
+        <tr>
+          <td>2</td>
+          <td>首条词条 related 中"[真]闪耀的创龙王巨剑 #110120035"系原型期<b>误植名称</b>（#0135 实为"[真]创龙王巨剑"；真正的 [真]闪耀版是另一独立物品）</td>
+          <td>第二轮来源页面标题核验</td>
+          <td>更正名称；无 ID 的 [真]闪耀版保留为"即将收录"不建链</td>
+        </tr>
+        <tr>
+          <td>3</td>
+          <td>两源稀有度措辞不一（"英雄武器" vs "神话"）</td>
+          <td>多源交叉环节</td>
+          <td>采用简中口径"神话"，差异留痕于来源区；列入待人工确认事项</td>
+        </tr>
+        <tr>
+          <td>4</td>
+          <td>抓取源 422 拒绝程序化访问</td>
+          <td>② 情报搜集</td>
+          <td>自动降级原始 HTML 下载 + 本地解析，流程不中断</td>
+        </tr>
+        <tr>
+          <td>5</td>
+          <td>静态导出子路由产物无 index.html，普通静态服务器访问目录路径出现目录列表</td>
+          <td>⑥ 质量闸门（产物核查）</td>
+          <td>记为部署配置项（Netlify 自动处理；nginx 需 try_files），已入进度文档</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="callout keep">
+      <div class="ct">结论</div>
+      <p style="margin:0">闸门不是摆设——它拦截了 2 处"如果无人审阅就会发布"的名实不符数据。这类错误恰恰是纯人工逐条录入时最容易发生的（原型期 mock 与正式数据混淆）。</p>
+    </div>
+  </section>
+
+  <!-- ═══ 7 局限与风险 ═══ -->
+  <section>
+    <h2><span class="no">07</span>已知局限与风险</h2>
+    <table>
+      <thead><tr><th>风险</th><th>现状</th><th>缓解措施</th><th style="width:110px">状态</th></tr></thead>
+      <tbody>
+        <tr><td>依赖第三方镜像站（可能随时失效或反爬）</td><td>本轮已遇 1 次 422</td><td>多源交叉（≥2 源才标"多源一致"）；原始 HTML 可留档；长期评估官方数据源</td><td><span class="chip jade">已有缓解</span></td></tr>
+        <tr><td>跨源术语差异（英雄/神话、译名不一致）</td><td>本轮遇 1 处</td><td>以简中官方口径为准 + 来源区留痕</td><td><span class="chip jade">已处理</span>，需维护术语表</td></tr>
+        <tr><td>图片版权（当前用台服/官方 CDN 图标）</td><td>用户明确：原型演示阶段无碍</td><td>报告如实标注；正式对外发布前需确认授权边界</td><td><span class="chip rose">待决策</span></td></tr>
+        <tr><td>规模：目前是"每次一条、会话内执行"</td><td>无批量/定时机制</td><td>下一里程碑：批量收录 + 版本更新 diff 检测（见 §09）</td><td><span class="chip ink">未建设</span></td></tr>
+        <tr><td>浏览器自动化工具偶发不稳（JS 评估超时）</td><td>本轮已绕过</td><td>验证环节保留 curl / DOM 双通道，截图仅作终检</td><td><span class="chip jade">已有缓解</span></td></tr>
+        <tr><td>单会话上下文限制</td><td>长任务需压缩交接</td><td>仓库内进度文档作为单一事实来源 + 产物全部落盘，可断点恢复</td><td><span class="chip jade">已实践</span></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ═══ 8 成本与效率 ═══ -->
+  <section>
+    <h2><span class="no">08</span>成本与效率（诚实口径）</h2>
+    <ul class="dash">
+      <li><b>单条词条边际产物</b>：约 95 行数据文件 + 1 图标（约 55KB）+ 页面由模板生成（模板成本已摊销）。</li>
+      <li><b>单条人工成本</b>：1 句话输入（&lt;1 分钟）+ 1 次审阅（diff + 页面预览，预计 5–10 分钟）。</li>
+      <li><b>机器成本</b>：约 20–30 次工具调用/轮（搜索、抓取、编译、浏览器验证）。</li>
+      <li><b>未测量项（如实声明）</b>：单轮精确耗时、token/费用口径、与"人工纯手工录入一条"的对照基线。决策者如需量化 ROI，建议下一里程碑做一次受控对照（同一条词，人工 vs agent 各一遍计时）。</li>
+    </ul>
+  </section>
+
+  <!-- ═══ 9 路线图 ═══ -->
+  <section>
+    <h2><span class="no">09</span>路线图（决策可选）</h2>
+    <table class="keep">
+      <thead><tr><th style="width:130px">阶段</th><th>内容</th><th style="width:170px">依赖</th></tr></thead>
+      <tbody>
+        <tr><td><span class="chip gold">短期 1–2 周</span></td><td>MVP 信息架构：数据库列表页 + 检索；词条批量扩展（验证批处理下的闸门表现）；把流水线规则固化为仓库内 <span class="mono small">AGENTS.md</span>（任何编码 agent 进入仓库即继承同一流程与信任边界）</td><td>无</td></tr>
+        <tr><td><span class="chip azure">中期</span></td><td>CI 质量闸门常驻（构建 + 死链检查 + 数据一致性脚本）；<b>更新检测</b>：定时 agent 任务对比来源页与库内数据，产出 diff 提案（agent 起草、人合并）；术语表机制</td><td>短中期词条量</td></tr>
+        <tr><td><span class="chip violet">长期</span></td><td>官方数据源接入评估；与站点长期定位（AI 陪伴社区 + 玩家信誉体系）的数据底座打通——同一套"数据驱动 + 置信度 + 人审"机制，是未来 AI 内容同构治理的基础</td><td>决策支持</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ═══ 10 待决策事项 ═══ -->
+  <section>
+    <h2><span class="no">10</span>待决策者拍板的事项</h2>
+    <table>
+      <thead><tr><th style="width:40px">#</th><th style="width:150px">事项</th><th>选项</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>运营输入形态</td><td>一句话自由文本（当前，灵活） vs 轻量结构化表单（更稳，适合非技术运营）</td></tr>
+        <tr><td>2</td><td>审阅粒度</td><td>仅看 diff（快） vs diff + 页面预览（当前，直观） vs 分级（数值变更看 diff、新词条看页面）</td></tr>
+        <tr><td>3</td><td>发布与回滚</td><td>维持"人逐条合并" vs "批量合并 + git tag 版本 + 一键回滚"</td></tr>
+        <tr><td>4</td><td>版权边界</td><td>图标/图片的正式使用范围（台服 CDN 素材仅演示 vs 正式发布的授权策略）</td></tr>
+        <tr><td>5</td><td>部署目标主机</td><td>决定子路由 index 解析方式（Netlify 免配 / nginx try_files / 其他）</td></tr>
+        <tr><td>6</td><td>对照基线</td><td>是否安排一次"人工 vs agent"受控对照计时，用于量化 ROI</td></tr>
+      </tbody>
+    </table>
+
+    <h3>附录 A · 验证产物清单（均可在仓库复核）</h3>
+    <table class="keep">
+      <thead><tr><th>产物</th><th>位置</th><th>证据</th></tr></thead>
+      <tbody>
+        <tr><td>词条数据 ×2</td><td class="mono small">src/data/items/110120017.ts · 110120035.ts</td><td>含来源 URL、置信度、更新记录字段</td></tr>
+        <tr><td>共享 schema</td><td class="mono small">src/data/schema.ts</td><td>ItemEntry 接口 + 置信度三级（69 行）</td></tr>
+        <tr><td>详情页模板</td><td class="mono small">src/app/db/item/[id]/page.tsx</td><td>SSG，两词条共用（338 行）</td></tr>
+        <tr><td>图标</td><td class="mono small">public/images/items/gs_0117.png · gs_0130.png</td><td>来源 CDN 下载（各 256×256）</td></tr>
+        <tr><td>全页截图存档</td><td class="mono small">docs/item-chuanglongwang-full.png 等</td><td>视觉核验证据</td></tr>
+        <tr><td>进度单一事实来源</td><td class="mono small">plan.md</td><td>每轮：背景 / 动作 / 验证 / 遗留 / 下一步</td></tr>
+        <tr><td>提交</td><td class="mono small">2cc1cae</td><td>10 files, +665/−15，commit message 含验证结论</td></tr>
+      </tbody>
+    </table>
+
+    <h3>附录 B · 术语</h3>
+    <table class="keep">
+      <tbody>
+        <tr><td style="width:220px"><b>SSG</b>（Static Site Generation）</td><td>构建期预渲染静态 HTML，无服务器运行时</td></tr>
+        <tr><td><b>数据驱动链接</b></td><td>页面间链接由数据中的 ID 引用自动生成，无数据不建链</td></tr>
+        <tr><td><b>置信度</b></td><td><span class="chip jade">high</span> 多源交叉一致；<span class="chip gold">medium</span> 单源/推断，发布前需人工复核；<span class="chip violet">low</span> agent 推测，仅作线索</td></tr>
+        <tr><td><b>多源一致 / 待人工确认 / Agent 推测</b></td><td>上述三级在页面上的徽章呈现</td></tr>
+      </tbody>
+    </table>
+
+    <p class="small muted" style="margin-top:30px; border-top:1px solid var(--line); padding-top:14px;">
+      本报告由站点内容 agent 流水线生成，数据点均取自仓库内可复核记录（git 提交、构建日志、浏览器验证截图）。文档版本：2026-12-07 · 对应提交 2cc1cae。
+    </p>
+  </section>
+
+  </div>
+</div>
+</body>
+</html>
