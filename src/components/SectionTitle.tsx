@@ -30,7 +30,7 @@ export function SectionTitle({
           {title}
         </h2>
         {desc && (
-          <p className="mt-3 max-w-xl text-sm font-light leading-relaxed text-ink-dim">
+          <p className="mt-3 text-sm font-light leading-relaxed text-ink-dim">
             {desc}
           </p>
         )}
