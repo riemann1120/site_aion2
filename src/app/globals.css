@@ -25,6 +25,9 @@
   --color-ink: #e8ecf6;
   --color-ink-dim: #9aa4bd;
   --color-ink-faint: #5f6a85;
+
+  /* 动效缓动（premium 标准：expo-out） */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @theme inline {
@@ -50,18 +53,63 @@ body {
   color: #fff;
 }
 
-/* 英雄区背景：多层径向光晕（金 + 蓝），呼应 aion2hub 的"深色渐变/噪点"处理 */
+/* 英雄区背景：多层径向光晕（金 + 蓝），呼应 aion2hub 的"深色渐变/噪点"处理
+   P0：移除低透明度紫色层（避免 AI 模板痕迹清单里的紫调光斑） */
 .hero-glow {
   background:
     radial-gradient(1100px 480px at 50% -8%, rgba(217, 169, 63, 0.16), transparent 62%),
-    radial-gradient(820px 400px at 82% 14%, rgba(88, 166, 232, 0.1), transparent 60%),
-    radial-gradient(700px 380px at 12% 26%, rgba(181, 123, 232, 0.07), transparent 60%);
+    radial-gradient(820px 400px at 82% 14%, rgba(88, 166, 232, 0.1), transparent 60%);
 }
 
-/* 金色渐变文字（AION 2 标题） */
+/* 金色渐变文字（AION 2 标题 / 详情页强调） */
 .text-gilt {
   background: linear-gradient(180deg, #fdf3d7 0%, #f0c75e 46%, #b98a24 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+}
+
+/* ---- 滚动显现（html 带 .js 时启用；JS 禁用时内容直接可见） ---- */
+.js [data-reveal] {
+  opacity: 0;
+  transform: translateY(24px);
+  transition:
+    opacity 0.6s var(--ease-out-expo),
+    transform 0.6s var(--ease-out-expo);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+.js [data-reveal].is-revealed {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* ---- 首屏入场（纯 CSS 加载动画，零 JS） ---- */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+[data-rise] {
+  animation: rise 0.8s var(--ease-out-expo) both;
+  animation-delay: var(--rise-delay, 0ms);
+}
+
+/* ---- 降低动效偏好：关闭全部装饰性动画 ---- */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .js [data-reveal] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  [data-rise] {
+    animation: none;
+  }
 }

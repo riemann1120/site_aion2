@@ -14,6 +14,7 @@ export const dbStats = [
   { key: "quests", icon: "scroll", label: "任务指南", count: 1583 },
   { key: "npcs", icon: "user", label: "角色 · NPC", count: 13947 },
   { key: "dungeons", icon: "fortress", label: "副本首领", count: 109 },
+  { key: "maps", icon: "map", label: "地图 · 区域", count: 326 },
 ] as const;
 
 /* 资料库分类（台服分类树压平为卡片） */

@@ -1,6 +1,7 @@
-import Link from "next/link";
 import { gearShowcase, type Rarity } from "@/data/content";
 import { items } from "@/data/items";
+import Link from "next/link";
+import { Reveal } from "./Reveal";
 import { SectionTitle } from "./SectionTitle";
 
 const rarityTone: Record<
@@ -37,85 +38,90 @@ const rarityTone: Record<
  * 装备速览（台服口径：发现你的下一件装备）
  * 图标 = 台服顶级武器图标（public/images/items/*.png，透明底）
  * 数据驱动链接：卡片带 itemId 且同 ID 词条已收录 → 卡片链接到详情页
+ * P1：卡片 hover 抬升 + expo 缓动，统一动效语言
  */
 export function GearShowcase() {
   return (
-    <section id="gear" className="mx-auto w-full max-w-7xl px-4 py-12 md:px-6">
-      <SectionTitle
-        kicker="Gear"
-        title="装备速览"
-        desc="发现你的下一件装备——属性、品质与获取方式，一目了然。"
-        href="#"
-        cta="全部物品"
-      />
-      <div className="-mx-4 flex gap-4 overflow-x-auto px-4 pb-2 [scrollbar-width:thin]">
-        {gearShowcase.map((g) => {
-          const t = rarityTone[g.rarity];
-          const entry = g.itemId
-            ? items.find((i) => i.id === g.itemId)
-            : undefined;
-          const card = (
-            <>
-              {/* 图标区：品质色晕 + 武器原图 */}
-              <div className="relative h-28 overflow-hidden bg-surface-2">
-                <div className={`absolute inset-0 bg-gradient-to-b ${t.tile}`} />
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={`/images/items/${g.icon}.png`}
-                  alt={g.name}
-                  loading="lazy"
-                  className="relative mx-auto h-24 w-24 object-contain transition-transform duration-300 group-hover:scale-110"
-                />
-              </div>
-              <div className="p-4">
-                <p className="line-clamp-2 h-10 text-[13px] font-medium leading-5 text-ink">
-                  {g.name}
-                </p>
-                <div className="mt-2 flex items-center gap-2">
-                  <span
-                    className={`rounded-full border px-2 py-0.5 text-[10px] ${t.text}`}
-                  >
-                    {g.rarity}
-                  </span>
-                  <span className="text-[11px] text-ink-faint">
-                    {g.slot} · Lv.{g.level}
-                  </span>
+    <section id="gear" className="mx-auto w-full max-w-7xl px-4 py-20 md:px-6 md:py-24">
+      <Reveal>
+        <SectionTitle
+          kicker="Gear"
+          title="装备速览"
+          desc="发现你的下一件装备——属性、品质与获取方式，一目了然。"
+          href="#"
+          cta="全部物品"
+        />
+      </Reveal>
+      <Reveal delay={80}>
+        <div className="-mx-4 flex gap-4 overflow-x-auto px-4 pb-2 [scrollbar-width:thin]">
+          {gearShowcase.map((g) => {
+            const t = rarityTone[g.rarity];
+            const entry = g.itemId
+              ? items.find((i) => i.id === g.itemId)
+              : undefined;
+            const card = (
+              <>
+                {/* 图标区：品质色晕 + 武器原图 */}
+                <div className="relative h-28 overflow-hidden bg-surface-2">
+                  <div className={`absolute inset-0 bg-gradient-to-b ${t.tile}`} />
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={`/images/items/${g.icon}.png`}
+                    alt={g.name}
+                    loading="lazy"
+                    className="relative mx-auto h-24 w-24 object-contain transition-transform duration-300 group-hover:scale-110"
+                  />
                 </div>
-                <dl className="mt-3 space-y-1 border-t border-line pt-3">
-                  {g.stats.map(([k, v]) => (
-                    <div
-                      key={k}
-                      className="flex items-center justify-between text-[11px]"
+                <div className="p-4">
+                  <p className="line-clamp-2 h-10 text-[13px] font-medium leading-5 text-ink">
+                    {g.name}
+                  </p>
+                  <div className="mt-2 flex items-center gap-2">
+                    <span
+                      className={`rounded border px-2 py-0.5 text-[10px] ${t.text}`}
                     >
-                      <dt className="text-ink-faint">{k}</dt>
-                      <dd className="font-mono tabular-nums text-ink">{v}</dd>
-                    </div>
-                  ))}
-                </dl>
-                <p className="mt-3 text-[10px] text-ink-faint">
-                  {entry ? (
-                    <span className="text-gold-soft">
-                      查看词条 #{entry.id} →
+                      {g.rarity}
                     </span>
-                  ) : (
-                    g.source
-                  )}
-                </p>
-              </div>
-            </>
-          );
-          const cls = `group w-[220px] shrink-0 overflow-hidden rounded-2xl border bg-surface transition-all hover:brightness-110 ${t.border} ${t.glow}`;
-          return entry ? (
-            <Link key={g.name} href={`/db/item/${entry.id}`} className={cls}>
-              {card}
-            </Link>
-          ) : (
-            <a key={g.name} href="#" className={cls}>
-              {card}
-            </a>
-          );
-        })}
-      </div>
+                    <span className="text-[11px] text-ink-faint">
+                      {g.slot} · Lv.{g.level}
+                    </span>
+                  </div>
+                  <dl className="mt-3 space-y-1 border-t border-line pt-3">
+                    {g.stats.map(([k, v]) => (
+                      <div
+                        key={k}
+                        className="flex items-center justify-between text-[11px]"
+                      >
+                        <dt className="text-ink-faint">{k}</dt>
+                        <dd className="font-mono tabular-nums text-ink">{v}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <p className="mt-3 text-[10px] text-ink-faint">
+                    {entry ? (
+                      <span className="text-gold-soft">
+                        查看词条 #{entry.id} →
+                      </span>
+                    ) : (
+                      g.source
+                    )}
+                  </p>
+                </div>
+              </>
+            );
+            const cls = `group w-[220px] shrink-0 overflow-hidden rounded-xl border bg-surface transition-all duration-500 ease-out-expo hover:brightness-110 motion-safe:hover:-translate-y-0.5 ${t.border} ${t.glow}`;
+            return entry ? (
+              <Link key={g.name} href={`/db/item/${entry.id}`} className={cls}>
+                {card}
+              </Link>
+            ) : (
+              <a key={g.name} href="#" className={cls}>
+                {card}
+              </a>
+            );
+          })}
+        </div>
+      </Reveal>
     </section>
   );
 }

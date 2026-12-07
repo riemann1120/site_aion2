@@ -1,4 +1,5 @@
 import { news } from "@/data/content";
+import { Reveal } from "./Reveal";
 import { SectionTitle } from "./SectionTitle";
 
 const toneMap = {
@@ -7,34 +8,51 @@ const toneMap = {
   ember: "bg-ember/15 text-ember border-ember/30",
 } as const;
 
-/** 公告区（MVP 运营口径：封测一手信息 / 数据更新 / 测试周报） */
+/**
+ * 公告区（MVP 运营口径：封测一手信息 / 数据更新 / 测试周报）
+ * P1：三张同款卡片 → 编辑式列表行（发丝分隔线 + hover 位移），
+ *     与其它区块的卡片模板形成版式差异
+ */
 export function NewsTicker() {
   return (
-    <section id="news" className="mx-auto w-full max-w-7xl px-4 py-12 md:px-6">
-      <SectionTitle
-        kicker="Intel"
-        title="国服情报"
-        desc="封测一手信息、BUG 汇总与测试周报——同步更新，官方溯源。"
-        href="#"
-        cta="全部动态"
-      />
-      <div className="grid gap-4 md:grid-cols-3">
-        {news.map((n) => (
-          <a
-            key={n.title}
-            href="#"
-            className="group flex flex-col gap-3 rounded-2xl border border-line bg-surface p-5 transition-colors hover:border-gold/40"
-          >
-            <span
-              className={`w-fit rounded-full border px-2.5 py-0.5 text-[11px] ${toneMap[n.badgeTone]}`}
+    <section id="news" className="mx-auto w-full max-w-7xl px-4 py-20 md:px-6 md:py-24">
+      <Reveal>
+        <SectionTitle
+          kicker="Intel"
+          title="国服情报"
+          desc="封测一手信息、BUG 汇总与测试周报——同步更新，官方溯源。"
+          href="#"
+          cta="全部动态"
+        />
+      </Reveal>
+      <div className="divide-y divide-line border-y border-line">
+        {news.map((n, i) => (
+          <Reveal key={n.title} delay={i * 90}>
+            <a
+              href="#"
+              className="group flex items-center gap-4 py-5 transition-colors md:gap-6"
             >
-              {n.badge}
-            </span>
-            <p className="text-[15px] font-medium leading-relaxed text-ink group-hover:text-gold-soft">
-              {n.title}
-            </p>
-            <p className="mt-auto text-xs text-ink-faint">{n.meta}</p>
-          </a>
+              <span
+                className={`w-fit shrink-0 rounded border px-2.5 py-0.5 text-[11px] ${toneMap[n.badgeTone]}`}
+              >
+                {n.badge}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[15px] font-medium text-ink transition-colors group-hover:text-gold-soft">
+                  {n.title}
+                </p>
+                <p className="mt-1 text-xs font-light text-ink-faint">
+                  {n.meta}
+                </p>
+              </div>
+              <span
+                aria-hidden
+                className="shrink-0 text-sm text-ink-faint transition-all duration-500 ease-out-expo group-hover:translate-x-1 group-hover:text-gold-soft"
+              >
+                →
+              </span>
+            </a>
+          </Reveal>
         ))}
       </div>
     </section>

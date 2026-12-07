@@ -30,6 +30,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="zh-CN"
       className={`${geist.variable} ${geistMono.variable} ${cinzel.variable} h-full antialiased`}
     >
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            // 滚动显现系统的无 JS 兜底标记（见 globals.css [data-reveal]）
+            __html: "document.documentElement.classList.add('js');",
+          }}
+        />
+      </head>
       <body className="flex min-h-full flex-col bg-abyss font-sans">
         {children}
       </body>

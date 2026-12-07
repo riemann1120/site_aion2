@@ -120,3 +120,18 @@
   - ⚠️ 经验：vision 批量并发易挂（4 连并发全败 → 单张重试即恢复，与第三轮观察一致）；`capture_screenshot()` 固定路径会互相覆盖，多图需逐张 copy
   - ✅ 文书输出规范定案（用户 12-07）：按受众分两类——**决策/非技术受众 → HTML（必要时转 PDF，跳过 md 中间稿）；偏技术记录 → md**。两类不混用；用户认可后已固化进 `AGENTS.md`
   - ▶ 已入库（用户指示"入库"，见第七轮收尾提交）；后续报告按受众规范输出（决策→HTML/PDF，技术→md）
+- **2026-12-07（待议：单元测试方案 · 已提出，用户思考中）**
+  - 方案要点：重心=数据而非 UI；L1 数据完整性（单条自洽 + 跨文件不变量：ID 唯一/文件名一致/related 与 gearShowcase 链接可解析/卡片与词条名实相符/icon 存在）→ L2 组件（链接解析，先提成纯函数）→ L3 Playwright E2E（后补）
+  - 工具链：Next 16 官方推荐 Vitest（Node 24.18 满足），L1 用 node 环境；闸门顺序 tsc → vitest run → next build
+  - ▶ 状态：已暂存待用户决定（首批范围 + 是否立项）；未动任何代码
+- **2026-12-07/08（第八轮：高级感审计 + P0/P1 设计升级落地）**
+  - 背景：用户要求参考 premium-web-design skill 审计"高级感"空间；按用户指定安装 `Lucxar/premium-web-design-skill`（`~/.hermes/skills/creative/premium-web-design/`，5 文件）；全组件审计后向用户呈报 P0(3)/P1(3)/P2(5) 清单，用户拍板"先实现P0+P1"
+  - ✅ P0-1 Hero 可读性：白标题替代 text-gilt 金字 + 金色 drop-shadow glow 保留"金字"语义；中央径向压暗（`radial-gradient` 椭圆 75%→30%→0）聚焦标题/搜索；底部压暗 from-abyss/45→to-abyss 强化与下一段过渡
+  - ✅ P0-2 分区明暗节奏：Classes/Tools 两区 `bg-surface/60` 色带 + `border-y border-line/70` 发丝描边；区内卡片提亮为 `bg-surface-2`（页面 7,11,21 < 色带 11,16,30 < 卡片 20,29,51，像素实测三级台阶，卡片"浮起"）；职业区新插 BreathBand 全出血呼吸区（cover.jpg + 大字报"数据源自游戏客户端"）
+  - ✅ P0-3 赛季日历对齐：Gantt 条 off-by-one 修复（行标签占第 1 列，`gridColumn: e.start + 1`）+ 补竖向网格线衬底；1440 视口复验 5 条色条与月份刻度精确吻合
+  - ✅ P1 全量：统计带 5→6 项（新增 地图·区域 326，2 列×3 行满铺无孤儿，gap-px 发丝网格）；工具区 bento（首/末卡 md:col-span-2，首卡 border-gold/50 + text-xl 抬层级）；资讯区改编辑式列表行（divide-y + hover 位移，替代 3 张同款卡）；职业区 5×2 + 虚线补位卡"尾部淡出"；倒计时条升级为三组大号 mono 数字 + GMT+8 标注
+  - ✅ 动效基建：`Reveal.tsx`（IntersectionObserver threshold 0.12 / rootMargin -8%）+ globals `[data-reveal]`/`.is-revealed` + `--ease-out-expo: cubic-bezier(0.16,1,0.3,1)`；reduced-motion 降级；layout `<head>` 内联加 `html.js` 开关（无 JS 时元素不隐藏）
+  - ✅ 质量闸门：tsc 0 错误；lint 0 error（1 条 pre-existing warning：db/item/[id] ItemEntry 未使用，非本轮引入）；`next build` 6/6 全静态
+  - ✅ 视觉验证（1440 桌面视口截图 + vision 逐区打分）：hero 8/10、db 8/10、classes 8→9/10、tools 7→8/10（卡片浮起确认）、Gantt 复验对齐；DOM 级证伪"末卡缺失"为 scroll-reveal 时序非 bug
+  - ⚠️ 经验：截图必须 1440 视口（默认 792px 会把 5 列折 3 列造成假缺卡）；浏览器标签页周期性重置 about:blank，导航+override+截图须同一调用内完成且 js 调用需重试封装；vision 判"不可见"先 DOM/像素采样证伪再下结论
+  - ▶ 已提交；P2 清单（字体字阶精修/卡片 hover 细节/骨架屏等）留待后续评审

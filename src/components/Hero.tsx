@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { dbStats } from "@/data/content";
 import { Icon } from "./icons";
 import type { IconName } from "./icons";
@@ -5,11 +6,12 @@ import type { IconName } from "./icons";
 /**
  * Hero：台服结构（标语/大标题/副标题/大搜索框）
  * 背景 = 台服 hero.avif 压暗处理（同台服 home-backdrop 手法）
+ * P0：白色标题 + 金色辉光 + 中心径向压暗（修复标题压在亮云层上的对比度问题）
  */
 export function Hero() {
   return (
     <section id="top" className="relative overflow-hidden">
-      {/* 背景图 + 压暗层 */}
+      {/* 背景图 + 压暗层（顶部渐变加强 + 中心径向压暗，保证标题区对比度） */}
       <div className="absolute inset-0" aria-hidden>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
@@ -17,31 +19,57 @@ export function Hero() {
           alt=""
           className="h-full w-full object-cover object-center"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-abyss/20 via-abyss/60 to-abyss" />
+        <div className="absolute inset-0 bg-gradient-to-b from-abyss/45 via-abyss/55 to-abyss" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_62%_55%_at_50%_46%,rgba(7,11,21,0.75),rgba(7,11,21,0.3)_58%,transparent_80%)]" />
         <div className="hero-glow absolute inset-0 opacity-70" />
       </div>
 
-      <div className="relative mx-auto flex max-w-7xl flex-col items-center px-4 pb-24 pt-16 text-center md:px-6 md:pt-24">
-        {/* 小标语：宽字距 */}
-        <p className="text-[11px] uppercase tracking-[0.5em] text-gold-soft/80">
+      <div className="relative mx-auto flex max-w-7xl flex-col items-center px-4 pb-24 pt-20 text-center md:px-6 md:pt-28">
+        {/* 小标语：宽字距（P0：提亮 + 字号 11→12px） */}
+        <p
+          data-rise
+          className="text-xs uppercase tracking-[0.35em] text-gold-soft"
+        >
           你的亚特雷亚冒险指南
         </p>
 
-        {/* 主标题：Cinzel 拉丁字 + 中文副题 */}
-        <h1 className="mt-6 font-display text-6xl font-bold tracking-wide text-gilt md:text-7xl">
+        {/* 主标题：Cinzel 拉丁字 + 金色辉光（白字，不再用渐变金） */}
+        <h1
+          data-rise
+          style={
+            {
+              "--rise-delay": "90ms",
+              textShadow:
+                "0 0 44px rgba(217,169,63,0.4), 0 2px 26px rgba(0,0,0,0.7)",
+            } as CSSProperties
+          }
+          className="mt-6 font-display text-6xl font-black tracking-wide text-white md:text-7xl"
+        >
           AION 2
         </h1>
-        <p className="mt-3 text-xl font-medium tracking-[0.2em] text-ink md:text-2xl">
+        <p
+          data-rise
+          style={{ "--rise-delay": "180ms" } as CSSProperties}
+          className="mt-3 text-xl font-medium tracking-[0.2em] text-ink md:text-2xl"
+        >
           永恒之塔2 · 国服资料站
         </p>
 
-        <p className="mt-6 max-w-2xl text-sm leading-relaxed text-ink-dim md:text-base">
+        <p
+          data-rise
+          style={{ "--rise-delay": "260ms" } as CSSProperties}
+          className="mt-6 max-w-2xl text-sm leading-relaxed text-ink-dim md:text-base"
+        >
           职业、装备、技能与地图——数据源自游戏客户端，官方溯源、实时同步。
           你的下一段冒险，从这里开始。
         </p>
 
         {/* 大搜索框 */}
-        <div className="mt-10 flex w-full max-w-2xl items-center gap-3 rounded-full border border-line bg-abyss/70 px-5 py-4 backdrop-blur-sm transition-colors focus-within:border-gold/60">
+        <div
+          data-rise
+          style={{ "--rise-delay": "340ms" } as CSSProperties}
+          className="mt-10 flex w-full max-w-2xl items-center gap-3 rounded-full border border-line bg-abyss/70 px-5 py-4 backdrop-blur-sm transition-colors focus-within:border-gold/60"
+        >
           <Icon name="search" className="h-4 w-4 shrink-0 text-ink-faint" />
           <input
             type="text"
@@ -54,7 +82,11 @@ export function Hero() {
         </div>
 
         {/* CTA：金色实心 + 幽灵按钮（aion2hub 按钮语言） */}
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+        <div
+          data-rise
+          style={{ "--rise-delay": "420ms" } as CSSProperties}
+          className="mt-6 flex flex-wrap items-center justify-center gap-3"
+        >
           <a
             href="#database"
             className="rounded-full bg-gold px-7 py-3 text-sm font-semibold text-abyss transition-colors hover:bg-gold-soft"
@@ -70,7 +102,11 @@ export function Hero() {
         </div>
 
         {/* 数据证明行（韩服式：图标+数字，mono 数字） */}
-        <div className="mt-12 flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
+        <div
+          data-rise
+          style={{ "--rise-delay": "500ms" } as CSSProperties}
+          className="mt-12 flex flex-wrap items-center justify-center gap-x-8 gap-y-3"
+        >
           {dbStats.slice(0, 4).map((s) => (
             <span
               key={s.key}

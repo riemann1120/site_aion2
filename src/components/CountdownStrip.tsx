@@ -40,7 +40,10 @@ export function CountdownStrip() {
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 pt-6 md:px-6">
-      <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-2 rounded-full border border-line bg-surface/50 px-6 py-2.5">
+      <div
+        data-rise
+        className="flex flex-wrap items-center justify-center gap-x-8 gap-y-2 rounded-full border border-line bg-surface/50 px-6 py-2.5"
+      >
         {events.map((e) => {
           const left = Math.max(0, e.offsetSec - elapsed);
           return (
