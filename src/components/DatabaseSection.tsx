@@ -1,3 +1,6 @@
+"use client";
+
+import { useRef, useState } from "react";
 import { dataVersion, dbCategories, dbStats } from "@/data/content";
 import { Reveal } from "./Reveal";
 import type { IconName } from "./icons";
@@ -5,16 +8,34 @@ import { GoldDiamond, Icon } from "./icons";
 import { SectionTitle } from "./SectionTitle";
 
 /**
- * 资料库区（第十轮重做——用户反馈：旧版"小图标+大框"、两个表格错落但单调、页面没生气）
- * 设计意图（premium：打破同质卡片阵，让数字本身成为视觉主角，非对称布局 + 活体细节）：
- * - 统计带：6 个大号 mono 数字 + 发丝分隔（去掉小图标框），hover 数字转金
- * - 版本戳：金色脉冲点（数据"活"着同步）
- * - 分类：1 张金色描边的 Featured 卡（武器，Cinzel 01 大索引号 + 角落光晕）
- *   + 其余 7 个编号索引行（02–08，发丝线行，hover 转金 + 箭头滑动）+ 1 个虚线"全部"格
- * - 区块左上角一层极淡金晕作氛围
+ * 资料库区（第十一轮：Featured 卡交互化 + 分类代表图——用户反馈：
+ * ① 方块没背景图单调，右上角放张武器图 ② 点 02–08 应替换左大卡，不能回页首
+ * ③ 每个分类都要一张代表图 ④ 代表图从资料站挑选入库）
+ * 设计意图：
+ * - Featured 卡（左 2/5）：右上角为所选分类的代表物图标（径向光晕淡出），
+ *   Cinzel 大索引号 / 名称 / 子标 / 子类数随所选分类切换，切换时轻升起动画（.db-swap）
+ * - 右侧编号索引行 01–08：全部可点（<button>，键盘可达），点击切换 Featured 卡；
+ *   选中行常驻金色 + 淡金底，移动端点选后自动滚回 Featured 卡
+ * - "浏览全部分类"：通栏占位入口（指向本区块锚点，待数据库页落地）
+ * - 代表图源：public/images/db/cat-*.png（自资料站物品库挑选，见 content.ts 注释）
  */
 export function DatabaseSection() {
-  const [featured, ...rest] = dbCategories;
+  const [sel, setSel] = useState<string>(dbCategories[0].key);
+  const featRef = useRef<HTMLDivElement>(null);
+  const idx = Math.max(
+    0,
+    dbCategories.findIndex((c) => c.key === sel),
+  );
+  const featured = dbCategories[idx];
+
+  function select(key: string) {
+    setSel(key);
+    // 移动端 Featured 卡在行列表上方：切换后滚回视野
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      featRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }
+
   return (
     <section
       id="database"
@@ -31,7 +52,7 @@ export function DatabaseSection() {
           kicker="Database"
           title="探索资料库"
           desc="从一件装备到一段旅程——物品、技能、任务与角色，全部可检索、可筛选，随版本同步更新。"
-          href="#"
+          href="#database"
           cta="进入数据库"
         />
       </Reveal>
@@ -66,69 +87,121 @@ export function DatabaseSection() {
         {dataVersion.updatedAt}
       </p>
 
-      {/* 分类：Featured 卡（左 2/5）+ 编号索引行（右 3/5） */}
+      {/* 分类：Featured 卡（左 2/5，随选中切换 + 代表图）+ 编号索引行（右 3/5） */}
       <div className="mt-10 grid gap-10 lg:grid-cols-5 lg:gap-8">
         <Reveal delay={120} className="lg:col-span-2">
-          <a
-            href="#"
+          <div
+            ref={featRef}
             className="group relative flex h-full flex-col overflow-hidden rounded-xl border border-gold/25 bg-surface p-7 transition-colors duration-500 hover:border-gold/50"
           >
             <div
               aria-hidden
               className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-gold/15 opacity-60 blur-3xl transition-opacity duration-700 group-hover:opacity-100"
             />
-            <span className="font-display text-5xl font-semibold leading-none text-gold/25 transition-colors duration-500 group-hover:text-gold/45">
-              01
-            </span>
-            <span className="mt-8 inline-flex w-fit rounded-lg border border-gold/30 bg-gold/10 p-3 text-gold-soft">
-              <Icon name={featured.icon as IconName} className="h-6 w-6" />
-            </span>
-            <p className="mt-6 text-2xl font-bold text-ink transition-colors duration-500 group-hover:text-gold-soft">
-              {featured.name}
-            </p>
-            <p className="mt-2 text-sm font-light text-ink-faint">
-              {featured.sub}
-            </p>
-            <span className="mt-auto flex items-center gap-2 pt-8 text-sm text-gold-soft">
-              {featured.kinds} 个子类
-              <span className="transition-transform duration-500 ease-out-expo group-hover:translate-x-1">
-                →
+
+            {/* 分类代表图：右上角，径向淡出融入卡片 */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              key={`img-${featured.key}`}
+              src={featured.img}
+              alt={`${featured.name}·代表物`}
+              width={256}
+              height={256}
+              className="db-swap pointer-events-none absolute right-3 top-3 h-36 w-36 select-none object-contain opacity-90 transition-transform duration-700 ease-out-expo [mask-image:radial-gradient(circle_at_55%_45%,black_52%,transparent_74%)] group-hover:scale-[1.04] md:h-40 md:w-40"
+            />
+
+            {/* 卡内容：随分类切换，轻升起 */}
+            <div key={`body-${featured.key}`} className="db-swap relative flex h-full flex-1 flex-col">
+              <span className="font-display text-5xl font-semibold leading-none text-gold/25 transition-colors duration-500 group-hover:text-gold/45">
+                {String(idx + 1).padStart(2, "0")}
               </span>
-            </span>
-          </a>
+              <span className="mt-8 inline-flex w-fit rounded-lg border border-gold/30 bg-gold/10 p-3 text-gold-soft">
+                <Icon
+                  name={featured.icon as IconName}
+                  className="h-6 w-6"
+                />
+              </span>
+              <p className="mt-6 text-2xl font-bold text-ink transition-colors duration-500 group-hover:text-gold-soft">
+                {featured.name}
+              </p>
+              <p className="mt-2 text-sm font-light text-ink-faint">
+                {featured.sub}
+              </p>
+              <span className="mt-auto flex items-center gap-2 pt-8 text-sm text-gold-soft">
+                {featured.kinds} 个子类
+                <span className="transition-transform duration-500 ease-out-expo group-hover:translate-x-1">
+                  →
+                </span>
+              </span>
+            </div>
+          </div>
         </Reveal>
 
         <div className="lg:col-span-3">
           <div className="grid gap-x-8 sm:grid-cols-2">
-            {rest.map((c, i) => (
-              <Reveal key={c.key} delay={140 + i * 50}>
-                <a
-                  href="#"
-                  className="group flex items-baseline gap-4 border-t border-line px-1 py-5 transition-colors duration-300 hover:bg-surface/50"
-                >
-                  <span className="font-mono text-xs tabular-nums text-ink-faint transition-colors duration-300 group-hover:text-gold-soft">
-                    0{i + 2}
-                  </span>
-                  <span className="flex min-w-0 items-center gap-2.5 text-[15px] font-medium text-ink transition-colors duration-300 group-hover:text-gold-soft">
-                    <Icon
-                      name={c.icon as IconName}
-                      className="h-4 w-4 shrink-0 text-ink-faint transition-colors duration-300 group-hover:text-gold-soft"
-                    />
-                    <span className="truncate">{c.name}</span>
-                  </span>
-                  <span className="ml-auto flex shrink-0 items-center gap-1.5 text-[11px] text-ink-faint transition-colors duration-300 group-hover:text-gold-soft">
-                    {c.kinds} 子类
-                    <span className="transition-transform duration-500 ease-out-expo group-hover:translate-x-0.5">
-                      →
+            {dbCategories.map((c, i) => {
+              const active = c.key === sel;
+              return (
+                <Reveal key={c.key} delay={140 + i * 40}>
+                  <button
+                    type="button"
+                    onClick={() => select(c.key)}
+                    aria-pressed={active}
+                    className={
+                      "group flex w-full items-baseline gap-4 border-t border-line px-1 py-5 text-left transition-colors duration-300 hover:bg-surface/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold/50 " +
+                      (active ? "bg-gold/[0.04]" : "")
+                    }
+                  >
+                    <span
+                      className={
+                        "font-mono text-xs tabular-nums transition-colors duration-300 " +
+                        (active
+                          ? "text-gold-soft"
+                          : "text-ink-faint group-hover:text-gold-soft")
+                      }
+                    >
+                      {String(i + 1).padStart(2, "0")}
                     </span>
-                  </span>
-                </a>
-              </Reveal>
-            ))}
-            {/* 第 8 格：虚线"全部"格，补齐 2 列网格 */}
-            <Reveal delay={140 + rest.length * 50}>
+                    <span
+                      className={
+                        "flex min-w-0 items-center gap-2.5 text-[15px] font-medium transition-colors duration-300 " +
+                        (active
+                          ? "text-gold-soft"
+                          : "text-ink group-hover:text-gold-soft")
+                      }
+                    >
+                      <Icon
+                        name={c.icon as IconName}
+                        className={
+                          "h-4 w-4 shrink-0 transition-colors duration-300 " +
+                          (active
+                            ? "text-gold-soft"
+                            : "text-ink-faint group-hover:text-gold-soft")
+                        }
+                      />
+                      <span className="truncate">{c.name}</span>
+                    </span>
+                    <span
+                      className={
+                        "ml-auto flex shrink-0 items-center gap-1.5 text-[11px] transition-colors duration-300 " +
+                        (active
+                          ? "text-gold-soft"
+                          : "text-ink-faint group-hover:text-gold-soft")
+                      }
+                    >
+                      {c.kinds} 子类
+                      <span className="transition-transform duration-500 ease-out-expo group-hover:translate-x-0.5">
+                        →
+                      </span>
+                    </span>
+                  </button>
+                </Reveal>
+              );
+            })}
+            {/* 通栏占位入口：浏览全部分类（待数据库页落地） */}
+            <Reveal delay={140 + dbCategories.length * 40} className="sm:col-span-2">
               <a
-                href="#"
+                href="#database"
                 className="group flex items-center justify-center gap-2 border-t border-line px-1 py-5 text-sm text-ink-faint transition-colors duration-300 hover:text-gold-soft"
               >
                 浏览全部分类

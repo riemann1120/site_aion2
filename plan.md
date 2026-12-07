@@ -156,3 +156,11 @@
     - 桌面 1440 与窄屏 572 双视口 vision 复验：无溢出/重叠/裁切，层次与"生气"到位
   - ⚠️ 经验：hydration 对比覆盖整个根布局树含 <html>/<body> 自身属性——"React 不托管的属性"思路不成立；脚本动 DOM 的唯一安全时机是 hydration 之后（useEffect）
   - ▶ 已提交
+- **2026-12-08（第十一轮：Featured 卡交互化 + 8 张分类代表图）**
+  - 背景：用户反馈 ① Featured 卡没背景图单调，右上角放个武器图更好 ② 点 02–08 应替换左侧大卡，实际却跳回页首 ③ 每个分类需配一张代表图 ④ 代表图从资料站搜索挑选
+  - ✅ 代表图入库（8 张，`public/images/db/cat-*.png`）：从 aion2.dvg.cn 物品库按"辨识度高 + 语义匹配 + 构图居中"选图——武器=炽焰龙王巨剑、护甲=守卫者军团长护手、配饰=应龙王戒指、阿尔卡纳=活力镜子、万神殿=雕像：奇柏利斯克、消耗品=上级生命秘药、材料=突破石碎片、货币=基纳；PIL 接触表 + vision 两轮评估（含 7 张备选对比）后全部维持初选
+  - ✅ 交互化：DatabaseSection 改 client 组件，`useState` 驱动 Featured 卡（索引号/名称/子类/kinds/代表图随选中切换，key 重挂载触发 `.db-swap` 500ms expo-out 升起动画，reduced-motion 关闭）；索引行 01–08 由 `<a href="#">` 改 `<button>`（语义正确 + 键盘可达 + aria-pressed），彻底消除回页首
+  - ✅ 数据层：content.ts `dbCategories` 8 项各加 `img` 字段 + 注释标注代表词条
+  - ✅ 验证：桌面 1440 点 03/05/01 三轮切换正确（行选中态/大索引/图 src 同步变化、无回页首、console 0 条）；移动端 572 点 03 切换 + scrollIntoView 回 Featured 卡正常；tsc 0 错、lint 0 error（1 条 pre-existing）、build 6/6
+  - ⚠️ 经验：aion2.dvg.cn 的 pantheon 分组列表接口空返回（站方 bug），需走全站搜索 /zh/search.php 绕过；浏览器标签页周期性漂到 about:blank，截图类验证必须在单次调用内完成 + 白帧重试（PIL 中心像素采样）
+  - ▶ 已提交

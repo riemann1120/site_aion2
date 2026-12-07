@@ -101,6 +101,21 @@ html.js [data-reveal].is-revealed {
   animation-delay: var(--rise-delay, 0ms);
 }
 
+/* ---- 资料库分类切换：Featured 卡内容/代表图换入（第十一轮） ---- */
+@keyframes db-swap {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.db-swap {
+  animation: db-swap 0.5s var(--ease-out-expo) both;
+}
+
 /* ---- 降低动效偏好：关闭全部装饰性动画 ---- */
 @media (prefers-reduced-motion: reduce) {
   html {
@@ -112,6 +127,9 @@ html.js [data-reveal].is-revealed {
     transition: none;
   }
   [data-rise] {
+    animation: none;
+  }
+  .db-swap {
     animation: none;
   }
 }

@@ -17,16 +17,21 @@ export const dbStats = [
   { key: "maps", icon: "map", label: "地图 · 区域", count: 326 },
 ] as const;
 
-/* 资料库分类（台服分类树压平为卡片） */
+/* 资料库分类（台服分类树压平为卡片）
+ * img：分类代表图——自资料站物品库挑选的代表词条图标，已存 public/images/db/
+ *   weapon 炽焰龙王巨剑 / armor 守卫者军团长护手 / accessory 应龙王戒指
+ *   arcana 活力镜子 / pantheon 雕像：奇柏利斯克 / consumable 上级生命秘药
+ *   material 突破石碎片 / currency 基纳（256–512px PNG）
+ */
 export const dbCategories = [
-  { key: "weapons", icon: "sword", name: "武器", sub: "长剑 · 短剑 · 战锤 · 巨剑 …", kinds: 10 },
-  { key: "armor", icon: "shield", name: "护甲", sub: "头盔 · 肩甲 · 上衣 · 下装 …", kinds: 8 },
-  { key: "accessories", icon: "ring", name: "配饰", sub: "戒指 · 耳环 · 项链 · 手镯 …", kinds: 6 },
-  { key: "arcana", icon: "gem", name: "阿尔卡纳", sub: "铃铛 · 镜子 · 罗盘 · 沙漏 …", kinds: 10 },
-  { key: "pantheon", icon: "crown", name: "万神殿", sub: "画作 · 雕像 · 巨像", kinds: 3 },
-  { key: "consumables", icon: "flask", name: "消耗品", sub: "外观商品 · 称号 · 坐骑灵魂", kinds: 3 },
-  { key: "materials", icon: "box", name: "材料 · 杂项", sub: "制作 · 采集 · 突破 · 转换 …", kinds: 14 },
-  { key: "currency", icon: "coin", name: "货币 · 票券", sub: "通用货币 · 扫荡券 · 票券", kinds: 2 },
+  { key: "weapons", icon: "sword", name: "武器", sub: "长剑 · 短剑 · 战锤 · 巨剑 …", kinds: 10, img: "/images/db/cat-weapon.png" },
+  { key: "armor", icon: "shield", name: "护甲", sub: "头盔 · 肩甲 · 上衣 · 下装 …", kinds: 8, img: "/images/db/cat-armor.png" },
+  { key: "accessories", icon: "ring", name: "配饰", sub: "戒指 · 耳环 · 项链 · 手镯 …", kinds: 6, img: "/images/db/cat-accessory.png" },
+  { key: "arcana", icon: "gem", name: "阿尔卡纳", sub: "铃铛 · 镜子 · 罗盘 · 沙漏 …", kinds: 10, img: "/images/db/cat-arcana.png" },
+  { key: "pantheon", icon: "crown", name: "万神殿", sub: "画作 · 雕像 · 巨像", kinds: 3, img: "/images/db/cat-pantheon.png" },
+  { key: "consumables", icon: "flask", name: "消耗品", sub: "外观商品 · 称号 · 坐骑灵魂", kinds: 3, img: "/images/db/cat-consumable.png" },
+  { key: "materials", icon: "box", name: "材料 · 杂项", sub: "制作 · 采集 · 突破 · 转换 …", kinds: 14, img: "/images/db/cat-material.png" },
+  { key: "currency", icon: "coin", name: "货币 · 票券", sub: "通用货币 · 扫荡券 · 票券", kinds: 2, img: "/images/db/cat-currency.png" },
 ] as const;
 
 /* 职业（AION 2 共 9 职业）；img=台服立绘（已下载至 public/images/classes/）；emblem=仅有纹章图的职业 */
