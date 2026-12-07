@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { gearShowcase, type Rarity } from "@/data/content";
+import { items } from "@/data/items";
 import { SectionTitle } from "./SectionTitle";
 
 const rarityTone: Record<
@@ -10,6 +12,12 @@ const rarityTone: Record<
     text: "bg-gold/15 text-gold-soft border-gold/30",
     tile: "from-gold/25 via-gold/5 to-transparent",
     glow: "shadow-[0_0_24px_rgba(217,169,63,0.18)]",
+  },
+  神话: {
+    border: "border-violet/60",
+    text: "bg-violet/20 text-[#d8b4fe] border-violet/40",
+    tile: "from-violet/30 via-violet/8 to-transparent",
+    glow: "shadow-[0_0_24px_rgba(181,123,232,0.22)]",
   },
   史诗: {
     border: "border-violet/50",
@@ -28,6 +36,7 @@ const rarityTone: Record<
 /**
  * 装备速览（台服口径：发现你的下一件装备）
  * 图标 = 台服顶级武器图标（public/images/items/*.png，透明底）
+ * 数据驱动链接：卡片带 itemId 且同 ID 词条已收录 → 卡片链接到详情页
  */
 export function GearShowcase() {
   return (
@@ -42,12 +51,11 @@ export function GearShowcase() {
       <div className="-mx-4 flex gap-4 overflow-x-auto px-4 pb-2 [scrollbar-width:thin]">
         {gearShowcase.map((g) => {
           const t = rarityTone[g.rarity];
-          return (
-            <a
-              key={g.name}
-              href="#"
-              className={`group w-[220px] shrink-0 overflow-hidden rounded-2xl border bg-surface transition-all hover:brightness-110 ${t.border} ${t.glow}`}
-            >
+          const entry = g.itemId
+            ? items.find((i) => i.id === g.itemId)
+            : undefined;
+          const card = (
+            <>
               {/* 图标区：品质色晕 + 武器原图 */}
               <div className="relative h-28 overflow-hidden bg-surface-2">
                 <div className={`absolute inset-0 bg-gradient-to-b ${t.tile}`} />
@@ -84,8 +92,26 @@ export function GearShowcase() {
                     </div>
                   ))}
                 </dl>
-                <p className="mt-3 text-[10px] text-ink-faint">{g.source}</p>
+                <p className="mt-3 text-[10px] text-ink-faint">
+                  {entry ? (
+                    <span className="text-gold-soft">
+                      查看词条 #{entry.id} →
+                    </span>
+                  ) : (
+                    g.source
+                  )}
+                </p>
               </div>
+            </>
+          );
+          const cls = `group w-[220px] shrink-0 overflow-hidden rounded-2xl border bg-surface transition-all hover:brightness-110 ${t.border} ${t.glow}`;
+          return entry ? (
+            <Link key={g.name} href={`/db/item/${entry.id}`} className={cls}>
+              {card}
+            </Link>
+          ) : (
+            <a key={g.name} href="#" className={cls}>
+              {card}
             </a>
           );
         })}

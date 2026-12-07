@@ -50,10 +50,12 @@ export const classes: {
 ];
 
 /* 装备速览；icon=台服顶级武器图标（已下载至 public/images/items/） */
-export type Rarity = "传说" | "史诗" | "稀有";
+export type Rarity = "传说" | "神话" | "史诗" | "稀有";
 export const gearShowcase: {
   name: string;
   icon: string;
+  /** 物品主键；同 ID 词条已收录时，卡片自动生成详情页链接 */
+  itemId?: string;
   rarity: Rarity;
   slot: string;
   level: number;
@@ -61,16 +63,17 @@ export const gearShowcase: {
   source: string;
 }[] = [
   {
-    name: "[真]闪耀的创龙王巨剑",
-    icon: "gs",
-    rarity: "传说",
+    name: "[真]创龙王巨剑",
+    icon: "gs_0130",
+    itemId: "110120035",
+    rarity: "神话",
     slot: "巨剑",
-    level: 150,
+    level: 148,
     stats: [
-      ["攻击力", "1,284"],
-      ["命中率", "+2.5%"],
+      ["攻击力", "693 – 937"],
+      ["暴击", "300"],
     ],
-    source: "龙之裂隙 · 首领掉落",
+    source: "传承锻造 · 详见词条",
   },
   {
     name: "[真]闪耀的灭龙王法杖",
