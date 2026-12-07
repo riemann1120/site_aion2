@@ -33,8 +33,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script
           dangerouslySetInnerHTML={{
-            // 滚动显现系统的无 JS 兜底标记（见 globals.css [data-reveal]）
-            __html: "document.documentElement.classList.add('js');",
+            // 滚动显现系统的无 JS 兜底标记（见 globals.css [data-reveal]）。
+            // 注意：不能改 <html> 的 class（React 托管该属性，hydration 前改动会触发
+            // "attributes didn't match" 警告），故用独立属性 data-anim。
+            __html: "document.documentElement.setAttribute('data-anim', 'on');",
           }}
         />
       </head>

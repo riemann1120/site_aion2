@@ -18,7 +18,7 @@ const badgeTone = {
 export function ToolsSection() {
   return (
     <section id="tools" className="border-y border-line/70 bg-surface/60">
-      <div className="mx-auto w-full max-w-7xl px-4 py-20 md:px-6 md:py-24">
+      <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-20">
         <Reveal>
           <SectionTitle
             kicker="The Arsenal"

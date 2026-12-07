@@ -18,7 +18,7 @@ const roleTone: Record<Role, string> = {
 export function ClassesSection() {
   return (
     <section id="classes" className="border-y border-line/70 bg-surface/60">
-      <div className="mx-auto w-full max-w-7xl px-4 py-20 md:px-6 md:py-24">
+      <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-20">
         <Reveal>
           <SectionTitle
             kicker="Choose Your Path"
@@ -88,14 +88,17 @@ export function ClassesSection() {
               </a>
             </Reveal>
           ))}
-          {/* 补位卡：占满 5×2 网格 */}
+          {/* 补位卡：占满 5×2 网格。高度交给内层 aspect 容器——
+              同行有职业卡时 flex-1 拉伸对齐行高；3 列下独占一行时由 aspect 撑出完整卡高 */}
           <Reveal delay={4 * 80}>
             <a
               href="#"
-              className="group flex aspect-[3/4] h-full flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-line bg-surface-2/40 transition-all duration-500 ease-out-expo hover:border-gold/40 motion-safe:hover:-translate-y-0.5"
+              className="group flex h-full w-full flex-col overflow-hidden rounded-xl border border-dashed border-line bg-surface-2/40 transition-all duration-500 ease-out-expo hover:border-gold/40 motion-safe:hover:-translate-y-0.5"
             >
-              <GoldDiamond className="h-6 w-6 text-gold/40 transition-colors group-hover:text-gold" />
-              <p className="text-sm text-ink-faint">更多职业敬请期待</p>
+              <div className="flex aspect-[3/4] w-full flex-1 flex-col items-center justify-center gap-3">
+                <GoldDiamond className="h-6 w-6 text-gold/40 transition-colors group-hover:text-gold" />
+                <p className="text-sm text-ink-faint">更多职业敬请期待</p>
+              </div>
             </a>
           </Reveal>
         </div>

@@ -135,3 +135,11 @@
   - ✅ 视觉验证（1440 桌面视口截图 + vision 逐区打分）：hero 8/10、db 8/10、classes 8→9/10、tools 7→8/10（卡片浮起确认）、Gantt 复验对齐；DOM 级证伪"末卡缺失"为 scroll-reveal 时序非 bug
   - ⚠️ 经验：截图必须 1440 视口（默认 792px 会把 5 列折 3 列造成假缺卡）；浏览器标签页周期性重置 about:blank，导航+override+截图须同一调用内完成且 js 调用需重试封装；vision 判"不可见"先 DOM/像素采样证伪再下结论
   - ▶ 已提交；P2 清单（字体字阶精修/卡片 hover 细节/骨架屏等）留待后续评审
+- **2026-12-08（第九轮：用户反馈三修——hydration 警告 / 补位卡尺寸 / 区块间距）**
+  - 背景：用户浏览器访问报 console 错误 "A tree hydrated but some attributes of the server rendered HTML didn't match"；并指出 ① 5×2 职业网格里虚线补位卡比其它卡略宽 ② 国服情报与探索资料库之间空白过大、页面不统一
+  - ✅ 修复 1（hydration）：根因 = layout `<head>` 内联脚本在 hydration 前给 React 托管的 `<html className>` 追加 `js` 类 → 服务端 HTML 与客户端属性不一致。改用 React 不托管的独立属性：脚本改 `setAttribute('data-anim','on')`，globals.css 三处选择器 `.js [data-reveal]` → `html[data-anim] [data-reveal]`。验证：CDP 注入 console 捕获（Page.addScriptToEvaluateOnNewDocument）复现旧错误 → 修复后 reload 两次 clog 全空
+  - ✅ 修复 2（补位卡）：原 `aspect-[3/4] + h-full` 会由行高反推出比网格列更宽的盒（约 +22px 溢出）→ 外层只留 `h-full w-full flex-col`，内层加 `aspect-[3/4] flex-1` 容器：5 列下与职业卡完全等大（实测 10 张全 234×344）；3 列下独占一行时由 aspect 撑出完整卡高（316px，不再是 58px 小横条）
+  - ✅ 修复 3（间距）：全部 6 个内容区块 `py-20 md:py-24` → `py-16 md:py-20`（桌面区块间空白 192→160px），统一收紧、节奏不变；视觉复验"适中、不过分空旷、统一协调"
+  - ✅ 质量闸门：tsc 0 错；lint 0 error（1 条 pre-existing warning 不变）；1440 + 792 双视口实测
+  - ⚠️ 经验：内联脚本不得改动 React 托管的属性（html class）；网格补位元素禁用 aspect+百分比高组合（会反推溢出），高度交给内层 aspect 容器 + flex-1
+  - ▶ 已提交

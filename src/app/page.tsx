@@ -15,7 +15,7 @@ import { Footer } from "@/components/Footer";
  * - 骨架 ← 台服 aion2.dvg.cn：事件倒计时条 → Hero+大搜索 → 资料库(分类+数量) → 职业 → 装备
  * - 美术 ← aion2hub.com：深蓝黑 + 金属金、宽字距章节标题、大圆角细边卡片、金色徽章
  * - 数据呈现 ← 韩服 aion2.app：图标+数字统计行、数据版本戳、清爽分类
- * - P1 节奏：分区 py-20/24 + abyss/abyss-deep 明暗交替 + 职业区与装备区之间一个全出血呼吸区
+ * - P1 节奏：分区 py-16/20 + 明暗分区带 + 职业区与装备区之间一个全出血呼吸区
  */
 export default function Home() {
   return (

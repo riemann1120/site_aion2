@@ -10,7 +10,7 @@ import { SectionTitle } from "./SectionTitle";
  */
 export function DatabaseSection() {
   return (
-    <section id="database" className="mx-auto w-full max-w-7xl px-4 py-20 md:px-6 md:py-24">
+    <section id="database" className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-20">
       <Reveal>
         <SectionTitle
           kicker="Database"

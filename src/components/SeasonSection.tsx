@@ -13,7 +13,7 @@ const barTone = {
 export function SeasonSection() {
   const cols = timeline.months.length;
   return (
-    <section id="season" className="mx-auto w-full max-w-7xl px-4 py-20 md:px-6 md:py-24">
+    <section id="season" className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-20">
       <Reveal>
         <SectionTitle
           kicker="Schedule"
