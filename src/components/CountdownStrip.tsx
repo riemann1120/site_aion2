@@ -39,24 +39,24 @@ export function CountdownStrip() {
   }, []);
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 pt-6 md:px-6">
+    <div className="w-full pt-6">
       <div
         data-rise
-        className="flex flex-wrap items-center justify-center gap-x-8 gap-y-2 rounded-full border border-line bg-surface/50 px-6 py-2.5"
+        className="flex flex-wrap items-center justify-center gap-x-12 gap-y-2 border border-line bg-surface/80 py-2.5"
       >
         {events.map((e) => {
           const left = Math.max(0, e.offsetSec - elapsed);
           return (
-            <span key={e.name} className="flex items-center gap-2 text-xs">
+            <span key={e.name} className="flex items-center gap-2 text-sm">
               <Icon name={e.icon} className={`h-3.5 w-3.5 ${e.tone}`} />
               <span className="text-ink-dim">{e.name}</span>
-              <span className="font-mono text-[13px] tabular-nums text-ink">
+              <span className="font-mono  tabular-nums text-ink">
                 {fmt(left)}
               </span>
             </span>
           );
         })}
-        <span className="hidden text-[10px] uppercase tracking-[0.2em] text-ink-faint md:block">
+        <span className="hidden text-[12px] uppercase tracking-[0.2em] text-ink-faint md:block">
           北京时间 GMT+8
         </span>
       </div>
