@@ -7,13 +7,13 @@ export function BreathBand() {
     <section className="relative overflow-hidden border-y border-line/70 bg-abyss">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src="/images/cover.jpg"
+        src="/images/hero.avif"
         alt=""
         aria-hidden
         className="absolute inset-0 h-full w-full object-cover object-center"
       />
-      <div className="absolute inset-0 bg-abyss/80" />
-      <div className="absolute inset-0 bg-gradient-to-b from-abyss via-transparent to-abyss" />
+      <div className="absolute inset-0 bg-abyss/30" />
+      <div className="absolute inset-0 bg-linear-to-b from-abyss via-transparent to-abyss" />
       <div className="relative mx-auto flex w-full max-w-4xl flex-col items-center px-4 py-24 text-center md:px-6 md:py-32">
         <p className="text-[11px] font-semibold uppercase tracking-[0.4em] text-gold-soft/80">
           Data is Truth
