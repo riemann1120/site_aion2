@@ -15,7 +15,7 @@ const toneMap = {
  */
 export function NewsTicker() {
   return (
-    <section id="news" className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-20">
+    <section id="news" className="mx-auto w-full max-w-7xl px-4 py-4 md:px-6 md:py-6">
       <Reveal>
         <SectionTitle
           kicker="Intel"

@@ -19,7 +19,7 @@ export function Hero() {
           alt=""
           className="h-full w-full object-cover object-center"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-abyss/45 via-abyss/55 to-abyss" />
+        <div className="absolute inset-0 bg-linear-to-b from-abyss/45 via-abyss/55 to-abyss" />
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_62%_55%_at_50%_46%,rgba(7,11,21,0.75),rgba(7,11,21,0.3)_58%,transparent_80%)]" />
         <div className="hero-glow absolute inset-0 opacity-70" />
       </div>
