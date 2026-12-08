@@ -40,7 +40,7 @@ export function DatabaseSection() {
   return (
     <section
       id="database"
-      className="relative mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-20"
+      className="relative mx-auto w-full max-w-7xl overflow-x-clip px-4 py-16 md:px-6 md:py-20"
     >
       {/* 氛围金晕（极淡，不抢内容） */}
       <div
