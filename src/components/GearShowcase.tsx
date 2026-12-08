@@ -2,6 +2,7 @@ import { gearShowcase, type Rarity } from "@/data/content";
 import { items } from "@/data/items";
 import Link from "next/link";
 import { Reveal } from "./Reveal";
+import { ScrollFade } from "./ScrollFade";
 import { SectionTitle } from "./SectionTitle";
 import { SmartImage } from "./SmartImage";
 
@@ -55,7 +56,9 @@ export function GearShowcase() {
         />
       </Reveal>
       <Reveal delay={80}>
-        <div className="-mx-4 flex gap-4 overflow-x-auto px-4 pb-2 [scrollbar-width:thin]">
+        {/* relative 包裹层：承接 -mx-4 全出血，右缘金色渐隐提示可滑动（滑到尽头自动隐去） */}
+        <div className="relative -mx-4">
+          <div className="flex gap-4 overflow-x-auto px-4 pb-2 [scrollbar-width:thin]">
           {gearShowcase.map((g) => {
             const t = rarityTone[g.rarity];
             const entry = g.itemId
@@ -121,6 +124,8 @@ export function GearShowcase() {
               </a>
             );
           })}
+          </div>
+          <ScrollFade />
         </div>
       </Reveal>
     </section>

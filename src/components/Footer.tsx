@@ -24,10 +24,10 @@ export function Footer() {
   return (
     <footer className="border-t border-line bg-abyss-deep">
       <div className="mx-auto max-w-7xl px-4 py-12 md:px-6">
-        <div className="grid gap-10 md:grid-cols-[1.6fr_repeat(4,1fr)]">
-          {/* 品牌列 */}
-          <div>
-            <div className="flex items-center gap-2.5">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-[1.6fr_repeat(4,1fr)] md:gap-x-10">
+          {/* 品牌列（移动端通栏居中，桌面起恢复左对齐 1.6fr 列） */}
+          <div className="col-span-2 md:col-span-1">
+            <div className="flex items-center justify-center gap-2.5 md:justify-start">
               <GoldDiamond className="h-2.5 w-2.5" />
               <span className="leading-tight">
                 <span className="block text-[15px] font-semibold tracking-wide">
@@ -38,16 +38,16 @@ export function Footer() {
                 </span>
               </span>
             </div>
-            <p className="mt-4 max-w-xs text-xs leading-relaxed text-ink-dim">
+            <p className="mx-auto mt-4 max-w-xs text-center text-xs leading-relaxed text-ink-dim md:mx-0 md:text-left">
               国服首个 AI 陪伴垂直社区的起步——先做一家把数据做准、做新、做全的国服资料站。
             </p>
-            <p className="mt-4 font-mono text-[11px] text-ink-faint">
+            <p className="mt-4 text-center font-mono text-[11px] text-ink-faint md:text-left">
               数据源：{dataVersion.source} · {dataVersion.version} · 更新于{" "}
               {dataVersion.updatedAt}
             </p>
           </div>
           {cols.map((c) => (
-            <div key={c.title}>
+            <div key={c.title} className="text-center md:text-left">
               <p className="text-[11px] uppercase tracking-[0.25em] text-gold-soft/70">
                 {c.title}
               </p>
@@ -66,7 +66,7 @@ export function Footer() {
             </div>
           ))}
         </div>
-        <div className="mt-10 flex flex-col gap-2 border-t border-line pt-6 text-[11px] text-ink-faint md:flex-row md:items-center md:justify-between">
+        <div className="mt-10 flex flex-col items-center gap-2 border-t border-line pt-6 text-center text-[11px] text-ink-faint md:flex-row md:items-center md:justify-between md:text-left">
           <p>
             © 2026 永恒之塔2 国服资料站 · 非官方玩家社区，未与 NCSOFT 关联。AION
             为 NCSOFT 旗下商标。

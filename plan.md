@@ -173,3 +173,12 @@
   - ✅ 视觉验证（1440 桌面 + 移动双视口 + vision 逐区复核）：gear 6 卡（图标/名称/品质边框/属性行/来源，无溢出）；职业 8 立绘 + 待上线徽标卡 + 虚线占位卡（stddev 10/10 解码上屏）；DB Featured 桌面（代表图+名称+描述+计数）与移动端（索引单列堆叠、01 高亮）；移动端 hero/顶栏与资料库统计 2×2——全部通过
   - ⚠️ headless 验证环境陷阱（均非产品 bug，验证时勿误判）：① 首屏下 lazy 图在 headless 永不触发 load（无视口 IO）→ 截图前须 `i.loading='eager'; i.src=i.src` 强制；② Reveal transform 层的合成帧在 headless 可能整块不合成（DOM 正常、帧里空白）→ 截图验证时临时注入 `[data-reveal]{opacity:1!important;transform:none!important;transition:none!important}`；③ `decoding=async` 图片解码晚于截图帧提交 → 截图后须按 DOM rect 裁 PIL 瓦片、stddev>12 才算上屏，不过重试；④ daemon 复用久了标签页漂 about:blank、override 停生效 → 全部步骤单调用完成，异常即 `pkill -f browser-harness` 重启 daemon 换新 session
   - ▶ 已提交
+- **2026-12-08（第十三轮：Footer 移动端排版优化）**
+  - 背景：用户反馈 Footer 移动端 ① 链接列竖排浪费宽度 ② 重心偏左不舒适
+  - ✅ 第一步：链接列改移动端 2×2 网格（`grid-cols-2 gap-x-6`，品牌列 `col-span-2` 通栏；桌面 `md:grid-cols-[1.6fr_repeat(4,1fr)]` 不变）
+  - ✅ 第二步（重心居中化）：移动端整体居中——品牌区菱形+标题行 `justify-center`、描述 `mx-auto text-center`、数据源行与四组链接 `text-center`、版权行 `items-center text-center`；全部 `md:` 还原左对齐（桌面几何实测不变：306+4×191px 五列）
+  - ✅ 验证：390px vision 复评 9/10（重心落中轴、无溢出/重叠）；lint 0 错（1 pre-existing warning）、tsc 0 错、build 全静态通过
+  - ⚠️ 发现：① `next.config.ts` 的 `output:'export'` 当前被注释（"slight adjust" 提交起为常规 PPR 构建），`out/` 为旧产物——静态导出验证/部署时须先恢复；② dev 模式页面圆钮"N"为 Next.js dev indicator，非产品元素（用户确认）；③ browser daemon `Runtime.evaluate` 5s 超时频发 → `Page.captureScreenshot` clip（captureBeyondViewport）可绕过滚动/evaluate 直接取区域图
+  - ▶ Footer.tsx 已改（8 增 8 删），待用户指示提交
+  - ✅ 追加（移动端横向溢出）：用户反馈移动端出现横向滚动条 → 扫描定位元凶 = SeasonSection Gantt 月份网格（`140px + 7×min-content` ≈ 574px，无裁切祖先，撑出文档 scrollWidth 572）；修复 = 月份刻度 + 事件行整体包进 `overflow-x-auto`（`minWidth: 140 + cols×64`，与装备横滑条同模式）；验证：390px html/body scrollWidth = clientWidth = 390、0 无裁切溢出元素，Gantt 内滑（588>316）刻度与条对位 vision 过，桌面 1440 scroller 无滚动（1174=1174），词条页 /db/item/110120017 同扫 0 溢出；lint/tsc/build 全过
+  - ✅ 追加（滑动提示加分项）：新增 `ScrollFade.tsx`（client）——relative 包裹层内 `.overflow-x-auto` 之后的兄弟节点，右缘 48px 金色渐隐（`from-gold/25 via-gold/8`）；scroll/ResizeObserver 驱动：有溢出且右侧仍有内容 → opacity 1，滑到尽头或无溢出 → 0（transition 300ms，motion-reduce 关）。接入 GearShowcase（-mx-4 移入包裹层，渐隐达视口真右缘）与 SeasonSection Gantt。验证：390 两容器初始 op=1 → 滑到底 op=0，文档 sw 恒 390；桌面 Gantt 无溢出 op=0、装备条复位后 op=1；像素采样右缘 (77,70,56) 暖金 vs 内侧 (45,48,55) 冷灰确认渐隐生效；vision：Season 侧柔和自然（金叠金时 Gear 侧渐隐融于金色卡片属预期）
