@@ -179,8 +179,43 @@
   - ✅ 第二步（重心居中化）：移动端整体居中——品牌区菱形+标题行 `justify-center`、描述 `mx-auto text-center`、数据源行与四组链接 `text-center`、版权行 `items-center text-center`；全部 `md:` 还原左对齐（桌面几何实测不变：306+4×191px 五列）
   - ✅ 验证：390px vision 复评 9/10（重心落中轴、无溢出/重叠）；lint 0 错（1 pre-existing warning）、tsc 0 错、build 全静态通过
   - ⚠️ 发现：① `next.config.ts` 的 `output:'export'` 当前被注释（"slight adjust" 提交起为常规 PPR 构建），`out/` 为旧产物——静态导出验证/部署时须先恢复；② dev 模式页面圆钮"N"为 Next.js dev indicator，非产品元素（用户确认）；③ browser daemon `Runtime.evaluate` 5s 超时频发 → `Page.captureScreenshot` clip（captureBeyondViewport）可绕过滚动/evaluate 直接取区域图
-  - ▶ Footer.tsx 已改（8 增 8 删），待用户指示提交
+  - ▶ 已提交：`e7c65cc`（Footer 2×2 居中 + SeasonSection Gantt 横滑 + ScrollFade + plan）与 `d73d48c`（CountdownStrip 竖排三列 + DatabaseSection clip + plan），均已推送（main = atom/main）
   - ✅ 追加（移动端横向溢出）：用户反馈移动端出现横向滚动条 → 扫描定位元凶 = SeasonSection Gantt 月份网格（`140px + 7×min-content` ≈ 574px，无裁切祖先，撑出文档 scrollWidth 572）；修复 = 月份刻度 + 事件行整体包进 `overflow-x-auto`（`minWidth: 140 + cols×64`，与装备横滑条同模式）；验证：390px html/body scrollWidth = clientWidth = 390、0 无裁切溢出元素，Gantt 内滑（588>316）刻度与条对位 vision 过，桌面 1440 scroller 无滚动（1174=1174），词条页 /db/item/110120017 同扫 0 溢出；lint/tsc/build 全过
   - ✅ 追加（滑动提示加分项）：新增 `ScrollFade.tsx`（client）——relative 包裹层内 `.overflow-x-auto` 之后的兄弟节点，右缘 48px 金色渐隐（`from-gold/25 via-gold/8`）；scroll/ResizeObserver 驱动：有溢出且右侧仍有内容 → opacity 1，滑到尽头或无溢出 → 0（transition 300ms，motion-reduce 关）。接入 GearShowcase（-mx-4 移入包裹层，渐隐达视口真右缘）与 SeasonSection Gantt。验证：390 两容器初始 op=1 → 滑到底 op=0，文档 sw 恒 390；桌面 Gantt 无溢出 op=0、装备条复位后 op=1；像素采样右缘 (77,70,56) 暖金 vs 内侧 (45,48,55) 冷灰确认渐隐生效；vision：Season 侧柔和自然（金叠金时 Gear 侧渐隐融于金色卡片属预期）
   - ✅ 追加（倒计时条移动端一行）：CountdownStrip 390px 下三项各占一行（总宽 558 > 388）→ 移动端改"标签在上、倒计时在下"竖排小列（`flex-col items-center gap-1 text-sm`，列宽 = max(图标+标签,时间) ≈ 76px，一行三列富余；`md:` 还原横排全量），图标在标签前（图标+标签包一行，`md:contents` 桌面还原为横排直接子项）+ 短名（EventDef 增 `short`，"世界首领 · Watcher Kaira" → "世界首领"）；flex-wrap 保留作超窄屏兜底。验证：360/390 三列一行居中（l=49/157/265，sw=vw）、vision"美观协调"；桌面 1440 不变（横排 + 图标/全名/GMT 标签）
   - ✅ 追加（360px 横向溢出修复）：360 扫描发现残留溢出元凶 = DatabaseSection section 级氛围金晕（`absolute -top-12 left-1/4 h-72 w-72`，360 下右缘 378；390 下恰 385.5 不溢出故漏检）→ section 加 `overflow-x-clip`（clip+visible 组合不产生滚动容器，不影响内部横滑条）。验证：360 sw=360 ✓
+
+## 七、阶段交接总结（2026-12-08 收尾 · 新会话从这里读起）
+
+> 本阶段（2026-12-05 立项 → 12-08 移动端体验打磨）暂告段落。以下为交接摘要，供新会话快速恢复上下文。
+
+### 7.1 阶段成果一览
+
+- **站点骨架**：Next.js 16.5.0（App Router + src + Turbopack）+ Tailwind CSS 4.3.5 + React 19 + TS strict；首页 9 区块（导航/倒计时条/Hero+⌘K/国服情报/资料库/职业/装备/工具/赛季日历/页脚）+ 词条详情页 ×2（`/db/item/110120017`、`/db/item/110120035`，SSG，数据驱动链接闭环）。
+- **设计系统**：深蓝黑 + 金属金主题；高级感 P0/P1/P2 三轮升级全部落地（分区明暗节奏、Reveal 滚动动画、SmartImage 骨架屏、流式字阶 token、hover/focus 细节）。
+- **内容管道**：agent 端到端词条验证 ×2（多源采集→schema→SSG 页面→视觉验证）；`src/data/schema.ts` + 置信度字段；数据集中在 `src/data/content.ts` + `src/data/items/`。
+- **移动端体验（本阶段收尾主题，第十三轮）**：Footer 2×2 网格+重心居中；SeasonSection Gantt 与装备条横滑容器化（消除 360/390 文档横向溢出）；ScrollFade 右缘金色渐隐滑动提示；CountdownStrip 移动端竖排三列（图标+标签/倒计时）；DatabaseSection 氛围金晕 `overflow-x-clip`。
+- **文书规范定案**（已固化进 AGENTS.md）：决策/非技术受众 → HTML（必要时转 PDF）；偏技术记录 → md。产物范例 `agent_process.html` / `agent_process.pdf`。
+- **hydration 真根因**（第十轮）：根布局 `<html>` 的任何属性改动都会 mismatch；安全时机 = hydration 后（`AnimFlag` useEffect）+ `suppressHydrationWarning` 防御。
+
+### 7.2 当前状态
+
+- **Git**：`main` = `atom/main` = `d73d48c`，工作区干净，无未推送提交。近邻：`e7c65cc`（移动端打磨）← `28a23ab slight adjust` ← `700b6c6`（P2）← `0313725`。
+- **质量基线**：lint 0 error（1 条 pre-existing warning：`src/app/db/item/[id]/page.tsx:4` ItemEntry 未使用）；`tsc --noEmit` 0 错；`next build` 7/7 全静态；移动 360/390 无横向溢出（scrollWidth = clientWidth）；桌面 1440 为基准布局（本轮所有移动端改动均 `md:` 还原，桌面几何实测不变）。
+- **进程**：dev server `npm run dev`（:3000）；`python3 -m http.server 8080` 服务的是**过期 `out/`**（见 7.3）。
+
+### 7.3 环境与验证备忘（新会话易踩）
+
+- ⚠️ `next.config.ts` 的 `output: 'export'` 自 `28a23ab` 起被注释（常规构建）；`out/` 为旧产物。**静态导出验证/部署前须先恢复**，且注意 Next 16 的 `cacheComponents`/`partialPrefetching` 与 export 不兼容（第四轮结论，技能 `nextjs-static-export`）。
+- **质量闸门惯例**：`npm run lint` + `npx tsc --noEmit` + `npm run build`，改动后做视觉验证（390/360 移动 + 1440 桌面截图 + vision 复核）；提交等用户指示（"提交"→ `git add -A && git commit`，推送另行）。
+- **浏览器 headless 验证陷阱**（第十二/十三轮沉淀）：Emulation override 会漂移（以 `document.documentElement.clientWidth` 实测为准，失败重试）；标签页周期性漂 about:blank → 导航+override+截图单次调用完成；`Runtime.evaluate` 5s 超时 → `Page.captureScreenshot` clip（captureBeyondViewport）绕过；截图前注入 `[data-reveal]{opacity:1!important;transform:none!important}` 且 lazy 图强制 eager；vision 判"不可见"先 DOM/像素采样证伪；vision 批量并发易挂 → 单张重试。
+- **每轮进展记入 plan.md**（第六节进度记录，按轮次追加）。
+
+### 7.4 下一阶段候选（按待办任务节）
+
+1. **单元测试 L1**（数据完整性：ID 唯一/文件名一致/related 与卡片链接可解析/icon 存在；Vitest，方案已提待用户拍板——见第六节"待议"条）。
+2. **MVP 功能范围与数据分类**、站点信息架构（数据库列表页/检索）、内容模板与录入流程。
+3. **数据源方案**：国服数据抓取/录入管道（当前 mock 集中 `content.ts`）。
+4. **域名/部署方案**（静态导出恢复 + nginx try_files / GitHub Pages basePath；子路由产物为 `out/db/item/<id>.html` 无 index）。
+5. 计划书 PDF「四、产品板块」OCR；韩服图片侦察。
+6. 小项：pre-existing lint warning 顺手清；上线计划对齐 2027.01。
