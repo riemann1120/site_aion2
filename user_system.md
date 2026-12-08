@@ -42,7 +42,7 @@ status: 决策齐备，待启动 U0
 
 | 阶段 | 任务 | 交付物 | 验收 |
 |---|---|---|---|
-| **U0 脚手架** | 装依赖；`docker-compose.yml`；`drizzle.config.ts`；`.env.example`；`.gitignore` | 可 `next build` 空骨架 | tsc / lint / build 绿 |
+| **U0 脚手架** | 装依赖；`docker-compose.yml`（可选）；`drizzle.config.ts`；`.env.example` + `.env.local`；`.gitignore` | 可 `next build` 空骨架 + 数据库两张表就绪 | tsc / lint / build 绿 ✅  |
 | **U1 数据层** | `lib/db/*`（schema + mysql client + 迁移）；`lib/redis/*`；`lib/auth/*`（password/session/otp/dal + server-only） | 库模块齐 | 冒烟脚本：hash→verify、CRUD 往返、Redis session CRUD、OTP mock 发验 |
 | **U2 注册流** | `(auth)` layout；`RegisterForm`（Tab: 邮箱/手机）；`actions/signup`（校验→查重→OTP→hash→建用户→session→redirect） | 注册全通 | 浏览器全流程：空提交 / 短密码 / 重名 / 验证码错误 + 成功自动登录 |
 | **U3 登录/退出/守卫** | `LoginForm`；`RecoverForm` + `/recover`；`actions/login|logout|resetPassword`；`src/proxy.ts`（matcher 三路由、`?next=` 重定向） | 会话闭环 | 正确/错误/banned 登录；退出；找回密码（发码→新密码→旧会话失效）；`?next=` 合法/非法；直连 `/account` 深链 |

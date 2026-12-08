@@ -2,8 +2,8 @@
  * 用户系统 DAL — 仅两张表的操作。
  *
  * 两层结构：
- *   auth_credentials — 统一凭据表（注册/登录核心）
- *   users            — 用户信息表（一对一）
+ *   auth_credential  — 统一凭据表（注册/登录核心）
+ *   user_info        — 用户信息表（一对一）
  *
  * 所有导出函数标注 'use server'，供 Server Actions 调用。
  */
@@ -12,7 +12,7 @@
 
 import { eq } from "drizzle-orm";
 import { db } from "../db";
-import { authCredentials, users } from "../db/schema";
+import { authCredential, userInfo } from "../db/schema";
 import type {
   DbAuthCredential,
   DbUser,
@@ -30,8 +30,8 @@ export async function findAuthCredentialByKey(
 ): Promise<DbAuthCredential | null> {
   const result = await db
     .select()
-    .from(authCredentials)
-    .where(eq(authCredentials.userKey, userKey))
+    .from(authCredential)
+    .where(eq(authCredential.userKey, userKey))
     .limit(1);
 
   return result[0] ?? null;
@@ -47,8 +47,8 @@ export async function getUserByAuthId(
 ): Promise<DbUser | null> {
   const result = await db
     .select()
-    .from(users)
-    .where(eq(users.authId, authId))
+    .from(userInfo)
+    .where(eq(userInfo.authId, authId))
     .limit(1);
 
   return result[0] ?? null;
@@ -56,13 +56,12 @@ export async function getUserByAuthId(
 
 /**
  * 按 user_id 查找用户（含 status 校验）。
- * 用于登录流程：凭据表查到 authId 后，用此函数取用户信息。
  */
 export async function getUserById(id: number): Promise<DbUser | null> {
   const result = await db
     .select()
-    .from(users)
-    .where(eq(users.id, id))
+    .from(userInfo)
+    .where(eq(userInfo.id, id))
     .limit(1);
 
   return result[0] ?? null;
@@ -70,15 +69,14 @@ export async function getUserById(id: number): Promise<DbUser | null> {
 
 /**
  * 按显示名查重（注册时走此路径，用 UNIQUE 索引，O(log N)）。
- * username 即 display name。
  */
 export async function findUserByUsername(
   username: string,
 ): Promise<DbUser | null> {
   const result = await db
     .select()
-    .from(users)
-    .where(eq(users.username, username))
+    .from(userInfo)
+    .where(eq(userInfo.username, username))
     .limit(1);
 
   return result[0] ?? null;
@@ -94,13 +92,13 @@ export async function getSessionUserByAuthId(
 ): Promise<SessionUser | null> {
   const result = await db
     .select({
-      id: users.id,
-      username: users.username,
-      role: users.role,
-      status: users.status,
+      id: userInfo.id,
+      username: userInfo.username,
+      role: userInfo.role,
+      status: userInfo.status,
     })
-    .from(users)
-    .where(eq(users.authId, authId))
+    .from(userInfo)
+    .where(eq(userInfo.authId, authId))
     .limit(1);
 
   if (!result[0]) return null;
@@ -117,7 +115,7 @@ export async function getSessionUserByAuthId(
 
 /**
  * 创建一个新用户 + 关联凭据。
- * 在事务中执行：INSERT auth_credentials → INSERT users。
+ * 在事务中执行：INSERT auth_credential → INSERT user_info。
  */
 export async function createUserRecord(
   input: {
@@ -128,7 +126,7 @@ export async function createUserRecord(
   } & { username: string },
 ): Promise<{ authId: number; userId: number }> {
   // 1. 插入凭据（先不设 passwordHash，后面更新）
-  const authResult = await db.insert(authCredentials).values({
+  const authResult = await db.insert(authCredential).values({
     userKey: input.userKey,
     userType: input.userType,
     provider: input.provider,
@@ -137,8 +135,8 @@ export async function createUserRecord(
 
   const authId = authResult[0].id;
 
-  // 2. 插入用户
-  const userResult = await db.insert(users).values({
+  // 2. 插入用户信息
+  const userResult = await db.insert(userInfo).values({
     authId,
     username: input.username,
   }).$returningId();
@@ -148,9 +146,9 @@ export async function createUserRecord(
   // 3. 更新密码哈希（仅 password 类型）
   if (input.passwordHash) {
     await db
-      .update(authCredentials)
+      .update(authCredential)
       .set({ passwordHash: input.passwordHash })
-      .where(eq(authCredentials.id, authId));
+      .where(eq(authCredential.id, authId));
   }
 
   return { authId, userId };
