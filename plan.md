@@ -184,24 +184,40 @@
   - ✅ 追加（滑动提示加分项）：新增 `ScrollFade.tsx`（client）——relative 包裹层内 `.overflow-x-auto` 之后的兄弟节点，右缘 48px 金色渐隐（`from-gold/25 via-gold/8`）；scroll/ResizeObserver 驱动：有溢出且右侧仍有内容 → opacity 1，滑到尽头或无溢出 → 0（transition 300ms，motion-reduce 关）。接入 GearShowcase（-mx-4 移入包裹层，渐隐达视口真右缘）与 SeasonSection Gantt。验证：390 两容器初始 op=1 → 滑到底 op=0，文档 sw 恒 390；桌面 Gantt 无溢出 op=0、装备条复位后 op=1；像素采样右缘 (77,70,56) 暖金 vs 内侧 (45,48,55) 冷灰确认渐隐生效；vision：Season 侧柔和自然（金叠金时 Gear 侧渐隐融于金色卡片属预期）
   - ✅ 追加（倒计时条移动端一行）：CountdownStrip 390px 下三项各占一行（总宽 558 > 388）→ 移动端改"标签在上、倒计时在下"竖排小列（`flex-col items-center gap-1 text-sm`，列宽 = max(图标+标签,时间) ≈ 76px，一行三列富余；`md:` 还原横排全量），图标在标签前（图标+标签包一行，`md:contents` 桌面还原为横排直接子项）+ 短名（EventDef 增 `short`，"世界首领 · Watcher Kaira" → "世界首领"）；flex-wrap 保留作超窄屏兜底。验证：360/390 三列一行居中（l=49/157/265，sw=vw）、vision"美观协调"；桌面 1440 不变（横排 + 图标/全名/GMT 标签）
   - ✅ 追加（360px 横向溢出修复）：360 扫描发现残留溢出元凶 = DatabaseSection section 级氛围金晕（`absolute -top-12 left-1/4 h-72 w-72`，360 下右缘 378；390 下恰 385.5 不溢出故漏检）→ section 加 `overflow-x-clip`（clip+visible 组合不产生滚动容器，不影响内部横滑条）。验证：360 sw=360 ✓
+- **2026-12-08（第十四轮：词条详情页视觉升级 · premium-web-design）**
+  - 背景：用户指示对 `db/item/[id]` 二级页做视觉优化，指定用 premium-web-design skill
+  - ✅ 审计落地点（全部复用站内既有设计语言，零新依赖）：
+    - 图标舞台 product-spotlight 化：放大至 144–160px、稀有度色系光晕（神话紫/传说金/稀有蓝，与首页 GearShowcase 同一套 rarityTone）+ 发丝描边 + 投影光晕；图标接入 SmartImage 骨架屏（priority/256×256）
+    - 「基本属性」焦点化：攻击力提出为金色大数字 hero 区块（text-gilt mono 3xl–4xl，数据驱动 `label==="攻击力"` 特判，无则回退全行列表）
+    - SectionCard 编号索引化（01–07 + 金色发丝线，延续首页索引语言）；标题升 text-4xl/5xl
+    - 灵魂刻印池两栏化（sm:grid-cols-2 发丝行表 + hover 提亮）；交易与槽位布尔值改「可/不可」胶囊（jade/line）
+    - 同系装备整行可点（已收录 → 全行 Link，hover 金色描边 + translate-x + 箭头滑动；未收录保持静态行）
+    - 数据来源 S1–S3 编号 + hover ↗ 外链提示；更新记录改金色节点时间线（border-l + 空心圆点）
+    - 版本戳加金色脉冲点（与首页资料库同款「活着」语言）；全站 focus-visible 金环、ease-out-expo、motion-reduce 降级；各区块接 Reveal 滚动显现
+  - ✅ 顺手清掉 pre-existing lint warning（ItemEntry 未使用导入）→ lint 0 error 0 warning
+  - ✅ 质量闸门：lint/tsc 0 错；build 7/7 全静态；1440 全页 vision 逐区过（图标舞台/攻击力大数字/两栏刻印池 16 项/同系三行/S1-S3/时间线/脉冲点版本戳/页脚，0 溢出）；390 移动端 sw=390、0 溢出元素、vision 过；0135 页 DOM 核验（标题/693–937 hero 数字/gs_0130 图标/反向链接 0117/无溢出）
+  - ⚠️ 截图中的「N / 1 Insight」浮标 = Next dev indicator（第十三轮已确认非产品元素）
+  - ✅ 追加（console 报错清理 · instant-shell-url-data）：用户贴出 `Route "/db/item/[id]": … params or searchParams accessed outside of <Suspense>`；按官方文档（messages/instant-shell-url-data.md）[stream] 修法把页面拆两层——`ItemPage`（App Shell：顶栏 + hero-glow 容器 + 页脚，同步组件）内 `<Suspense fallback={<ItemSkeleton/>}>` 包 async `ItemDetails`（`await params`/find/notFound 下沉进 Suspense 边界）；ItemSkeleton 近似最终版式（图标舞台+标题条+两栏卡片，`motion-safe:animate-pulse`，防布局跳动）；静态导出时 Suspense 构建期已解析，首屏无 fallback 闪现。顺手清 messages/missing-data-scroll-behavior：`<html>` 加 `data-scroll-behavior="smooth"`（layout.tsx）——站内锚点平滑保留，路由切换滚动交由 Next 接管。验证：lint/tsc/build 全过（路由表不变：◐ PPR + ○×2 子页）；浏览器实测首页→词条页客户端导航 + 后退，console 仅 React DevTools/HMR，0 error 0 warning；017 直接加载正常（h1 / 548–742 hero 数字 / 无溢出）
+  - ▶ 已提交（本轮提交 = git log HEAD：page.tsx Suspense 重构 / layout.tsx data-scroll-behavior / plan.md）
 
 ## 七、阶段交接总结（2026-12-08 收尾 · 新会话从这里读起）
 
-> 本阶段（2026-12-05 立项 → 12-08 移动端体验打磨）暂告段落。以下为交接摘要，供新会话快速恢复上下文。
+> 本阶段（2026-12-05 立项 → 12-08 词条详情页升级与 console 清理）暂告段落。以下为交接摘要，供新会话快速恢复上下文。
 
 ### 7.1 阶段成果一览
 
 - **站点骨架**：Next.js 16.5.0（App Router + src + Turbopack）+ Tailwind CSS 4.3.5 + React 19 + TS strict；首页 9 区块（导航/倒计时条/Hero+⌘K/国服情报/资料库/职业/装备/工具/赛季日历/页脚）+ 词条详情页 ×2（`/db/item/110120017`、`/db/item/110120035`，SSG，数据驱动链接闭环）。
 - **设计系统**：深蓝黑 + 金属金主题；高级感 P0/P1/P2 三轮升级全部落地（分区明暗节奏、Reveal 滚动动画、SmartImage 骨架屏、流式字阶 token、hover/focus 细节）。
 - **内容管道**：agent 端到端词条验证 ×2（多源采集→schema→SSG 页面→视觉验证）；`src/data/schema.ts` + 置信度字段；数据集中在 `src/data/content.ts` + `src/data/items/`。
-- **移动端体验（本阶段收尾主题，第十三轮）**：Footer 2×2 网格+重心居中；SeasonSection Gantt 与装备条横滑容器化（消除 360/390 文档横向溢出）；ScrollFade 右缘金色渐隐滑动提示；CountdownStrip 移动端竖排三列（图标+标签/倒计时）；DatabaseSection 氛围金晕 `overflow-x-clip`。
+- **移动端体验（第十三轮）**：Footer 2×2 网格+重心居中；SeasonSection Gantt 与装备条横滑容器化（消除 360/390 文档横向溢出）；ScrollFade 右缘金色渐隐滑动提示；CountdownStrip 移动端竖排三列（图标+标签/倒计时）；DatabaseSection 氛围金晕 `overflow-x-clip`。
+- **词条详情页升级（第十四轮）**：`db/item/[id]` premium-web-design 视觉升级（稀有度色系图标舞台、攻击力金色大数字 hero 区块、01–07 编号区块、两栏灵魂刻印池、同系装备整行可点、S1–S3 来源编号、金色节点时间线、脉冲点版本戳）；console 双清理——`instant-shell-url-data`（页面拆 App Shell + `<Suspense>` 内 async `ItemDetails`，[stream] 修法）与 `missing-data-scroll-behavior`（`<html data-scroll-behavior="smooth">`）→ dev console 0 error 0 warning。
 - **文书规范定案**（已固化进 AGENTS.md）：决策/非技术受众 → HTML（必要时转 PDF）；偏技术记录 → md。产物范例 `agent_process.html` / `agent_process.pdf`。
 - **hydration 真根因**（第十轮）：根布局 `<html>` 的任何属性改动都会 mismatch；安全时机 = hydration 后（`AnimFlag` useEffect）+ `suppressHydrationWarning` 防御。
 
 ### 7.2 当前状态
 
-- **Git**：`main` = `atom/main` = `d73d48c`，工作区干净，无未推送提交。近邻：`e7c65cc`（移动端打磨）← `28a23ab slight adjust` ← `700b6c6`（P2）← `0313725`。
-- **质量基线**：lint 0 error（1 条 pre-existing warning：`src/app/db/item/[id]/page.tsx:4` ItemEntry 未使用）；`tsc --noEmit` 0 错；`next build` 7/7 全静态；移动 360/390 无横向溢出（scrollWidth = clientWidth）；桌面 1440 为基准布局（本轮所有移动端改动均 `md:` 还原，桌面几何实测不变）。
+- **Git**：`main` 领先 `atom/main` 2 提交（`c1eb9ae` plan 收尾 + 第十四轮提交），工作区干净；**推送由用户自行执行**。近邻：第十四轮（词条页视觉升级 + console 清理）← `c1eb9ae`（plan 第七节）← `d73d48c`（移动端倒计时竖排）← `e7c65cc`（移动端打磨）。
+- **质量基线**：lint 0 error 0 warning（第十四轮已清 pre-existing warning）；`tsc --noEmit` 0 错；`next build` 7/7（`/db/item/[id]` 为 ◐ Partial Prerender，两条子页 ○ 静态）；dev console 0 error 0 warning；移动 360/390 无横向溢出（scrollWidth = clientWidth）；桌面 1440 为基准布局。
 - **进程**：dev server `npm run dev`（:3000）；`python3 -m http.server 8080` 服务的是**过期 `out/`**（见 7.3）。
 
 ### 7.3 环境与验证备忘（新会话易踩）
@@ -210,6 +226,7 @@
 - **质量闸门惯例**：`npm run lint` + `npx tsc --noEmit` + `npm run build`，改动后做视觉验证（390/360 移动 + 1440 桌面截图 + vision 复核）；提交等用户指示（"提交"→ `git add -A && git commit`，推送另行）。
 - **浏览器 headless 验证陷阱**（第十二/十三轮沉淀）：Emulation override 会漂移（以 `document.documentElement.clientWidth` 实测为准，失败重试）；标签页周期性漂 about:blank → 导航+override+截图单次调用完成；`Runtime.evaluate` 5s 超时 → `Page.captureScreenshot` clip（captureBeyondViewport）绕过；截图前注入 `[data-reveal]{opacity:1!important;transform:none!important}` 且 lazy 图强制 eager；vision 判"不可见"先 DOM/像素采样证伪；vision 批量并发易挂 → 单张重试。
 - **每轮进展记入 plan.md**（第六节进度记录，按轮次追加）。
+- **dev console 噪音基线**：React DevTools info + `[HMR] connected` 为正常；其余 error/warning 均视为待修。「N / 1 Insight」浮标 = Next dev indicator，非产品元素。词条页 URL data（params）须在 `<Suspense>` 内读取，勿回退到 App Shell 层。
 
 ### 7.4 下一阶段候选（按待办任务节）
 
@@ -218,4 +235,4 @@
 3. **数据源方案**：国服数据抓取/录入管道（当前 mock 集中 `content.ts`）。
 4. **域名/部署方案**（静态导出恢复 + nginx try_files / GitHub Pages basePath；子路由产物为 `out/db/item/<id>.html` 无 index）。
 5. 计划书 PDF「四、产品板块」OCR；韩服图片侦察。
-6. 小项：pre-existing lint warning 顺手清；上线计划对齐 2027.01。
+6. 小项：上线计划对齐 2027.01。（pre-existing lint warning 已于第十四轮清掉）

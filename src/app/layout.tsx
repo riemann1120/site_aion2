@@ -29,6 +29,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="zh-CN"
+      // 站内锚点滚动平滑（globals.css scroll-behavior）；显式告知 Next.js：
+      // 路由切换时由它接管滚动，避免 back/forward 触发平滑滚动
+      //（messages/missing-data-scroll-behavior）。
+      data-scroll-behavior="smooth"
       // 浏览器插件/外部脚本可能在 hydration 前改动 <html>（如注入 CSP meta）。
       // React 官方文档建议对此类不可控外部改动在 html/body 上使用
       // suppressHydrationWarning；应用自身代码已保证不产生属性不一致（见 <head> 内联脚本注释）。
