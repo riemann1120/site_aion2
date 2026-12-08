@@ -1,20 +1,26 @@
 /**
  * 用户系统数据模型
  *
- * 三层结构：
- *   users           — 纯身份层（显示名、状态、角色）
- *   credentials     — 凭据池（邮箱/手机/OAuth 凭据值）
- *   userCredentials — 绑定关系（用户 ↔ 凭据）
+ * 两层结构：
+ *   auth_credentials — 统一凭据表（user_key 字段统一处理邮箱/手机/OAuth）
+ *   users            — 用户信息表（一对一绑定到 auth_credentials）
  *
- * 遵循 plan.md §三 D3 决策：MySQL（mysql2）+ Drizzle ORM（mysql-core dialect）
+ * 字段说明：
+ *   auth_credentials.user_key  — 统一登录标识，三种格式：
+ *       邮箱: 'name@example.com'
+ *       手机: '+8613800138000'（国际区号+号码，以 + 开头）
+ *       OAuth: '{provider}:{oid}' 如 'gameda:123456'
+ *
+ * 遵循 plan.md 最终决策。
  */
 
 import {
   mysqlTable,
-  varchar,
   int,
+  varchar,
   timestamp,
   json,
+  foreignKey,
   index,
 } from "drizzle-orm/mysql-core";
 
@@ -26,15 +32,55 @@ export type UserRole = (typeof USER_ROLES)[number];
 export const USER_STATUSES = ["active", "banned"] as const;
 export type UserStatus = (typeof USER_STATUSES)[number];
 
-export const CREDENTIAL_KINDS = ["password", "oauth"] as const;
-export type CredentialKind = (typeof CREDENTIAL_KINDS)[number];
-
 /* ── 表定义 ───────────────────────────────────────────────── */
 
 /**
- * 用户 — 纯身份层。
- * 不含凭据具体值（邮箱/手机/OAuth ID），凭据归入 credentials 表。
- * 唯一的"用户属性"是 password_hash（有密码登录的用户填写，纯 OAuth 用户为 NULL）。
+ * 统一凭据表 — 注册/登录的核心操作表。
+ * 所有载体（邮箱/手机/OAuth）统一走 user_key 字段。
+ */
+export const authCredentials = mysqlTable(
+  "auth_credentials",
+  {
+    /** 内部主键 */
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+
+    /** 统一登录标识 */
+    userKey: varchar("user_key", { length: 255 }).notNull().unique(),
+
+    /** 载体类型 */
+    userType: varchar("user_type", { length: 16 }).notNull(),
+
+    /** 第三方平台（仅 user_type='oauth' 时填写） */
+    provider: varchar("provider", { length: 64 }),
+
+    /** 密码哈希（argon2id PHC 编码串；OAuth 用户为 NULL） */
+    passwordHash: varchar("password_hash", { length: 255 }),
+
+    /** 登录次数 */
+    loginCount: int("login_count", { unsigned: true }).default(0).notNull(),
+
+    /** 最后登录时间（UTC） */
+    lastLoginAt: timestamp("last_login_at", { mode: "date" }),
+
+    /** 账号状态（控制登录） */
+    status: varchar("status", { length: 16 })
+      .default("active")
+      .notNull(),
+
+    /** 创建时间（UTC） */
+    createdAt: timestamp("created_at", { mode: "date" })
+      .default(new Date())
+      .notNull(),
+  },
+  (t) => [
+    /** 登录查找索引 */
+    index("uk_user_key").on(t.userKey),
+  ],
+);
+
+/**
+ * 用户信息表 — 纯用户属性。
+ * 一对一绑定到 auth_credentials。
  */
 export const users = mysqlTable(
   "users",
@@ -42,16 +88,13 @@ export const users = mysqlTable(
     /** 内部主键 */
     id: int("id", { unsigned: true }).autoincrement().primaryKey(),
 
+    /** 外键 → auth_credentials.id */
+    authId: int("auth_id", { unsigned: true }).notNull(),
+
     /** 显示名（前端展示用） */
     username: varchar("username", { length: 128 }).notNull(),
 
-    /** 查重键：LOWER(username)，保证大小写不敏感的唯一性 */
-    usernameKey: varchar("usernameKey", { length: 128 }).notNull(),
-
-    /** 密码哈希（argon2id 自描述编码串）；纯 OAuth 用户为 NULL */
-    passwordHash: varchar("passwordHash", { length: 255 }),
-
-    /** 状态：active / banned */
+    /** 状态：active / banned（站内行为封禁，不影响登录） */
     status: varchar("status", { length: 16 })
       .default("active")
       .notNull(),
@@ -63,86 +106,29 @@ export const users = mysqlTable(
     extra: json("extra"),
 
     /** 注册时间（UTC） */
-    createdAt: timestamp("createdAt", { mode: "date" })
-      .default(new Date())
-      .notNull(),
-
-    /** 最后登录时间（UTC） */
-    lastLoginAt: timestamp("lastLoginAt", { mode: "date" }),
-  },
-  (t) => [
-    /** 显示名查重 */
-    index("idx_username").on(t.username),
-    /** 查重键唯一索引 —— 注册查重走此索引，O(log N) */
-    index("uk_username_key").on(t.usernameKey),
-  ],
-);
-
-/**
- * 凭据池 — 管理所有登录凭据（邮箱、手机、第三方平台 ID）。
- * 与 users 解耦：凭据可以存在，但尚未绑定到任何用户（预留态）。
- */
-export const credentials = mysqlTable(
-  "credentials",
-  {
-    /** 内部主键 */
-    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
-
-    /** 凭据值本身（邮箱 / 手机 / OAuth provider_uid） */
-    identifier: varchar("identifier", { length: 255 }).notNull().unique(),
-
-    /** 凭据种类：密码（邮箱/手机注册）或 OAuth（第三方授权） */
-    kind: varchar("kind", { length: 16 }).notNull(),
-
-    /** 第三方平台名称（仅 kind='oauth' 时填写） */
-    provider: varchar("provider", { length: 64 }),
-
-    /** 验证时间（邮箱验证、手机绑定流程写入） */
-    verifiedAt: timestamp("verifiedAt", { mode: "date" }),
-
-    /** 创建时间（UTC） */
-    createdAt: timestamp("createdAt", { mode: "date" })
+    createdAt: timestamp("created_at", { mode: "date" })
       .default(new Date())
       .notNull(),
   },
   (t) => [
-    /** 凭据值唯一索引 —— 登录查找走此索引，O(log N) */
-    index("uk_identifier").on(t.identifier),
-  ],
-);
-
-/**
- * 绑定关系 — 用户和凭据的多对多关联。
- * 解绑 = 删除此表中的一行，credentials 保留（防重注册）。
- */
-export const userCredentials = mysqlTable(
-  "user_credentials",
-  {
-    userId: int("userId").notNull(),
-    credentialId: int("credentialId").notNull(),
-
-    /** 绑定创建时间（UTC） */
-    createdAt: timestamp("createdAt", { mode: "date" })
-      .default(new Date())
-      .notNull(),
-  },
-  (t) => [
-    /** 防止重复绑定（user_id + credential_id 组合唯一） */
-    index("uk_user_credential").on(t.userId, t.credentialId),
+    /** 一对一约束 */
+    index("uk_auth_id").on(t.authId),
+    /** 外键约束 */
+    foreignKey({
+      name: "fk_users_auth",
+      columns: [t.authId],
+      foreignColumns: [authCredentials.id],
+    }).onDelete("cascade"),
   ],
 );
 
 /* ── 类型导出 ─────────────────────────────────────────────── */
 
-/** 数据库行类型（由 drizzle 推导） */
+export type DbAuthCredential = typeof authCredentials.$inferSelect;
+export type NewDbAuthCredential = typeof authCredentials.$inferInsert;
+
 export type DbUser = typeof users.$inferSelect;
 export type NewDbUser = typeof users.$inferInsert;
-
-export type DbCredential = typeof credentials.$inferSelect;
-export type NewDbCredential = typeof credentials.$inferInsert;
-
-export type DbUserCredential = typeof userCredentials.$inferSelect;
-export type NewDbUserCredential = typeof userCredentials.$inferInsert;
 
 /** 会话用户（返回给客户端的最小身份摘要） */
 export interface SessionUser {

@@ -1,8 +1,10 @@
 /**
  * 验证码（OTP）模块
  *
- * 遵循 plan.md §三 Q7 决策：开发期 mock 固定码，`OTP_PROVIDER` 开关控制。
+ * 遵循 plan.md 最终决策：开发期 mock 固定码，`OTP_PROVIDER` 开关控制。
  * 通道就绪即接邮件/短信（接口同形，不阻塞主线）。
+ *
+ * 注：Redis 模块已从 src/lib/redis 移除（仅保留单例直连）。
  */
 
 import Redis from "ioredis";

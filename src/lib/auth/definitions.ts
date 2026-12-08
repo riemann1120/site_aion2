@@ -2,7 +2,7 @@
  * 认证 zod schema 定义
  *
  * 单源导出，供 Server Actions 的服务端校验 + 前端表单复用。
- * 遵循 plan.md §三 D6 决策：zod v4 驱动。
+ * 遵循 plan.md 最终决策：zod v4 驱动。
  */
 
 import { z } from "zod";
@@ -21,7 +21,7 @@ const USERNAME_RE = /^[\p{L}\p{N}_-]+$/u;
 
 /* ── 注册 Schema ──────────────────────────────────────────── */
 
-/** 注册表单：用户名 + 邮箱/手机（其二）+ 验证码 + 密码 */
+/** 注册表单：用户名 + 邮箱/手机 + 验证码 + 密码 */
 export const signupSchema = z
   .object({
     /** 显示名：2–20 字符，中文/字母/数字/下划线/连字符 */
@@ -40,7 +40,7 @@ export const signupSchema = z
       .min(1, "邮箱不能为空")
       .refine((v) => EMAIL_RE.test(v), "邮箱格式不正确"),
 
-    /** 手机号（选填，需和邮箱其二） */
+    /** 手机号（选填，需和邮箱其二，带区号） */
     phone: z
       .string()
       .min(1, "手机号不能为空")
@@ -81,7 +81,7 @@ export type SignupInput = z.infer<typeof signupSchema>;
 
 /** 登录表单：邮箱/手机 + 密码 */
 export const loginSchema = z.object({
-  /** 凭据：邮箱或手机号（其一） */
+  /** 凭据：邮箱或手机号（其二） */
   identifier: z
     .string()
     .min(1, "请输入邮箱或手机号"),
@@ -94,7 +94,7 @@ export const loginSchema = z.object({
 
 export type LoginInput = z.infer<typeof loginSchema>;
 
-/* ── 找回密码 Schema（Q4）──────────────────────────────────── */
+/* ── 找回密码 Schema ────────────────────────────────────────── */
 
 /** 找回密码：凭据 + 验证码 + 新密码 ×2 */
 export const resetSchema = z

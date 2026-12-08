@@ -1,7 +1,7 @@
 /**
  * 密码哈希 / 校验（'use server'）
  *
- * 遵循 plan.md §三 D5 决策：node:crypto argon2id 内置
+ * 遵循 plan.md 最终决策：node:crypto argon2id 内置
  * 使用 Node 24.7+ 内置 crypto.argon2Sync → 手动封装 PHC 自描述编码串
  *
  * PHC 格式：argon2id$v=19$m=19456,t=2,p=1$<salt base64url>$<hash base64url>
@@ -15,7 +15,7 @@ const ARGON2_P = 1;      // 并行度
 const ARGON2_TAG = 32;   // 输出字节（32 字节 = 256 bit）
 const PHC_VERSION = "v=19";
 
-const PEPPER = process.env.ARGN2_PEPPER;
+const PEPPER = process.env.ARGON2_PEPPER;
 
 /* ── 导出函数 ─────────────────────────────────────────────── */
 
@@ -23,7 +23,7 @@ const PEPPER = process.env.ARGN2_PEPPER;
  * 对用户密码进行 argon2id 哈希，返回 PHC 自描述编码串。
  *
  * 输入流程：NFKC 规范化 → 可选 pepper 拼接 → argon2id 哈希
- * 输出：`argon2id$m=19456,t=2,p=1$<salt>$<hash>` 可直接存入 users.passwordHash
+ * 输出：`argon2id$m=19456,t=2,p=1$<salt>$<hash>` 可直接存入 auth_credentials.passwordHash
  */
 export function hashPassword(plain: string): string {
   const normalized = normalizeInput(plain);

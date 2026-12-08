@@ -34,6 +34,9 @@ yarn-error.log*
 .env*
 !.env.example
 
+# docker
+docker-compose.yml
+
 # vercel
 .vercel
 
