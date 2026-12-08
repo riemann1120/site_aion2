@@ -57,6 +57,7 @@
 - [x] **主页原型评审**：用户对首页结构/美术的反馈（第一轮：整体不错但缺游戏图片 → 已完成图片版，见第三轮）
 - [ ] 数据源方案：国服数据抓取/录入管道（当前 mock 数据集中在 `src/data/content.ts`）
 - [ ] 韩服图片侦察（用户提及可参考韩服图片，尚未执行）
+- [ ] **用户系统（注册 / 登录）**：规划与实施文档 **`user_system.md`**（子系统 SSOT，作用等同本文件；2026-12-08 立项——D1–D10 决策、U0–U5 分阶段、Q1–Q5 待拍板；2027.01「开放注册」运营节点前须就绪）
 
 ## 六、进度记录
 
@@ -200,6 +201,40 @@
   - ✅ 追加（console 报错清理 · instant-shell-url-data）：用户贴出 `Route "/db/item/[id]": … params or searchParams accessed outside of <Suspense>`；按官方文档（messages/instant-shell-url-data.md）[stream] 修法把页面拆两层——`ItemPage`（App Shell：顶栏 + hero-glow 容器 + 页脚，同步组件）内 `<Suspense fallback={<ItemSkeleton/>}>` 包 async `ItemDetails`（`await params`/find/notFound 下沉进 Suspense 边界）；ItemSkeleton 近似最终版式（图标舞台+标题条+两栏卡片，`motion-safe:animate-pulse`，防布局跳动）；静态导出时 Suspense 构建期已解析，首屏无 fallback 闪现。顺手清 messages/missing-data-scroll-behavior：`<html>` 加 `data-scroll-behavior="smooth"`（layout.tsx）——站内锚点平滑保留，路由切换滚动交由 Next 接管。验证：lint/tsc/build 全过（路由表不变：◐ PPR + ○×2 子页）；浏览器实测首页→词条页客户端导航 + 后退，console 仅 React DevTools/HMR，0 error 0 warning；017 直接加载正常（h1 / 548–742 hero 数字 / 无溢出）
   - ▶ 已提交（本轮提交 = git log HEAD：page.tsx Suspense 重构 / layout.tsx data-scroll-behavior / plan.md）
 
+- **2026-12-08（第十五轮 · 用户系统立项）**
+  - 背景：用户指示建立基本用户系统（注册 / 登录），工程较大 → 先做计划；规划与实施文档单开 **`user_system.md`**（子系统 SSOT，作用等同本文件）
+  - ✅ 承 §七交接盘点现状：Next 16.5.0 官方认证指南（Server Actions + `useActionState` + zod）、cache-components 认证专章（`use cache: private` + Suspense + UserProvider promise 模式）、`proxy.ts` 约定（middleware 后继）；站点无 DB / 无 action / Nav 登录注册为占位按钮；`output:'export'` 已注释（常规 PPR 构建，Server Actions 可用）
+  - ✅ `user_system.md` 成文：范围（MVP 五项 + 信誉体系等长期挂钩）、D1–D10 技术决策（自建轻量 / JWT httpOnly cookie / SQLite+Drizzle / 用户名+密码 / bcryptjs / zod v4 / `(auth)` 路由组 / UserProvider+Suspense / proxy 乐观守卫 / env 惯例）、`users` 数据模型（status/role 挂钩）、目录与接口草拟、页面设计（沿用 gold 设计语言）、cache components 整合七条、U0–U5 分阶段（各带验收门）、安全清单、R1–R5 风险、Q1–Q5 未决问题（待用户拍板）
+  - ✅ 本文件互指：§五待办 + §7.4 候选均指向 `user_system.md`；未动代码
+  - ▶ 待提交（user_system.md 新建 + plan.md 互指；用户惯例：指示后提交、不 push）
+
+- **2026-12-08（第十六轮 · 用户系统凭据/会话升级评估）**
+  - 用户提三点：① 注册改邮箱/手机+密码（注册时验证码认证）+ 第三方 OAuth 一键登录；② 邮箱用户须绑定手机（手机注册者天然豁免）；③ 会话经 Redis 统一存储以获扩展性
+  - ✅ 评估结论：三条均成立（更贴合国服社区与信誉体系；验证码/限流本就需要 TTL 存储，Redis 会话搭车边际成本低）。约束外化：短信运营商报备 7–15 工作日 + 个人认证不可报备 + 游戏行业签名需版号/网文证；微信网站应用 = 非个人主体 + ICP 备案域名 + 审核实访网站 → **资质门槛链为关键路径**（主体/域名先行，早于代码）
+  - ▶ 建议：全案采纳——D2→Redis 服务端会话（可撤销，消解 R5；jose 退场）、D4→邮箱/手机+密码+用户名（显示名）、**三层架构（`users` + `credentials` + `userCredentials`）**、三波落地（W1 邮件通道 MVP / W2 短信 / W3 OAuth，OAuth 凭据落入 `credentials.kind='oauth'`）、新增 R6/R7、待拍板 Q6–Q8（绑定时机 / MVP 验证通道 / 主体资质）；详见 `user_system.md` §十一–§十三（正式修订待拍板后落笔）
+
+- **2026-12-08（第十七轮 · 用户系统拍板：Q6–Q8 + MySQL + 哈希讨论）**
+  - 用户拍板：**Q6=B**（手机绑定 = 注册软提示 + 账户服务前硬门）/ **Q7=开发期邮件/短信验证码均 mock 固定码**（`OTP_PROVIDER` 开关，真实通道就绪即接）/ **Q8=主体资质移出项目（运营侧）、第三方登录只做技术预留不落地**
+  - **MySQL 数据层拍板**（D3 修订：mysql2 3.26.1 + Drizzle `mysql` dialect、utf8mb4、本地 docker-compose 钉 8.x；R1 部分消解、R2 全栈零原生消解、新增 R8 版本/collation 漂移）
+  - 哈希讨论（Q2 待拍板）：sha1 否决——实测单核 sha1 0.43 µs/op（2.35M/s）vs argon2id(m=19456,t=2,p=1) 17.2 ms/op；hashcat RTX 4090：SHA1 ~50 GH/s vs scrypt ~7–25 kH/s、bcrypt ~200 kH/s（差距 10⁶×+）；**node:crypto.argon2 确认 v24.7.0+ 内置**（本机 v24.18.0 实测 sync+async、`secret`=pepper 支持）→ 推荐 argon2id 零依赖
+  - ▶ 待拍板：Q1–Q5（含 Q2 哈希、D2 Redis 会话修订）；详见 `user_system.md` §十一–§十三
+
+  - **2026-12-08（第十八轮 · 用户系统收口：Q1–Q8 拍板齐 + user_system.md 收口重写）**
+  - 用户拍板：**Q2 = node:crypto argon2id**（sha1 否决，轮三实测/hashcat 基准为据）/ **Q1+D2 追认**（凭据 = 邮箱/手机+密码、用户名转显示名；会话 = Redis 服务端、不透明 sid、7d 滑动、可撤销）/ **Q3 = 7 天滑动 +「记住我」P2**；Q4/Q5 超时记默认值（不含·email 预留 / `/account` 最小集，待追认，不阻塞）
+  - **`user_system.md` 收口重写（轮四）**：第二轮修订并入主干（消除"待拍板"残留）、新增 Redis keys 设计（session/otp/限流四键）、U0–U5 与安全清单更新、依赖精简——`jose`/`bcryptjs`/`better-sqlite3` 退场，`ioredis@6.1.1` 进，全栈零原生（`serverExternalPackages` 退役）
+  - ▶ **决策全收口，可启动 U0**（装依赖 + docker-compose MySQL 8.x/Redis 7 + .env.example，验收 = lint/tsc/build 绿）；详见 `user_system.md` §三/§八/§十一–§十三
+
+- **2026-12-08（第十九轮 · 用户系统全追认：Q4/Q5）**
+  - 用户追认：**Q4 = MVP 含邮箱验证 + 找回密码**（邮箱验证 = 注册 OTP 即验证；找回密码 = `/recover`：邮箱/手机 + OTP（mock）→ 新密码，成功即全端会话失效；Redis `otp:reset:*`，`password_resets` token 表划归 Redis）/ **Q5 = `/account` 最小集**（身份摘要 + 修改密码区块 + 手机绑定区块 + 退出）
+  - `user_system.md` 更新（轮五）：MVP 范围（找回密码入列）、目录（`recover/page.tsx` + `RecoverForm` + `resetPassword` action + `resetSchema`）、U3/U5 范围与验收门、安全清单（枚举防护）、Q1–Q8 全 ✅、决策记录与进度轮五
+  - ▶ **Q1–Q8 无任何待追认项**；可启动 U0；详见 `user_system.md` §一/§五/§八/§十一
+
+- **2026-12-08（第二十轮 · 用户系统数据层 U0–U1 落地）**
+  - **三层架构定案（D3/D4 修订）**：`users`（纯身份）+ `credentials`（凭据池）+ `userCredentials`（绑定关系）。`users` 不再存储 email/phone/password_hash，凭据归 `credentials`表，绑定归 `userCredentials` 表。登录通过 `credentials.identifier` 定位用户，支持一人多绑、OAuth 接入。`password_hash` 移至 `users.passwordHash`（可为 NULL，纯 OAuth 用户）。
+  - **hash 方案更新**：Node 24.7+ 内置 `crypto.argon2Sync`（新 API：`arg2id` 算法 + 参数对象），输出 raw hash → 手动封装 PHC 自描述编码串（`argon2id$v=19$m=...`），纯 JS 零依赖，支持参数升级 rehash。
+  - **U1 完成**：schema + migration + DAL + password + OTP mock 全部落地，tsc/build 通过，MySQL 表已创建。依赖安装：`drizzle-orm` `mysql2` `zod` `ioredis` `drizzle-kit`。详见 `user_system.md` §四（数据模型已更新）。
+  - ▶ **可启动 U2**（注册流页面 + Server Action）；详见 `user_system.md` 轮次进度 |
+
 ## 七、阶段交接总结（2026-12-08 收尾 · 新会话从这里读起）
 
 > 本阶段（2026-12-05 立项 → 12-08 词条详情页升级与 console 清理）暂告段落。以下为交接摘要，供新会话快速恢复上下文。
@@ -236,3 +271,4 @@
 4. **域名/部署方案**（静态导出恢复 + nginx try_files / GitHub Pages basePath；子路由产物为 `out/db/item/<id>.html` 无 index）。
 5. 计划书 PDF「四、产品板块」OCR；韩服图片侦察。
 6. 小项：上线计划对齐 2027.01。（pre-existing lint warning 已于第十四轮清掉）
+7. **用户系统（注册 / 登录）**：规划与实施文档 `user_system.md`（2026-12-08 立项；范围 / D1–D10 决策 / U0–U5 分阶段 / R1–R5 风险 / Q1–Q5 未决均在该文件；对齐 2027.01「开放注册」运营节点）。
