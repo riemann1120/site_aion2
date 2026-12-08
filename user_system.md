@@ -1,8 +1,8 @@
 ---
 title: 用户系统 — 执行摘要
-target: 0a0fd22 U1 数据层
+target: c9eaf90 U0 脚手架完成（两表 schema 已推送数据库）
 date: 2026-12-08
-status: 决策齐备，待启动 U0
+status: U0 完成 ✅，待启动 U1
 ---
 
 # 用户系统 — 精简版
@@ -13,11 +13,11 @@ status: 决策齐备，待启动 U0
 
 ## 一、现状
 
-- **代码位置**：`src/lib/db/schema.ts` + `src/lib/auth/definitions.ts` + `src/lib/auth/dal.ts`
-- 三张表已定义：`users`、`credentials`、`userCredentials`（三表关系见 §四）
-- 依赖已就位：mysql2、ioredis、drizzle-orm、zod v4
-- 环境：MySQL 8.x + Redis 7（`docker-compose.yml`）
-- 尚未开始：注册/登录 UI、Server Action、Session 中间件
+- **代码位置**：`src/lib/db/schema.ts` + `src/lib/auth/definitions.ts` + `src/lib/auth/dal.ts` + `src/lib/auth/otp.ts`
+- 两表已推送数据库：`auth_credential`（9 列）+ `user_info`（7 列）
+- 依赖已就位：mysql2、ioredis、drizzle-orm、zod v4、drizzle-kit
+- 环境：本地 MySQL 8.x + Redis 7（直连 `127.0.0.1:3306` + `6379`，无 Docker）
+- 尚未开始：注册/登录 UI、Server Action、Session 中间件、找回密码页面
 
 ---
 
@@ -43,7 +43,7 @@ status: 决策齐备，待启动 U0
 | 阶段 | 任务 | 交付物 | 验收 |
 |---|---|---|---|
 | **U0 脚手架** | 装依赖；`docker-compose.yml`（可选）；`drizzle.config.ts`；`.env.example` + `.env.local`；`.gitignore` | 可 `next build` 空骨架 + 数据库两张表就绪 | tsc / lint / build 绿 ✅  |
-| **U1 数据层** | `lib/db/*`（schema + mysql client + 迁移）；`lib/redis/*`；`lib/auth/*`（password/session/otp/dal + server-only） | 库模块齐 | 冒烟脚本：hash→verify、CRUD 往返、Redis session CRUD、OTP mock 发验 |
+| **U1 数据层** | `lib/db/*`（schema + mysql client + 迁移）；`lib/auth/*`（password + dal） | 库模块齐 | 冒烟脚本：hash→verify、CRUD 往返、OTP mock 发验 |
 | **U2 注册流** | `(auth)` layout；`RegisterForm`（Tab: 邮箱/手机）；`actions/signup`（校验→查重→OTP→hash→建用户→session→redirect） | 注册全通 | 浏览器全流程：空提交 / 短密码 / 重名 / 验证码错误 + 成功自动登录 |
 | **U3 登录/退出/守卫** | `LoginForm`；`RecoverForm` + `/recover`；`actions/login|logout|resetPassword`；`src/proxy.ts`（matcher 三路由、`?next=` 重定向） | 会话闭环 | 正确/错误/banned 登录；退出；找回密码（发码→新密码→旧会话失效）；`?next=` 合法/非法；直连 `/account` 深链 |
 | **U4 全局登录态** | `UserProvider` + Suspense；Nav 两态改造 + `UserMenu`；console 基线核查 | 站级登录态 | Nav 两态无偏移；首页 shell 静态（build 输出核查）；console error+warn 基线 |
@@ -53,15 +53,16 @@ status: 决策齐备，待启动 U0
 
 ---
 
-## 四、数据库 schema（三表关系）
+## 四、数据库 schema（两表关系）
 
 | 表 | 用途 | 关键字段 |
 |---|---|---|
-| `users` | 用户核心 | `id`, `username`（display name, 唯一）, `status`（active/banned）, `phone`, `phone_verified_at` |
-| `credentials` | 登录凭据 | `user_id`(FK→users), `type`（email/phone）, `ident`（email 或手机）, `credential_hash`（argon2id 编码串）, `login_count`, `last_login_at` |
-| `userCredentials` | 用户-凭据桥接 | `user_id`(FK), `credential_id`(FK→credentials) |
+| `auth_credential` | 注册/登录核心 | `id`, `user_key`（邮箱/手机/OAuth，UNIQUE）, `user_type`, `provider`, `password_hash`, `login_count`, `last_login_at`, `status`, `created_at` |
+| `user_info` | 用户信息 | `id`, `auth_id`（FK→auth_credential.id, UNIQUE）, `username`（display name）, `status`, `role`, `extra`(JSON), `created_at` |
 
-**关系**：user 1:N credentials，通过 userCredentials 桥接。允许同时绑定邮箱和手机。
+**关系**：auth_credential 1:1 user_info，外键 `auth_id` 级联删除。
+
+**user_key 格式**：邮箱 `'name@example.com'` / 手机 `'+8613800138000'` / OAuth `'{provider}:{oid}'`。
 
 ---
 
@@ -79,7 +80,7 @@ status: 决策齐备，待启动 U0
 
 | # | 风险 | 缓解 |
 |---|---|---|
-| R1 | 部署形态未定（MySQL/Redis 实例来源） | 实例来源 U5 前定案 |
+| R1 | 部署形态未定（MySQL/Redis 实例来源） | 本地开发完成，生产环境 U5 前定案 |
 | R3 | `proxy.ts` 为 Next 16 新约定，运行时/限制待证 | 设计仅依赖 sid 存在性；不行为守卫下沉到各 page |
 | R4 | cacheComponents × 会话读（全站 layout 级） | 官方专章模式成熟；U4 以 build 证据为准 |
 
