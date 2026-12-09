@@ -143,6 +143,7 @@ async function main(): Promise<void> {
     database: u.pathname.slice(1),
     multipleStatements: false,
     connectTimeout: 15000,
+    allowPublicKeyRetrieval: true,
   });
 
   // U2f：钉住北京墙钟语义（对整条部署连接生效）

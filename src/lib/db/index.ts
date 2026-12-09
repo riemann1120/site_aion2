@@ -24,8 +24,10 @@ if (!CONNECTION_URL) {
   );
 }
 
-/** mysql2 promise 连接池（单 URL 形式，连接数由 mysql2 内部管理） */
-const pool = mysql.createPool(CONNECTION_URL);
+/** mysql2 promise 连接池（单 URL 形式，连接数由 mysql2 内部管理）
+ *  allowPublicKeyRetrieval：caching_sha2_password（MySQL 8 默认插件，生产 aion2_app）
+ *  冷缓存握手需 RSA 公钥，非 TLS 检索默认禁 → 显式开（内网可接受；根治 = TLS 或 serverPublicKey）。 */
+const pool = mysql.createPool(`${CONNECTION_URL}${CONNECTION_URL.includes("?") ? "&" : "?"}allowPublicKeyRetrieval=true`);
 
 // 封装全局唯一连接池实例（HMR 安全）
 const globals = globalThis as unknown as {
