@@ -1,8 +1,8 @@
 ---
 title: 用户系统 — 执行摘要
-target: U2c 登录/退出 + Nav 两态全链绿（2026-12-09）
+target: U2d 注册/登录细节优化全链绿（2026-12-09）
 date: 2026-12-09
-status: U2c 完成 ✅（登录/退出/Nav 两态），U3 余量（找回密码/守卫）待做
+status: U2d 完成 ✅（倒计时自关/注册即登录实证/小人头头像/欢迎词/登录态藏注册），U3 余量（找回密码/守卫）待做
 ---
 
 # 用户系统 — 精简版
@@ -85,6 +85,14 @@ status: U2c 完成 ✅（登录/退出/Nav 两态），U3 余量（找回密码/
 5. 登录密码下限 `.min(1)` 对齐注册线（旧 `loginSchema` 的 `MIN_PASSWORD` 会撞 4 位自测密码）。
 6. `UserMenu` 缺响应式隐藏 → 390 与移动菜单芯片重复 → `hidden md:block` 包裹。
 7. harness tab 重置清 cookie（redis session 键仍在）→ 「登出态」是伪影非应用 bug；复验需重登。
+
+**U2d 发现（2026-12-09）**：
+
+1. 注册即登录实证：`signup.ts` 成功后 `createSession(userId)` → cookie `aion2_session`（`Network.getCookies`：httpOnly=true、sameSite=Lax、path=/、expires≈now+7d、document.cookie 空）+ redis `session:{sid}` = userId（TTL ~604761s）。U2d-3 的疑问消解：注册成功即登录态。
+2. 成功态倒计时：`countdown` state + `timerRef`（setTimeout 链）；`close()` 单出口清计时（手动「完成」/遮罩/×/ESC/unmount）；按钮标签「完成 · Ns」；失败态不计时。
+3. 登录态 Nav：「注册」按钮 `{!user && …}` 隐藏；欢迎词「欢迎回来，{username}」落 header 空档（`hidden lg:block` + `max-w-[18ch] truncate`，用户名金色）；头像圆徽 → `Icon name="user"`（UserMenu + 移动芯片同改；icons.tsx 本有 `user` 图标，净零）。
+4. **harness rAF 饥饿坑（探针侧，非应用 bug）**：headless 后台标签 rAF 不触发 → React 19 Suspense 完成 `$RC("B:0","S:0")` 走 rAF 分支（`$RT` 未设）不执行 → DOM 双 header（fallback + hidden `S:0`）+ header 按钮无 fiber「假死」、点击无反应；真浏览器前台 rAF 正常 → 用户侧无感。修法：`Page.enable` → `Page.addScriptToEvaluateOnNewDocument`（rAF→setTimeout）→ reload；应急 `$RV($RB)` 手动补完成。注意 `addScriptToEvaluateOnNewDocument` 不先 `Page.enable` 会静默失效。
+5. 弹窗居中 P2「存疑」证伪：overlay `fixed inset-0`（x=0 w=1440）+ 卡片 `max-w-md` x=496 w=448 → 几何精确居中；vision「右偏」为目测误差。
 
 ---
 

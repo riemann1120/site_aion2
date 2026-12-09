@@ -63,6 +63,12 @@ export function Nav({ user }: { user: SessionUser | null }) {
           </nav>
 
           <div className="flex items-center gap-2.5">
+            {/* 欢迎词（U2d）：登录态、桌面空档区 */}
+            {user && (
+              <span className="hidden max-w-[18ch] truncate text-xs text-ink-dim lg:block">
+                欢迎回来，<span className="text-gold-soft">{user.username}</span>
+              </span>
+            )}
             {/* 搜索（⌘K，呼应 aion2hub） */}
             <button
               type="button"
@@ -87,13 +93,15 @@ export function Nav({ user }: { user: SessionUser | null }) {
                 登录
               </button>
             )}
-            <button
-              type="button"
-              className={`hidden rounded-full bg-gold px-4 py-1.5 text-xs font-semibold text-abyss transition-all hover:bg-gold-soft hover:shadow-[0_0_18px_rgba(217,169,63,0.35)] md:block ${btnFocus}`}
-              onClick={() => setRegOpen(true)}
-            >
-              注册
-            </button>
+            {!user && (
+              <button
+                type="button"
+                className={`hidden rounded-full bg-gold px-4 py-1.5 text-xs font-semibold text-abyss transition-all hover:bg-gold-soft hover:shadow-[0_0_18px_rgba(217,169,63,0.35)] md:block ${btnFocus}`}
+                onClick={() => setRegOpen(true)}
+              >
+                注册
+              </button>
+            )}
             {/* 移动端菜单 */}
             <button
               type="button"
@@ -121,8 +129,8 @@ export function Nav({ user }: { user: SessionUser | null }) {
             ))}
             {user ? (
               <div className="flex items-center gap-2.5 px-3 py-2">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-gold/50 bg-gold/15 text-xs font-semibold text-gold-soft">
-                  {user.username.slice(0, 1).toUpperCase()}
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-gold/50 bg-gold/15 text-gold-soft">
+                  <Icon name="user" className="h-4 w-4" />
                 </span>
                 <span className="flex-1 truncate text-sm text-ink">
                   {user.username}
@@ -204,9 +212,9 @@ function UserMenu({ user }: { user: SessionUser }) {
         aria-label="用户菜单"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className={`flex h-8 w-8 items-center justify-center rounded-full border border-gold/50 bg-gold/15 text-xs font-semibold text-gold-soft transition-colors hover:border-gold hover:bg-gold/25 ${btnFocus}`}
+        className={`flex h-8 w-8 items-center justify-center rounded-full border border-gold/50 bg-gold/15 text-gold-soft transition-colors hover:border-gold hover:bg-gold/25 ${btnFocus}`}
       >
-        {user.username.slice(0, 1).toUpperCase()}
+        <Icon name="user" className="h-4 w-4" />
       </button>
       {open && (
         <div className="absolute right-0 top-10 z-50 w-48 rounded-xl border border-line bg-surface-2 p-2 shadow-[0_16px_40px_rgba(4,7,15,0.6)]">

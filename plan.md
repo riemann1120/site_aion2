@@ -265,6 +265,13 @@
   - **闸**：lint 0e0w / tsc 0 / build 绿（`/` ◐）/ smoke 31/31；清理测试行（cred#30）+ 全 `session:*`/`otp:*` 键（基线 = 用户自测 2 行）。
   - ▶ **U3 余量**：`RecoverForm` + `/recover`、`proxy.ts` 守卫（`?next=`、`/account` 深链）；U4 余量：`UserProvider`、console 基线。提交等用户指示。
 
+- **2026-12-09（第二十五轮 · 用户系统 U2d 注册/登录细节优化）**
+  - **交付**：①登录态 Nav「注册」按钮隐藏（`{!user && …}`，与 UserMenu 同判据）；②登录/注册弹窗成功态 3s 倒计时自动关（`countdown` + `timerRef`，`close()` 单出口清计时；按钮标签「完成 · Ns」；unmount/ESC/手动关全清）；③注册即登录取证：cookie `aion2_session`（httpOnly/Lax/path=/ /maxAge 7d，`Network.getCookies` 逐属性）+ redis `session:{sid}` = userId（TTL ~604761s）——`signup.ts` 内 `createSession` 实证；④头像圆徽「8」→ `Icon name="user"` 小人头（UserMenu + 移动芯片两处）；⑤登录态头部欢迎词「欢迎回来，{username}」（`lg:block`、`max-w-[18ch] truncate`、用户名金色）。
+  - **验收**：1440 注册线（u2dprobe）send→888888→submit→「完成 · 3s→2s→1s」→自动关→header 欢迎词 + 小人头 + 无「注册」；退出→回登录态；登录线同倒计时；390 移动菜单芯片 = 小人头 + 用户名 + 退出、无注册入口；vision ×2（倒计时帧 + 登录态头部）无 glitch；弹窗几何居中实证（x=496 w=448 @1440，P2「居中存疑」证伪）。
+  - **坑（harness 探针）**：headless 后台标签 rAF 饥饿 → React 19 Suspense 完成回调 `$RC`（`$RT` 未设时走 rAF）不跑 → DOM 双 header（fallback + hidden S:0）+ 按钮无 fiber「假死」；真浏览器前台无碍（用户侧从未复现）。探针修法：`Page.enable` + `Page.addScriptToEvaluateOnNewDocument`（rAF→setTimeout）+ reload；或手动 `$RV($RB)` 补完成。另：`Page.addScriptToEvaluateOnNewDocument` 未先 `Page.enable` 时静默不生效。
+  - **闸**：lint 0e0w / tsc 0 / build 绿（`/` ◐）/ smoke 31/31；清理 u2dprobe（user#25/cred#34）+ `session:*`（基线 = 用户自测 2 行）。
+  - ▶ 提交等用户指示；U3 余量同前。
+
 ## 七、阶段交接总结（2026-12-08 收尾 · 新会话从这里读起）
 
 > 本阶段（2026-12-05 立项 → 12-08 词条详情页升级与 console 清理）暂告段落。以下为交接摘要，供新会话快速恢复上下文。

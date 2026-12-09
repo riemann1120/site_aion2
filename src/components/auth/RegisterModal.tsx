@@ -57,6 +57,8 @@ export function RegisterModal({
   const [sending, setSending] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<SignupResult | null>(null);
+  const [countdown, setCountdown] = useState<number | null>(null);
+  const timerRef = useRef<number | null>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const phoneRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
@@ -67,6 +69,9 @@ export function RegisterModal({
     (channel === "email" ? emailRef : phoneRef).current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        if (timerRef.current) window.clearTimeout(timerRef.current);
+        timerRef.current = null;
+        setCountdown(null);
         onClose();
         setResult(null);
       }
@@ -81,9 +86,35 @@ export function RegisterModal({
 
   /** 关闭（遮罩 / × / 完成）：关 + 清结果横幅（输入值保留，规则 3） */
   function close() {
+    if (timerRef.current) window.clearTimeout(timerRef.current);
+    timerRef.current = null;
+    setCountdown(null);
     onClose();
     setResult(null);
   }
+
+  /** 成功后 3s 倒计时自动关闭（U2d）；手动「完成」亦走 close 清计时。 */
+  function startCountdown(from = 3) {
+    let c = from;
+    setCountdown(c);
+    const tick = () => {
+      c -= 1;
+      if (c <= 0) {
+        close();
+        return;
+      }
+      setCountdown(c);
+      timerRef.current = window.setTimeout(tick, 1000);
+    };
+    timerRef.current = window.setTimeout(tick, 1000);
+  }
+
+  useEffect(
+    () => () => {
+      if (timerRef.current) window.clearTimeout(timerRef.current);
+    },
+    [],
+  );
 
   /** 通道感知 payload（channel 判别式 + 双通道字段全带，切通道不丢值） */
   function payload(): SignupPayload {
@@ -135,7 +166,10 @@ export function RegisterModal({
     console.log("[RegisterModal] result:", res);
     setResult(res);
     setSubmitting(false);
-    if (res.ok) router.refresh(); // 登录态：Nav 换头像（注册即登录）
+    if (res.ok) {
+      router.refresh(); // 登录态：Nav 换头像（注册即登录）
+      startCountdown();
+    }
   }
 
   const emailMsg = emailErr ?? errOf("email");
@@ -355,7 +389,13 @@ export function RegisterModal({
             onClick={result?.ok ? close : undefined}
             className="rounded-full bg-gold py-2.5 text-sm font-semibold text-abyss transition-all hover:bg-gold-soft hover:shadow-[0_0_18px_rgba(217,169,63,0.35)] disabled:opacity-60"
           >
-            {submitting ? "注册中…" : result?.ok ? "完成" : "注册"}
+            {submitting
+              ? "注册中…"
+              : result?.ok
+                ? countdown !== null
+                  ? `完成 · ${countdown}s`
+                  : "完成"
+                : "注册"}
           </button>
         </form>
       </div>
