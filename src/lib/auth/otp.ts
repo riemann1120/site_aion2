@@ -21,7 +21,7 @@ export const MOCK_CODE = "8".repeat(OTP_LENGTH); // 开发期固定码（smoke �
 
 let redis: Redis | null = null;
 
-function getRedis(): Redis {
+export function getRedis(): Redis {
   if (!redis) {
     const url = process.env.REDIS_URL;
     if (!url) {

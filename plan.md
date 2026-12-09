@@ -243,6 +243,14 @@
   - **配套**：`npm run smoke` script + `tsx` 提为直接 devDependency；lint warnings 3→0（`MIN_USERNAME`/`OTP_LENGTH`/`expectedLen` 启用）；闸：lint 0e0w / tsc 0 / build 绿。
   - ▶ **可启动 U2a**（注册·邮箱）
 
+- **2026-12-09（第二十二轮 · 用户系统 U2a 注册弹窗·邮箱线全链绿）**
+  - **交付**：`RegisterModal` 弹出层（常挂载→值保留；遮罩/ESC/关闭按钮；开启聚焦邮箱；状态行单一化）+ Nav 桌面/移动「注册」接线；`actions/signup`（`sendSignupOtpAction` / `signupAction`：校验→查重→OTP→hash→建用户→session）；`session.ts`（Redis sid + httpOnly cookie，滑动续期；读侧 `getSessionUserId` 留 U3）；`definitions` 拆 `signupEmailSchema` / `signupPhoneSchema` + `emailSchema`/`phoneSchema` 单源 + `usernameFromEmail` 派生 + `DEV_PREFILL_PASSWORD`；`getRedis` export。
+  - **三项拍板（用户）**：username ≡ 邮箱前缀派生（字段以后独立）；成功弹窗保持打开 + 字段保留；mock 期自由重发。密码无格式限制（`.min(1)`）、dev 预填 1234（派生写法防写层脱敏）。
+  - **验收**：桌面全链 send→888888→submit→「注册成功 · u2a_test（已登录）」+ DB 双表链（cred#19/user#13，argon2id）；错码「验证码不正确」（新邮箱独立验证；查重先于 OTP）；重名「该邮箱已注册」；ESC/遮罩关闭、重开值全保留；390 + 1440 截图 vision 复核（状态行单行、窄屏密码堆叠、说明孤行三处打磨）；console `[signup] payload/result` 输出（规则 6）。
+  - **残留**：测试行 cred#19/user#13 未清（清理命令被审批挡，待放行）；dev server pid 57369 在跑。
+  - **闸**：lint 0e0w / tsc 0 / smoke 31/31 / build 绿。
+  - ▶ **可启动 U2b（注册·手机）或 U3（登录）**；提交等用户指示。
+
 ## 七、阶段交接总结（2026-12-08 收尾 · 新会话从这里读起）
 
 > 本阶段（2026-12-05 立项 → 12-08 词条详情页升级与 console 清理）暂告段落。以下为交接摘要，供新会话快速恢复上下文。

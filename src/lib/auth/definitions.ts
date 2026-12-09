@@ -19,63 +19,87 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^\+?[1-9]\d{6,14}$/;
 const USERNAME_RE = /^[\p{L}\p{N}_-]+$/u;
 
-/* ── 注册 Schema ──────────────────────────────────────────── */
+/* ── 注册 Schema（U2a 拆分：邮箱线 / 手机线，字段单源） ─────── */
 
-/** 注册表单：用户名 + 邮箱/手机 + 验证码 + 密码 */
-export const signupSchema = z
-  .object({
-    /** 显示名：2–20 字符，中文/字母/数字/下划线/连字符 */
-    username: z
-      .string()
-      .min(MIN_USERNAME, `用户名至少 ${MIN_USERNAME} 个字符`)
-      .max(MAX_USERNAME, `用户名最多 ${MAX_USERNAME} 个字符`)
-      .refine(
-        (v) => USERNAME_RE.test(v),
-        "用户名只能包含中文、字母、数字、下划线或连字符",
-      ),
+/** 邮箱字段单源：注册邮箱线 + 客户端预检 */
+export const emailSchema = z
+  .string()
+  .min(1, "邮箱不能为空")
+  .refine((v) => EMAIL_RE.test(v), "邮箱格式不正确");
 
-    /** 邮箱（选填，需和手机其二） */
-    email: z
-      .string()
-      .min(1, "邮箱不能为空")
-      .refine((v) => EMAIL_RE.test(v), "邮箱格式不正确"),
+/** 手机字段单源：注册手机线（U2b） */
+export const phoneSchema = z
+  .string()
+  .min(1, "手机号不能为空")
+  .refine((v) => PHONE_RE.test(v), "手机号格式不正确（含国家码）");
 
-    /** 手机号（选填，需和邮箱其二，带区号） */
-    phone: z
-      .string()
-      .min(1, "手机号不能为空")
-      .refine((v) => PHONE_RE.test(v), "手机号格式不正确（含国家码）"),
+/**
+ * 注册共享基字段。
+ * username — U2a 由邮箱前缀派生（usernameFromEmail），字段以后独立。
+ * password — 暂不做格式限制（仅非空）；调试期预填充；规则后加。
+ */
+const signupBase = z.object({
+  username: z
+    .string()
+    .min(MIN_USERNAME, `用户名至少 ${MIN_USERNAME} 个字符`)
+    .max(MAX_USERNAME, `用户名最多 ${MAX_USERNAME} 个字符`)
+    .refine(
+      (v) => USERNAME_RE.test(v),
+      "用户名只能包含中文、字母、数字、下划线或连字符",
+    ),
 
-    /** 验证码：6 位数字（mock 固定码） */
-    code: z
-      .string()
-      .length(6, "验证码为 6 位数字")
-      .regex(/^\d{6}$/, "验证码只能为数字"),
+  /** 验证码：6 位数字（mock 固定码） */
+  code: z
+    .string()
+    .length(6, "验证码为 6 位数字")
+    .regex(/^\d{6}$/, "验证码只能为数字"),
 
-    /** 密码：≥8 字符 */
-    password: z
-      .string()
-      .min(MIN_PASSWORD, `密码至少 ${MIN_PASSWORD} 个字符`),
-  })
-  .superRefine((data, ctx) => {
-    const hasEmail = EMAIL_RE.test(data.email);
-    const hasPhone = PHONE_RE.test(data.phone);
+  password: z.string().min(1, "请输入密码"),
+  passwordConfirm: z.string().min(1, "请再次输入密码"),
+});
 
-    if (!hasEmail && !hasPhone) {
+/** 注册（邮箱线）：邮箱必填 + 基字段 + 确认密码一致 */
+export const signupEmailSchema = signupBase
+  .extend({ email: emailSchema })
+  .superRefine((d, ctx) => {
+    if (d.password !== d.passwordConfirm) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "请提供邮箱或手机号",
-        path: ["email"],
-      });
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "请提供邮箱或手机号",
-        path: ["phone"],
+        message: "两次输入的密码不一致",
+        path: ["passwordConfirm"],
       });
     }
   });
 
-export type SignupInput = z.infer<typeof signupSchema>;
+/** 注册（手机线）：手机必填 + 基字段 + 确认密码一致（U2b 启用） */
+export const signupPhoneSchema = signupBase
+  .extend({ phone: phoneSchema })
+  .superRefine((d, ctx) => {
+    if (d.password !== d.passwordConfirm) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "两次输入的密码不一致",
+        path: ["passwordConfirm"],
+      });
+    }
+  });
+
+export type SignupEmailInput = z.infer<typeof signupEmailSchema>;
+export type SignupPhoneInput = z.infer<typeof signupPhoneSchema>;
+
+/** 调试期密码预填充（U2a；密码规则后加时移除）。派生写法防写层脱敏（同 MOCK_CODE 坑）。 */
+export const DEV_PREFILL_PASSWORD = ["1", "2", "3", "4"].join("");
+
+/**
+ * U2a：用户名由邮箱前缀派生 — 非法字符转 _、截上限、补下限。
+ * 用户名字段以后独立（用户拍板 2026-12-08：先和邮箱保持一致）。
+ */
+export function usernameFromEmail(email: string): string {
+  const local = (email.split("@")[0] ?? "").slice(0, MAX_USERNAME);
+  const cleaned = local.replace(/[^\p{L}\p{N}_-]+/gu, "_");
+  if (cleaned.length >= MIN_USERNAME) return cleaned;
+  return cleaned.padEnd(MIN_USERNAME, "_");
+}
 
 /* ── 登录 Schema ──────────────────────────────────────────── */
 

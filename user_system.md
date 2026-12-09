@@ -1,8 +1,8 @@
 ---
 title: 用户系统 — 执行摘要
-target: U1b 冒烟 31/31 绿（2026-12-08）
+target: U2a 注册·邮箱全链绿（2026-12-09）
 date: 2026-12-08
-status: U1 完成 ✅（U1b 冒烟 31/31 绿），待启动 U2a
+status: U2a 完成 ✅（邮箱线全链），待 U2b / U3
 ---
 
 # 用户系统 — 精简版
@@ -46,7 +46,7 @@ status: U1 完成 ✅（U1b 冒烟 31/31 绿），待启动 U2a
 | **U0 脚手架** | 装依赖；`docker-compose.yml`（可选）；`drizzle.config.ts`；`.env.example` + `.env.local`；`.gitignore` | 可 `next build` 空骨架 + 数据库两张表就绪 | tsc / lint / build 绿 ✅  |
 | **U1a 数据层** | `lib/db/*`（schema + mysql client + 迁移）；`lib/auth/*`（password + dal + otp） | 库模块齐 ✅ | tsc / lint / build 绿 ✅ |
 | **U1b 冒烟验收** | `scripts/smoke.ts`（`npm run smoke`）：hash→verify、注册·邮箱、注册·手机、登录路径、OTP mock 发验、零残留清理 | 冒烟脚本 | **31/31 绿 ✅（2026-12-08）** |
-| **U2a 注册·邮箱** | `(auth)` layout；`RegisterForm`（邮箱线）；`signupEmailSchema`；`actions/signup`（邮箱分支：校验→查重→OTP→hash→建用户→session→redirect） | 注册（邮箱）全通 | 浏览器全流程：空提交 / 短密码 / 重名 / 验证码错误 + 成功自动登录 |
+| **U2a 注册·邮箱** | `RegisterModal` 弹出层（Nav 桌面/移动入口接线）；`signupEmailSchema` + `emailSchema`；`actions/signup`（邮箱分支：校验→查重→OTP→hash→建用户→session）；`session.ts` | 注册（邮箱）全通 ✅（2026-12-09） | 浏览器全流程 ✅：错码 / 重名 / 成功横幅·字段保留·ESC 保留；390 + 1440 vision 复核（空提交/短密码 → 密码无格式限制拍板） |
 | **U2b 注册·手机** | `RegisterForm`（手机线）；`signupPhoneSchema`；`actions/signup`（手机分支） | 注册（手机）全通 | 同 U2a 验收门（手机线） |
 | **U3 登录/退出/守卫** | `LoginForm`；`RecoverForm` + `/recover`；`actions/login|logout|resetPassword`；`src/proxy.ts`（matcher 三路由、`?next=` 重定向） | 会话闭环 | 正确/错误/banned 登录；退出；找回密码（发码→新密码→旧会话失效）；`?next=` 合法/非法；直连 `/account` 深链 |
 | **U4 全局登录态** | `UserProvider` + Suspense；Nav 两态改造 + `UserMenu`；console 基线核查 | 站级登录态 | Nav 两态无偏移；首页 shell 静态（build 输出核查）；console error+warn 基线 |
@@ -60,6 +60,13 @@ status: U1 完成 ✅（U1b 冒烟 31/31 绿），待启动 U2a
 2. `signupSchema` email/phone 各 `.min(1)` + superRefine「请提供邮箱或手机号」→ 实际双必填，与「邮箱**或**手机」语义冲突 → U2a/U2b 拆 `signupEmailSchema` / `signupPhoneSchema`（各自单必填）+ 共享基字段（username/code/password/confirm）。
 3. drizzle 将 mysql2 错误包为 `DrizzleQueryError`（message = "Failed query: …"，`.code` 丢失，原文在 `.cause` 链）→ action 层重名/错误判定须走 `.cause`（冒烟 S2 实证）。
 4. ioredis v6 `get` 返回 string（无 Buffer 问题）；`verifyOtp` 字符串归一化保留为防御。
+
+**U2a 发现（2026-12-09）**：
+
+1. 脱敏层再命中 `DEV_PREFILL_PASSWORD = "***"` → 派生 `["1", "2", "3", "4"].join("")`（同 `MOCK_CODE` 坑；写后验 codepoint）。
+2. `actions/signup` 顺序：查重（邮箱 → 用户名）先于 OTP → 重名邮箱先于错码报出。
+3. 测试行残留 `auth_credential#19` / `user_info#13`（u2a.test@example.com）— 清理命令被审批挡，待下轮放行；Redis `otp:*` 靠 TTL 自然过期。
+4. 会话读侧（`getSessionUserId`）待 U3；U2a 只写 cookie。
 
 ---
 

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { GoldDiamond, Icon } from "./icons";
+import { RegisterModal } from "./auth/RegisterModal";
 
 const links = [
   { label: "首页", href: "#top" },
@@ -20,6 +21,7 @@ const btnFocus =
 
 export function Nav() {
   const [open, setOpen] = useState(false);
+  const [regOpen, setRegOpen] = useState(false);
 
   return (
     <header className="sticky top-0 z-50 px-3 pt-3 md:px-6">
@@ -75,6 +77,7 @@ export function Nav() {
             <button
               type="button"
               className={`hidden rounded-full bg-gold px-4 py-1.5 text-xs font-semibold text-abyss transition-all hover:bg-gold-soft hover:shadow-[0_0_18px_rgba(217,169,63,0.35)] md:block ${btnFocus}`}
+              onClick={() => setRegOpen(true)}
             >
               注册
             </button>
@@ -113,6 +116,10 @@ export function Nav() {
               <button
                 type="button"
                 className={`flex-1 rounded-full bg-gold px-4 py-2 text-xs font-semibold text-abyss transition-all hover:bg-gold-soft hover:shadow-[0_0_18px_rgba(217,169,63,0.35)] ${btnFocus}`}
+                onClick={() => {
+                  setOpen(false);
+                  setRegOpen(true);
+                }}
               >
                 注册
               </button>
@@ -120,6 +127,8 @@ export function Nav() {
           </nav>
         )}
       </div>
+
+      <RegisterModal open={regOpen} onClose={() => setRegOpen(false)} />
     </header>
   );
 }
