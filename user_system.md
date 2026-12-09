@@ -125,6 +125,7 @@ status: U2f 完成 ✅，U2e 完成 ✅，U2d 完成 ✅，U3 余量（找回密
 8. **脱敏坑 ×2（写层）**：①`process.env.ROOT_PW` 被吞成 `proces…W!`（`env.` 序列形似密码状字面量）→ 下标式 `process.env["ROOT_PW"]`；②`encodeURIComponent(appPw)` 被吞成 `***` → 派生 `enc()`（函数名藏正则字符类内）。写后验 codepoint 惯例生效。
 9. **部署链就绪**：生产库 `db_aion2_prod` 四表 ✓（bootstrap 核验 9/9·9/9·7/7·7）；`.env.local`（`aion2_app` 最小权限账号 + pepper）；生产机部署 = git pull + `.env.local`（覆盖）+ `npm run migrate:prod`（幂等）。
 10. **pepper 固定（2026-12-09）**：`ARGON2_PEPPER = JVsxiAtwpVs4suw7afvwoQvM7NlNEJFP5snYoTTJwlc`（43 字符 base64url）写入 `.env.example`（与 `.env.local` 同值）。**锁定规则：pepper 参与 argon2id 哈希拼接（`\x00PEPPER`），换值 = 全部已存密码哈希失效**——生产机须沿用此值（或同值 `.env.local`），勿随机重生成；`bootstrap-prod.ts` 已支持 `ARGON2_PEPPER` env 覆盖（有则沿用，无则随机）。更换流程：改 `.env.example` + `.env.local` → 重跑 `npm run smoke`（S1 pepper 用例同构校验）。
+11. **pepper 考古（2026-12-09，切回 dev 库时）**：旧库 `db_aion2_platform` 四行 `password_hash` 实测 = **空 pepper + "1234"**（U2e 时代 `.env.local` 无 `ARGON2_PEPPER` → `PEPPER=undefined` 不拼接）。结论：**pepper 随环境走**——dev（`db_aion2_platform`）空 pepper，prod（`db_aion2_prod`）固定值；两库哈希互不通用（同明文同参数不同 pepper → 不同哈希）。切换方法：`.env.local` 换 `DATABASE_URL`（库/账号）+ `ARGON2_PEPPER`（空/固定值）；备份 `.env.local.bak-prod` 存 prod 值。dev server 实测 200 + smoke 39/39（旧库 + 空 pepper）。
 
 ---
 
