@@ -12,6 +12,14 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true, // 静态导出（output: 'export'）不兼容，需关闭
   partialPrefetching: true,
+  // Server Actions CSRF：反向代理（x-forwarded-host = 上游视角 127.0.0.1:3000）
+  // 与浏览器 origin（公网域名）不等 → abort。信任公网域名（host 形态，无 scheme）。
+  // 根修可选：代理转发公网 host 进 x-forwarded-host（nginx: proxy_set_header X-Forwarded-Host $host）。
+  experimental: {
+    serverActions: {
+      allowedOrigins: ["aion2.30cm.tech", "*.30cm.tech"],
+    },
+  },
   turbopack: {
     rules: {
       "*.css": {
