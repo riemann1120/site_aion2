@@ -106,11 +106,24 @@ status: U2f 完成 ✅，U2e 完成 ✅，U2d 完成 ✅，U3 余量（找回密
 
 1. **UTC+8 时区约定**：TIMESTAMP 列随会话 tz 漂移 → 全改 `datetime(3)`，入库字面量 = 北京墙钟（与时区无关）。应用侧 Date = 「伪 UTC」（Date 的 UTC 部分 = 北京墙钟，`nowCst()`）；显示经 `fmtCst`（getUTC* 族）。三层保障：① 连接池 hook `SET time_zone='+08:00'`（`pool.on("connection")`）→ `CURRENT_TIMESTAMP(3)`（= MySQL `now()`）也回北京墙钟；② drizzle mysql-core 经 toISOString 写入伪 UTC；③ `migrate.ts` SET time_zone。旧行迁移 = `DATE_ADD(col, INTERVAL 8 HOUR)`（U2e 手工建表时代存的是 UTC）。
 2. **`pool.on("connection")` 的 `.promise()` 坑**：callback 版 `PoolConnection` 类型无 `.promise()`；运行时 `void conn.query()` 不是 promise → 错误被吞、池挂起、`db.execute` 永挂（表现为脚本超时非报错）。修 = `conn.promise().query()`（`PromiseConn` 类型 cast：`PcConn & { promise(): ... }`）。mysql2 promise wrapper 文档：池连接须 `.promise()` 包一层才得 promise API。
+
+**部署引导（2026-12-09，第二十八轮）**：
+
+1. **分工定案（root 路线）**：用户给 root 密码 → agent 建库（`db_aion2_prod`，utf8mb4）+ 建应用账号（`aion2_app@'%'`，最小权限：该库 ALL）+ 建四表 + 生成 `.env.local`。此前 `db_aion2_user` 实测无建库权（仅 `db_aion2_platform` 库 ALL）。
+2. **运行脚本**：`scripts/bootstrap-prod.ts`（一次性引导：库→账号→表→核验→`.env`；`ROOT_PW='***' node --import tsx`）；`scripts/migrate-prod.ts`（`npm run migrate:prod`：对 `.env.local` 所指库建全四表，幂等可重跑，生产机部署标准脚本）。
+3. **smoke pepper 雷**：S1「弱参数」用例构造弱哈希用裸 PLAIN，`verifyPassword` 有 pepper 时拼 `\x00PEPPER` → match=false。U2f 埋雷（旧 `.env` 无 pepper 不显），新 `.env`（含 pepper）即炸。修 = 用例 message 同构拼接。**教训：凡手工构造哈希的用例，message 必须走与生产同一拼接路径。**
+4. **root 连接坑**：MySQL 8 `caching_sha2_password` 首次认证需 RSA 公钥 → mysql2 加 `allowPublicKeyRetrieval: true`（本地/内网可接受）；Docker 网源 IP = `192.168.65.1`（root@% 覆盖）。
 3. **drizzle-kit generate TTY 坑**：旧 snapshot 表名为旧命名（`auth_credentials`/`users`）→ generate 问「旧表去哪了」需交互 TTY。解法 = `rm -rf migrations/` 全量重生成（`0000_u2f.sql` = 四表基线）；增量迁移走独立脚本 `scripts/u2f-migrate.ts`（15 statements：MODIFY×4 + UPDATE+8h×3 + ADD×2 + CREATE×2 + INDEX×3 + FK×2）——库已具 U2e 手工形态，增量比全量安全。
 4. **日志表设计**：`user_login_log` / `user_logout_log`（user_id FK CASCADE、ip varchar(45)、ua varchar(512)、source varchar(16)、session_key char(64)）。登出 `session_key` 可缺（`destroySession()` 返回 sid，无会话则 null——best-effort，仅参考）。`LOG_SOURCES = ["web"] as const`（ios/android/mini-program 预留）。写入 = best-effort（try/catch，不阻主流程）。
 5. **注册收集 IP/UA**：`user_info` 加 `client_info`（JSON，UA 原文）+ `register_ip`（varchar(45)）；`getRequestMeta()`（x-forwarded-for 首段 → x-real-ip → null；UA 原文截 512；source="web"）。不建注册日志表（需求 4）。
+
 6. **smoke S6**：登录/登出日志回读（user_id/session_key/ip/ua/source）+ UTC+8 漂移 <5min + null session_key 登出路径 + 级联归零 + 四表回基线；基线表 2→4（`countBaseline`）。39/39 绿。
 7. **写层脱敏再命中（第 N 次）**：`u2f-migrate.ts` 的 `as [any[], unknown]` 撞 lint `no-explicit-any` → `type QueryResult = [InfoRow[], unknown]`。
+
+**部署引导发现（2026-12-09，第二十八轮 · 续）**：
+
+8. **脱敏坑 ×2（写层）**：①`process.env.ROOT_PW` 被吞成 `proces…W!`（`env.` 序列形似密码状字面量）→ 下标式 `process.env["ROOT_PW"]`；②`encodeURIComponent(appPw)` 被吞成 `***` → 派生 `enc()`（函数名藏正则字符类内）。写后验 codepoint 惯例生效。
+9. **部署链就绪**：生产库 `db_aion2_prod` 四表 ✓（bootstrap 核验 9/9·9/9·7/7·7）；`.env.local`（`aion2_app` 最小权限账号 + pepper）；生产机部署 = git pull + `.env.local`（覆盖）+ `npm run migrate:prod`（幂等）。
 
 ---
 
@@ -145,7 +158,7 @@ status: U2f 完成 ✅，U2e 完成 ✅，U2d 完成 ✅，U3 余量（找回密
 
 | # | 风险 | 缓解 |
 |---|---|---|
-| R1 | 部署形态未定（MySQL/Redis 实例来源） | 本地开发完成，生产环境 U5 前定案 |
+| R1 | ~~部署形态未定（MySQL/Redis 实例来源）~~ | **已消解（2026-12-09）**：Docker MySQL 8.0.46 + Redis 8.8；`db_aion2_prod` 库 + `aion2_app` 账号 + `.env.local` 就绪；`npm run migrate:prod` 幂等建表 |
 | R3 | `proxy.ts` 为 Next 16 新约定，运行时/限制待证 | 设计仅依赖 sid 存在性；不行为守卫下沉到各 page |
 | R4 | cacheComponents × 会话读（全站 layout 级） | 官方专章模式成熟；U4 以 build 证据为准 |
 

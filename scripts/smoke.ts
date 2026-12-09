@@ -139,14 +139,19 @@ async function main(): Promise<void> {
     );
 
     // 弱参数哈希（m=1024）→ 应 match 且 needsRehash=true
+    // ⚠️ message 必须与 verifyPassword 同构：NFKC → pepper 拼接（\x00PEPPER）。
+    //    旧版用裸 PLAIN，在有 ARGON2_PEPPER 的环境下 match=false（U2f 埋雷，pepper 入场后炸）。
     const argon = (
       crypto as unknown as {
         argon2Sync: (algo: string, opts: Argon2Opts) => Uint8Array;
       }
     ).argon2Sync;
     const weakSalt = crypto.randomBytes(16);
+    const weakMessage = process.env.ARGON2_PEPPER
+      ? `${PLAIN}\x00${process.env.ARGON2_PEPPER}`
+      : PLAIN;
     const weakHash = argon("argon2id", {
-      message: Buffer.from(PLAIN),
+      message: Buffer.from(weakMessage),
       nonce: weakSalt,
       memory: 1024,
       passes: 2,
