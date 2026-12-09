@@ -298,6 +298,7 @@
   - **脱敏坑 ×2**：①`process.env.ROOT_PW` 写层被吞成 `proces…W!`（`env.` 序列形似密码状字面量）→ 改 `process.env["ROOT_PW"]` 下标式；②`encodeURIComponent(appPw)` 被吞成 `***` → 派生 `enc()`（正则字符类内嵌函数名躲过脱敏）。写后验 codepoint 惯例生效。
   - **闸**：bootstrap 全链 ✓（建库→建号→建表→核验→`.env`）；`migrate:prod` 幂等复跑 ✓（新账号→`db_aion2_prod`，四表 ✓）；smoke **39/39 绿**；lint ✓；build ✓。
   - **产物**：`.env.local`（`aion2_app` → `db_aion2_prod`，pepper 43 字符）；生产库 `db_aion2_prod` 四表就绪。
+  - **pepper 固定（同日追加）**：`ARGON2_PEPPER` 写入 `.env.example`（= `.env.local` 现值，锁定）；`bootstrap-prod.ts` 支持 env 覆盖（有则沿用，无则随机）。规则：pepper 参与哈希拼接，换值 = 已存哈希全失效；生产机沿用，更换须同步两文件 + 重跑 smoke。
   - ▶ 部署链就绪：git 同步（用户）+ `.env`（已生成，生产机覆盖）+ `npm run migrate:prod`（schema）。
 
 ## 七、阶段交接总结（2026-12-08 收尾 · 新会话从这里读起）

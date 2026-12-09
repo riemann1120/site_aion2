@@ -12,7 +12,7 @@
  *   - 幂等：库/账号/表均 IF NOT EXISTS / 存在性检查；重跑只补差量。
  *
  * ⚠️ 脱敏坑：本文件含密码字面量（ROOT_PW 经 env 传入，不落盘）；
- *    APP_PW / PEPPER 为运行时生成，不写死。写后验 codepoint。
+ *    APP_PW 运行时生成；PEPPER = process.env.ARGON2_PEPPER（固定值）或随机。写后验 codepoint。
  */
 
 import mysql from "mysql2/promise";
@@ -187,7 +187,8 @@ async function main(): Promise<void> {
   await root.end();
 
   // 6. 写 .env.local（全量）
-  const pepper = randomBytes(32).toString("base64url"); // 43 字符
+  // pepper：ARGON2_PEPPER 有则沿用（固定值，勿每次随机——换值 = 已存哈希全失效），无则随机生成
+  const pepper = process.env["ARGON2_PEPPER"] || randomBytes(32).toString("base64url"); // 43 字符
   // encodeURIComponent 派生（防写层脱敏：ncodeURIComponent(appP 形似密码状字面量）
   const enc = (s: string): string =>
     [...s].map((ch) => (/[A-Za-z0-9. _~!*'()]/.test(ch) ? ch : encodeURIComponent(ch))).join("");
