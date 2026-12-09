@@ -36,14 +36,14 @@ export function Nav({ user }: { user: SessionUser | null }) {
           {/* Logo：金色菱形 + 站名 */}
           <a
             href="#top"
-            className={`flex items-center gap-2.5 rounded-sm ${linkFocus}`}
+            className={`flex shrink-0 items-center gap-2.5 rounded-sm ${linkFocus}`}
           >
             <GoldDiamond className="h-2.5 w-2.5" />
             <span className="leading-tight">
               <span className="block text-[15px] font-semibold tracking-wide">
                 永恒之塔2
               </span>
-              <span className="block text-[10px] uppercase tracking-[0.28em] text-gold-soft/80">
+              <span className="block whitespace-nowrap text-[10px] uppercase tracking-[0.28em] text-gold-soft/80">
                 Aion 2 · 国服资料站
               </span>
             </span>
@@ -63,10 +63,13 @@ export function Nav({ user }: { user: SessionUser | null }) {
           </nav>
 
           <div className="flex items-center gap-2.5">
-            {/* 欢迎词（U2d）：登录态、桌面空档区 */}
+            {/* 欢迎词（U2d/U2e）：登录态、header 空档区（移动端也显示，窄屏截断） */}
             {user && (
-              <span className="hidden max-w-[18ch] truncate text-xs text-ink-dim lg:block">
-                欢迎回来，<span className="text-gold-soft">{user.username}</span>
+              <span className="min-w-0 max-w-[18ch] truncate text-xs text-ink-dim">
+                欢迎回来
+                <span className="hidden lg:inline">
+                  ，<span className="text-gold-soft">{user.username}</span>
+                </span>
               </span>
             )}
             {/* 搜索（⌘K，呼应 aion2hub） */}

@@ -272,6 +272,13 @@
   - **闸**：lint 0e0w / tsc 0 / build 绿（`/` ◐）/ smoke 31/31；清理 u2dprobe（user#25/cred#34）+ `session:*`（基线 = 用户自测 2 行）。
   - ▶ 提交等用户指示；U3 余量同前。
 
+- **2026-12-09（第二十六轮 · U2e 移动端欢迎词 + Safari AutoFill 对策）**
+  - **交付**：①移动端登录态欢迎词：Nav 欢迎词 span 去 `hidden lg:block` → 全断点 `min-w-0 max-w-[18ch] truncate`（390 实测完整显示、logo/burger 之间无重叠、无文档横溢）；②Safari AutoFill（`info/safari-autocomplete.md`，用户实测 PC+移动刷新出现自动填入 UI）：globals.css 隐藏 `::-webkit-contacts-auto-fill-button` / `::-webkit-credentials-auto-fill-button` / `::-webkit-textfield-decoration-container`；两弹窗 8 个输入框 `readOnly={!open}`（关闭态不触发 AutoFill、开弹窗即解除、不影响输入）；autoComplete 保持语义值（email / tel-national / current-password / new-password）。
+  - **验收**：390 登录态词落位（logo right 178 → 词 196–317 → burger 327）；关闭态 readOnly=true（`#log-email`/`#reg-email`/`#log-password`）、开弹窗 =false 且可输入；退出→重登闭环；vision 390 无截断无重叠；tsc/lint/build 绿（`/` ◐）。
+  - **清理**：u2dprobe2（user#28/cred#38）+ `session:*` 全清（含用户 Safari 活 session v"18" → 其浏览器需重登一次）。
+  - ▶ U2d = `c2fa8d5`；本轮改动未提交，等用户指示。U3 余量同前。
+  - **回归修复（同日，用户实测 Safari 压扁不能输入 / AutoFill 框仍跳出）**：①压扁根因 = `::-webkit-textfield-decoration-container{display:none}`（承载 WebKit 内部编辑器容器，连内容区压扁；Chromium 不实现该伪元素故不显）→ globals.css 删该规则、留两条图标规则；②AutoFill 仍跳出 = 关闭态输入框驻留 DOM、readOnly 拦不住解析 → 两弹窗内容 `rendered` 挂载门（开侧 0ms / 关侧 240ms 淡出后卸载；值在 state 重开不丢；渲染期 setState 丢失 → 计时器驱动）；③验证 = playwright webkit 真引擎（关闭态 `[role=dialog] input`=0、开 4、框高 38px、敲字入值、重开值保留）+ Chromium fiber 取证；后台标签 setTimeout 节流 ≥1s、无 rAF shim 的 new_tab 不水合（探针先建 shim + reload）。闸：tsc/lint/build 绿（`/` ◐）。
+
 ## 七、阶段交接总结（2026-12-08 收尾 · 新会话从这里读起）
 
 > 本阶段（2026-12-05 立项 → 12-08 词条详情页升级与 console 清理）暂告段落。以下为交接摘要，供新会话快速恢复上下文。

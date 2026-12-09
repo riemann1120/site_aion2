@@ -192,3 +192,15 @@ html.js .skel-img.skel-loaded {
     animation: none;
   }
 }
+
+/* ---- Safari AutoFill：隐藏小人/钥匙图标（info/safari-autocomplete.md） ---- */
+/* 注：文档第 1 条还带 ::-webkit-textfield-decoration-container{display:none}，
+   实测在 WebKit 里会压扁输入框内容区（Safari 敲字不显）→ 只保留两条图标规则。 */
+input::-webkit-contacts-auto-fill-button,
+input::-webkit-credentials-auto-fill-button {
+  visibility: hidden !important;
+  display: none !important;
+  pointer-events: none;
+  position: absolute;
+  right: 0;
+}

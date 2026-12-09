@@ -1,8 +1,8 @@
 ---
 title: 用户系统 — 执行摘要
-target: U2d 注册/登录细节优化全链绿（2026-12-09）
+target: U2e Safari AutoFill 对策 + 移动欢迎词（2026-12-09）
 date: 2026-12-09
-status: U2d 完成 ✅（倒计时自关/注册即登录实证/小人头头像/欢迎词/登录态藏注册），U3 余量（找回密码/守卫）待做
+status: U2e 完成 ✅（未提交），U2d 完成 ✅，U3 余量（找回密码/守卫）待做
 ---
 
 # 用户系统 — 精简版
@@ -93,6 +93,13 @@ status: U2d 完成 ✅（倒计时自关/注册即登录实证/小人头头像/�
 3. 登录态 Nav：「注册」按钮 `{!user && …}` 隐藏；欢迎词「欢迎回来，{username}」落 header 空档（`hidden lg:block` + `max-w-[18ch] truncate`，用户名金色）；头像圆徽 → `Icon name="user"`（UserMenu + 移动芯片同改；icons.tsx 本有 `user` 图标，净零）。
 4. **harness rAF 饥饿坑（探针侧，非应用 bug）**：headless 后台标签 rAF 不触发 → React 19 Suspense 完成 `$RC("B:0","S:0")` 走 rAF 分支（`$RT` 未设）不执行 → DOM 双 header（fallback + hidden `S:0`）+ header 按钮无 fiber「假死」、点击无反应；真浏览器前台 rAF 正常 → 用户侧无感。修法：`Page.enable` → `Page.addScriptToEvaluateOnNewDocument`（rAF→setTimeout）→ reload；应急 `$RV($RB)` 手动补完成。注意 `addScriptToEvaluateOnNewDocument` 不先 `Page.enable` 会静默失效。
 5. 弹窗居中 P2「存疑」证伪：overlay `fixed inset-0`（x=0 w=1440）+ 卡片 `max-w-md` x=496 w=448 → 几何精确居中；vision「右偏」为目测误差。
+
+**U2e 发现（2026-12-09）**：
+
+1. **Safari AutoFill（用户实测，PC+移动）**：登录态刷新出现「自动填入用户名」UI。根因 = Safari 启发式（id/name 敏感词 + password 邻接 + dialog 场景激进）撞上**关闭态弹窗输入框仍驻留 DOM**（opacity-0 不卸载设计）。对策组合（SSOT：`info/safari-autocomplete.md`）：CSS 隐藏 webkit 伪元素按钮（★★★★★）+ 关闭态 `readOnly={!open}`（开弹窗解除，输入不受影响）+ 保留语义 autoComplete；id 不改名（探针选择器依赖，CSS+readOnly 已覆盖触发面）。
+2. 移动欢迎词：`hidden lg:block` → 全断点 `min-w-0 max-w-[18ch] truncate`；390 实测完整不截断、不触 logo/burger、无横溢。
+3. **Safari 压扁回归（用户实测：Safari 不能输入/框压扁，Chrome 正常）**：根因 = `info/safari-autocomplete.md` 方法 1 的 `input::-webkit-textfield-decoration-container{display:none}`——该伪元素承载 WebKit 输入框内部编辑器容器，display:none 连内容区压扁；Chromium 不实现该伪元素故 harness 全绿不暴露。对策：删该规则、只留两条图标规则。验证 = playwright **webkit 真引擎**（npx 缓存 playwright-core 1.65.2 ↔ webkit-2388 精确配对，NODE_PATH 指向；缓存无 2359，python playwright 1.63 跑不动）：框高 38px、敲字入值、图标规则生效。
+4. **关闭态 DOM 归零（用户实测：AutoFill 框仍自动跳出）**：readOnly 拦不住 Safari 解析（启发式只看 DOM）→ 两弹窗内容加 `rendered` 挂载门：开侧 0ms 挂载、关侧 240ms（遮罩淡出）后卸载；值在组件 state，重开不丢。实测 `[role=dialog] input`：关闭态 0 / 开 4 / 关后回 0 / 重开值保留。坑：①渲染期 setState（derived-state 官方写法）在该 React Compiler/PPR 组合下丢失（prevOpen 生效、rendered 丢）→ 改纯计时器驱动；②后台标签 setTimeout 节流 ≥1s → 探针采样关闭态要等 ≥1.2s 或直接读 fiber。
 
 ---
 

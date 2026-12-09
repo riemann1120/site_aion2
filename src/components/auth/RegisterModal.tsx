@@ -59,6 +59,27 @@ export function RegisterModal({
   const [result, setResult] = useState<SignupResult | null>(null);
   const [countdown, setCountdown] = useState<number | null>(null);
   const timerRef = useRef<number | null>(null);
+  /**
+   * U2e：内容挂载门。关闭态弹窗若把输入框留在 DOM，Safari AutoFill 启发式
+   * 只看 DOM（readOnly 拦不住解析）→ 关闭 240ms（遮罩淡出）后卸载内容；
+   * 值在组件 state，重开不丢。开侧走 derived-state（渲染期同步），关闭走计时器。
+   */
+  const [rendered, setRendered] = useState(open);
+  const fadeRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (fadeRef.current) window.clearTimeout(fadeRef.current);
+    if (open) {
+      // 0ms：与 open 同批提交后挂载内容（避免渲染期 setState 的边角行为）
+      fadeRef.current = window.setTimeout(() => setRendered(true), 0);
+    } else {
+      // 240ms：等遮罩淡出结束再卸载内容（Safari AutoFill 只解析 DOM）
+      fadeRef.current = window.setTimeout(() => setRendered(false), 240);
+    }
+    return () => {
+      if (fadeRef.current) window.clearTimeout(fadeRef.current);
+      fadeRef.current = null;
+    };
+  }, [open]);
   const emailRef = useRef<HTMLInputElement>(null);
   const phoneRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
@@ -194,7 +215,8 @@ export function RegisterModal({
         className="absolute inset-0 bg-abyss-deep/75 backdrop-blur-sm"
       />
 
-      <div className="relative w-full max-w-md rounded-2xl border border-line bg-surface p-6 shadow-[0_24px_60px_rgba(4,7,15,0.65)] md:p-7">
+      {rendered && (
+        <div className="relative w-full max-w-md rounded-2xl border border-line bg-surface p-6 shadow-[0_24px_60px_rgba(4,7,15,0.65)] md:p-7">
         {/* 头部 */}
         <div className="flex items-start justify-between">
           <div>
@@ -258,6 +280,7 @@ export function RegisterModal({
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
                 autoComplete="email"
+                readOnly={!open}
                 className={inputCls}
               />
               {emailMsg && (
@@ -294,6 +317,7 @@ export function RegisterModal({
                   onChange={(e) => setPhone(e.target.value.replace(/\D/g, ""))}
                   placeholder="号码（不含区号）"
                   autoComplete="tel-national"
+                  readOnly={!open}
                   className={`${inputCls} flex-1`}
                 />
               </div>
@@ -314,6 +338,7 @@ export function RegisterModal({
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete="new-password"
+                readOnly={!open}
                 className={inputCls}
               />
               {errOf("password") && (
@@ -330,6 +355,7 @@ export function RegisterModal({
                 value={passwordConfirm}
                 onChange={(e) => setPasswordConfirm(e.target.value)}
                 autoComplete="new-password"
+                readOnly={!open}
                 className={inputCls}
               />
               {errOf("passwordConfirm") && (
@@ -352,6 +378,7 @@ export function RegisterModal({
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
                 placeholder="6 位数字"
+                readOnly={!open}
                 className={`${inputCls} flex-1`}
               />
               <button
@@ -398,7 +425,8 @@ export function RegisterModal({
                 : "注册"}
           </button>
         </form>
-      </div>
+        </div>
+      )}
     </div>
   );
 }
