@@ -1,0 +1,318 @@
+/**
+ * 用户系统 U1 · 数据层冒烟脚本（user_system.md §三 — U1b 验收门）
+ *
+ * 运行：npm run smoke
+ *   （= node --env-file=.env.local --import tsx scripts/smoke.ts）
+ *
+ * 分段：
+ *   S0 环境      — MySQL 版本 / Redis PING / 行数基线
+ *   S1 密码      — hash→verify（正确 / 错误 / NFKC 等价 / 弱参数 needsRehash）
+ *   S2 注册·邮箱 — 查重 → createUserRecord → 四路回读 → UNIQUE 兜底
+ *   S3 注册·手机 — createUserRecord → 回读
+ *   S4 登录路径  — 查凭据 → 验密码 → status 门 → 会话摘要
+ *   S5 OTP mock  — 邮箱/手机 发+验 / 错码拒 / TTL
+ *   清理         — 删所建行（FK 级联零残留）/ del Redis 键 / 关闭连接池
+ *
+ * 退出码：0 = 全绿；1 = 任一 check 红。
+ */
+
+import crypto from "node:crypto";
+import Redis from "ioredis";
+import { count, inArray, sql } from "drizzle-orm";
+import { db, closePool } from "../src/lib/db";
+import { authCredential, userInfo } from "../src/lib/db/schema";
+import { hashPassword, verifyPassword } from "../src/lib/auth/password";
+import {
+  createUserRecord,
+  findAuthCredentialByKey,
+  findUserByUsername,
+  getUserByAuthId,
+  getSessionUserByAuthId,
+} from "../src/lib/auth/dal";
+import { MOCK_CODE, sendOtp, verifyOtp } from "../src/lib/auth/otp";
+
+/* ── 小工具 ─────────────────────────────────────────────────── */
+
+let passed = 0;
+const failures: string[] = [];
+
+function check(name: string, ok: boolean, detail?: string): void {
+  if (ok) {
+    passed += 1;
+    console.log(`  ✓ ${name}`);
+  } else {
+    failures.push(name);
+    console.log(`  ✗ ${name}${detail ? ` — ${detail}` : ""}`);
+  }
+}
+
+function header(title: string): void {
+  console.log(`\n━━ ${title} ${"━".repeat(Math.max(2, 52 - title.length))}`);
+}
+
+/* ── 固定样例 ───────────────────────────────────────────────── */
+
+const TS = Date.now();
+const FULLWIDTH = "Ｓｍ０ｋｅ！Ｐａｓｓ１２３"; // 全角样例明文
+const PLAIN = FULLWIDTH.normalize("NFKC"); // 半角等价（派生自 FULLWIDTH，保证配对）
+const EMAIL_KEY = `smoke-${TS}@example.com`;
+const PHONE_KEY = `+86199${String(TS).slice(-5)}`;
+const USERNAME_E = `SmokeE${String(TS).slice(-6)}`;
+const USERNAME_P = `SmokeP${String(TS).slice(-6)}`;
+
+type Argon2Opts = {
+  message: Buffer;
+  nonce: Buffer;
+  memory: number;
+  passes: number;
+  parallelism: number;
+  tagLength: number;
+};
+
+async function main(): Promise<void> {
+  const redisUrl = process.env.REDIS_URL;
+  if (!redisUrl) throw new Error("REDIS_URL not set（--env-file 未生效？）");
+  const rc = new Redis(redisUrl);
+
+  try {
+    /* ── S0 环境 ─────────────────────────────────────────── */
+    header("S0 环境");
+    const mysqlRes = (await db.execute(
+      sql`SELECT VERSION() AS v`,
+    )) as unknown as
+      | { rows?: Array<{ v?: string }> }
+      | Array<unknown>;
+    const mysqlRows = Array.isArray(mysqlRes)
+      ? (mysqlRes[0] as Array<{ v?: string }>)
+      : mysqlRes.rows;
+    const mysqlVersion = mysqlRows?.[0]?.v ?? "?";
+    check(`MySQL 可达（${mysqlVersion}）`, mysqlVersion !== "?");
+    check("Redis PING", (await rc.ping()) === "PONG");
+
+    const before = await db.select({ n: count() }).from(authCredential);
+    const beforeUsers = await db.select({ n: count() }).from(userInfo);
+    console.log(
+      `  基线：auth_credential=${Number(before[0]?.n ?? -1)} user_info=${Number(beforeUsers[0]?.n ?? -1)}`,
+    );
+
+    /* ── S1 密码 hash→verify ─────────────────────────────── */
+    header("S1 密码 — hash→verify");
+    const phc = hashPassword(PLAIN);
+    check(
+      "PHC 五段 + 参数",
+      phc.startsWith("argon2id$v=19$m=19456,t=2,p=1$") &&
+        phc.split("$").length === 5,
+    );
+    const vGood = verifyPassword(PLAIN, phc);
+    check("正确密码 match（无需 rehash）", vGood.match && !vGood.needsRehash);
+    const vBad = verifyPassword("wr0ng!Pass123", phc);
+    check("错误密码拒", !vBad.match);
+    const vNfkc = verifyPassword(FULLWIDTH, phc);
+    const nfkcLiteralEq = FULLWIDTH.normalize("NFKC") === PLAIN;
+    const vNfkcPre = verifyPassword(FULLWIDTH.normalize("NFKC"), phc);
+    check(
+      "NFKC 等价（全角≡半角）",
+      vNfkc.match,
+      `literal→NFKC≡PLAIN:${nfkcLiteralEq} out=${JSON.stringify(FULLWIDTH.normalize("NFKC"))} pre=${vNfkcPre.match}`,
+    );
+
+    // 弱参数哈希（m=1024）→ 应 match 且 needsRehash=true
+    const argon = (
+      crypto as unknown as {
+        argon2Sync: (algo: string, opts: Argon2Opts) => Uint8Array;
+      }
+    ).argon2Sync;
+    const weakSalt = crypto.randomBytes(16);
+    const weakHash = argon("argon2id", {
+      message: Buffer.from(PLAIN),
+      nonce: weakSalt,
+      memory: 1024,
+      passes: 2,
+      parallelism: 1,
+      tagLength: 32,
+    });
+    const weakPhc = `argon2id$v=19$m=1024,t=2,p=1$${weakSalt.toString("base64url")}$${Buffer.from(weakHash).toString("base64url")}`;
+    const vWeak = verifyPassword(PLAIN, weakPhc);
+    check("弱参数：match + needsRehash", vWeak.match && vWeak.needsRehash);
+
+    /* ── S2 注册路径 · 邮箱 ──────────────────────────────── */
+    header("S2 注册路径 · 邮箱");
+    const pre = await findAuthCredentialByKey(EMAIL_KEY);
+    check("注册前查重 · 空", pre === null);
+
+    const { authId, userId } = await createUserRecord({
+      userKey: EMAIL_KEY,
+      userType: "email",
+      username: USERNAME_E,
+      passwordHash: phc,
+    });
+    check("createUserRecord 返回双 ID", authId > 0 && userId > 0);
+
+    const cred = await findAuthCredentialByKey(EMAIL_KEY);
+    check(
+      "findAuthCredentialByKey 回读",
+      cred?.userKey === EMAIL_KEY && cred?.userType === "email",
+    );
+    check(
+      "password_hash 已持久化",
+      typeof cred?.passwordHash === "string" &&
+        cred.passwordHash.startsWith("argon2id$"),
+    );
+    check(
+      "status / login_count 默认值",
+      cred?.status === "active" && cred.loginCount === 0,
+    );
+    check("created_at 已填充", cred?.createdAt instanceof Date);
+
+    const user = await getUserByAuthId(authId);
+    check(
+      "getUserByAuthId 回读",
+      user?.username === USERNAME_E &&
+        user?.role === "user" &&
+        user?.status === "active",
+    );
+
+    const byName = await findUserByUsername(USERNAME_E);
+    check("findUserByUsername 回读", byName?.id === userId);
+
+    const sess = await getSessionUserByAuthId(authId);
+    check(
+      "getSessionUserByAuthId 摘要",
+      sess?.id === userId &&
+        sess?.username === USERNAME_E &&
+        sess?.role === "user" &&
+        sess?.status === "active",
+    );
+
+    // UNIQUE 兜底：同 user_key 二次插入应被数据库拒绝
+    let dupBlocked = false;
+    let dupInfo = "no throw";
+    try {
+      await createUserRecord({
+        userKey: EMAIL_KEY,
+        userType: "email",
+        username: `${USERNAME_E}x`,
+        passwordHash: phc,
+      });
+    } catch (e) {
+      // drizzle 将 mysql2 错误包成 "Failed query: …"（DrizzleQueryError），
+      // .code/.cause 需逐层追溯才能拿到 ER_DUP_ENTRY
+      let cur: unknown = e;
+      let code = "";
+      const texts: string[] = [];
+      for (let depth = 0; cur && depth < 5; depth += 1) {
+        const c = cur as { code?: string; message?: string; cause?: unknown };
+        if (typeof c.code === "string") code = c.code;
+        if (typeof c.message === "string") texts.push(c.message);
+        cur = c.cause;
+      }
+      dupInfo = `${code || "?"}: ${texts.join(" | ").slice(0, 140)}`;
+      dupBlocked =
+        code === "ER_DUP_ENTRY" || texts.some((t) => /duplicate entry/i.test(t));
+    }
+    check("重复 user_key 被 UNIQUE 拦截", dupBlocked, dupInfo);
+
+    /* ── S3 注册路径 · 手机 ──────────────────────────────── */
+    header("S3 注册路径 · 手机");
+    const phone = await createUserRecord({
+      userKey: PHONE_KEY,
+      userType: "phone",
+      username: USERNAME_P,
+      passwordHash: phc,
+    });
+    const pCred = await findAuthCredentialByKey(PHONE_KEY);
+    check(
+      "手机凭据回读",
+      pCred?.userType === "phone" && pCred?.status === "active",
+    );
+    const pUser = await getUserByAuthId(phone.authId);
+    check(
+      "手机用户回读",
+      pUser?.id === phone.userId && pUser?.username === USERNAME_P,
+    );
+
+    /* ── S4 登录路径 ─────────────────────────────────────── */
+    header("S4 登录路径");
+    const loginCred = await findAuthCredentialByKey(EMAIL_KEY);
+    check("登录 · 查到凭据且 active", loginCred !== null && loginCred.status === "active");
+    const stored = loginCred?.passwordHash ?? "";
+    check("登录 · 凭据带 hash", stored.length > 0);
+    const vOk = stored
+      ? verifyPassword(PLAIN, stored)
+      : { match: false, needsRehash: false };
+    check(
+      "登录 · 正确密码通过",
+      vOk.match && !vOk.needsRehash,
+      stored ? undefined : "password_hash 为空",
+    );
+    const vNo = stored
+      ? verifyPassword("wr0ng!Pass123", stored)
+      : { match: true, needsRehash: false };
+    check("登录 · 错误密码拒", !vNo.match);
+    const loginUser = await getUserByAuthId(loginCred?.id ?? -1);
+    check("登录 · 用户 status active", loginUser?.status === "active");
+
+    /* ── S5 OTP mock ─────────────────────────────────────── */
+    header("S5 OTP mock — 发/验");
+    await sendOtp({ email: EMAIL_KEY }, "register");
+    check(
+      "邮箱 · mock 码验证通过",
+      (await verifyOtp({ email: EMAIL_KEY }, "register", MOCK_CODE)) === true,
+    );
+    check(
+      "邮箱 · 错码拒",
+      (await verifyOtp({ email: EMAIL_KEY }, "register", "000000")) === false,
+    );
+    await sendOtp({ phone: PHONE_KEY }, "register");
+    check(
+      "手机 · mock 码验证通过",
+      (await verifyOtp({ phone: PHONE_KEY }, "register", MOCK_CODE)) === true,
+    );
+    const ttl = await rc.ttl(`otp:register:${EMAIL_KEY}`);
+    check("TTL ∈ (0, 600]", ttl > 0 && ttl <= 600, `ttl=${ttl}`);
+
+    /* ── 清理 · 零残留 ───────────────────────────────────── */
+    header("清理 — 零残留");
+    await db
+      .delete(authCredential)
+      .where(inArray(authCredential.userKey, [EMAIL_KEY, PHONE_KEY]));
+    const leftE = await findAuthCredentialByKey(EMAIL_KEY);
+    const leftP = await findAuthCredentialByKey(PHONE_KEY);
+    check("凭据已删", leftE === null && leftP === null);
+    const leftUsers = await db
+      .select({ n: count() })
+      .from(userInfo)
+      .where(inArray(userInfo.username, [USERNAME_E, USERNAME_P, `${USERNAME_E}x`]));
+    check("user_info 级联删除（FK）", Number(leftUsers[0]?.n ?? -1) === 0);
+    const after = await db.select({ n: count() }).from(authCredential);
+    const afterUsers = await db.select({ n: count() }).from(userInfo);
+    check(
+      "行数回基线",
+      Number(after[0]?.n ?? -1) === Number(before[0]?.n ?? -1) &&
+        Number(afterUsers[0]?.n ?? -1) === Number(beforeUsers[0]?.n ?? -1),
+    );
+    await rc.del(`otp:register:${EMAIL_KEY}`, `otp:register:${PHONE_KEY}`);
+  } finally {
+    await rc.quit();
+    await closePool();
+  }
+
+  /* ── 汇总 ─────────────────────────────────────────────── */
+  console.log(
+    `\n${failures.length === 0 ? "✓ ALL GREEN" : "✗ RED"} — ${passed} passed · ${failures.length} failed`,
+  );
+  if (failures.length > 0) {
+    for (const f of failures) console.log(`  ✗ ${f}`);
+    process.exitCode = 1;
+  }
+}
+
+main()
+  .catch((e: unknown) => {
+    console.error("\n✗ smoke crashed:", e);
+    process.exitCode = 1;
+  })
+  .then(() => {
+    // tsx/esbuild 服务子进程与连接池句柄可能滞留阻塞退出；冲写 stdout 后显式退出
+    setTimeout(() => process.exit(process.exitCode ?? 0), 200);
+  });

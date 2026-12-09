@@ -27,7 +27,7 @@ export const signupSchema = z
     /** 显示名：2–20 字符，中文/字母/数字/下划线/连字符 */
     username: z
       .string()
-      .min(2, "用户名至少 2 个字符")
+      .min(MIN_USERNAME, `用户名至少 ${MIN_USERNAME} 个字符`)
       .max(MAX_USERNAME, `用户名最多 ${MAX_USERNAME} 个字符`)
       .refine(
         (v) => USERNAME_RE.test(v),

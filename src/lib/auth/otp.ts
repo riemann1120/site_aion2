@@ -15,7 +15,7 @@ const OTP_PROVIDER = process.env.OTP_PROVIDER || "mock";
 const OTP_LENGTH = 6;
 const OTP_TTL_SECONDS = 600; // 10 分钟
 
-const MOCK_CODE = "888888"; // 开发期固定码
+export const MOCK_CODE = "8".repeat(OTP_LENGTH); // 开发期固定码（smoke 脚本单源引用）
 
 /* ── Redis 单例 ────────────────────────────────────────────── */
 
@@ -75,7 +75,14 @@ export async function verifyOtp(
   const r = getRedis();
 
   const stored = await r.get(key);
-  return stored === code;
+  // ioredis 视版本/编码配置可能返回 Buffer；统一归一为字符串再比较
+  const value =
+    stored === null
+      ? null
+      : typeof stored === "string"
+        ? stored
+        : Buffer.from(stored).toString("utf8");
+  return value === code;
 }
 
 /* ── 工具函数 ─────────────────────────────────────────────── */

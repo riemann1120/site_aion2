@@ -72,11 +72,13 @@ export function verifyPassword(
   // 从存储的 hash 中提取期望长度
   const expectedLen = hash.byteLength;
 
-  // timing-safe 比较（长度不一致时做恒等比较防止侧信道）
-  const match = crypto.timingSafeEqual(
-    new Uint8Array(recomputed.buffer, recomputed.byteOffset, recomputed.byteLength),
-    new Uint8Array(hash.buffer, hash.byteOffset, hash.byteLength),
-  );
+  // timing-safe 比较（长度不一致时恒等比较防侧信道）
+  const match =
+    expectedLen === recomputed.byteLength &&
+    crypto.timingSafeEqual(
+      new Uint8Array(recomputed.buffer, recomputed.byteOffset, recomputed.byteLength),
+      new Uint8Array(hash.buffer, hash.byteOffset, hash.byteLength),
+    );
 
   // 判断是否需要升级参数
   const needsRehash = m < ARGON2_M || t < ARGON2_T;

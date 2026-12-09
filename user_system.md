@@ -1,8 +1,8 @@
 ---
 title: 用户系统 — 执行摘要
-target: c9eaf90 U0 脚手架完成（两表 schema 已推送数据库）
+target: U1b 冒烟 31/31 绿（2026-12-08）
 date: 2026-12-08
-status: U0 完成 ✅，待启动 U1
+status: U1 完成 ✅（U1b 冒烟 31/31 绿），待启动 U2a
 ---
 
 # 用户系统 — 精简版
@@ -15,6 +15,7 @@ status: U0 完成 ✅，待启动 U1
 
 - **代码位置**：`src/lib/db/schema.ts` + `src/lib/auth/definitions.ts` + `src/lib/auth/dal.ts` + `src/lib/auth/otp.ts`
 - 两表已推送数据库：`auth_credential`（9 列）+ `user_info`（7 列）
+- **冒烟门**：`scripts/smoke.ts`（`npm run smoke`，tsx + `.env.local`）——S0–S5 + 零残留清理共 31 checks；U1b 验收 ✅（2026-12-08，31/31 绿）
 - 依赖已就位：mysql2、ioredis、drizzle-orm、zod v4、drizzle-kit
 - 环境：本地 MySQL 8.x + Redis 7（直连 `127.0.0.1:3306` + `6379`，无 Docker）
 - 尚未开始：注册/登录 UI、Server Action、Session 中间件、找回密码页面
@@ -43,13 +44,22 @@ status: U0 完成 ✅，待启动 U1
 | 阶段 | 任务 | 交付物 | 验收 |
 |---|---|---|---|
 | **U0 脚手架** | 装依赖；`docker-compose.yml`（可选）；`drizzle.config.ts`；`.env.example` + `.env.local`；`.gitignore` | 可 `next build` 空骨架 + 数据库两张表就绪 | tsc / lint / build 绿 ✅  |
-| **U1 数据层** | `lib/db/*`（schema + mysql client + 迁移）；`lib/auth/*`（password + dal） | 库模块齐 | 冒烟脚本：hash→verify、CRUD 往返、OTP mock 发验 |
-| **U2 注册流** | `(auth)` layout；`RegisterForm`（Tab: 邮箱/手机）；`actions/signup`（校验→查重→OTP→hash→建用户→session→redirect） | 注册全通 | 浏览器全流程：空提交 / 短密码 / 重名 / 验证码错误 + 成功自动登录 |
+| **U1a 数据层** | `lib/db/*`（schema + mysql client + 迁移）；`lib/auth/*`（password + dal + otp） | 库模块齐 ✅ | tsc / lint / build 绿 ✅ |
+| **U1b 冒烟验收** | `scripts/smoke.ts`（`npm run smoke`）：hash→verify、注册·邮箱、注册·手机、登录路径、OTP mock 发验、零残留清理 | 冒烟脚本 | **31/31 绿 ✅（2026-12-08）** |
+| **U2a 注册·邮箱** | `(auth)` layout；`RegisterForm`（邮箱线）；`signupEmailSchema`；`actions/signup`（邮箱分支：校验→查重→OTP→hash→建用户→session→redirect） | 注册（邮箱）全通 | 浏览器全流程：空提交 / 短密码 / 重名 / 验证码错误 + 成功自动登录 |
+| **U2b 注册·手机** | `RegisterForm`（手机线）；`signupPhoneSchema`；`actions/signup`（手机分支） | 注册（手机）全通 | 同 U2a 验收门（手机线） |
 | **U3 登录/退出/守卫** | `LoginForm`；`RecoverForm` + `/recover`；`actions/login|logout|resetPassword`；`src/proxy.ts`（matcher 三路由、`?next=` 重定向） | 会话闭环 | 正确/错误/banned 登录；退出；找回密码（发码→新密码→旧会话失效）；`?next=` 合法/非法；直连 `/account` 深链 |
 | **U4 全局登录态** | `UserProvider` + Suspense；Nav 两态改造 + `UserMenu`；console 基线核查 | 站级登录态 | Nav 两态无偏移；首页 shell 静态（build 输出核查）；console error+warn 基线 |
 | **U5 `/account` + 打磨** | `/account` 最小页（身份摘要 + 修改密码 + 手机绑定 + 退出）；视觉/a11y 收尾 | MVP 收口 | lint/tsc/build；视觉 390/360/1440；`docs/` 截图基线 |
 
-> 依赖链：U0 → U1 → {U2, U3} → U4 → U5。每阶段收口提交。
+> 依赖链：U0 → U1a → U1b → {U2a, U2b, U3} → U4 → U5。每阶段收口提交。
+
+**U1b 冒烟发现（2026-12-08，U2a/U2b 待办）**：
+
+1. `user_info.username` 无索引/无 UNIQUE（`dal.ts`「走 UNIQUE 索引」注释名不符实；重名查重 = 全表扫 + race）→ U2a/U2b 拍板是否加 `username` UNIQUE（重名明示验收依赖库闸）。
+2. `signupSchema` email/phone 各 `.min(1)` + superRefine「请提供邮箱或手机号」→ 实际双必填，与「邮箱**或**手机」语义冲突 → U2a/U2b 拆 `signupEmailSchema` / `signupPhoneSchema`（各自单必填）+ 共享基字段（username/code/password/confirm）。
+3. drizzle 将 mysql2 错误包为 `DrizzleQueryError`（message = "Failed query: …"，`.code` 丢失，原文在 `.cause` 链）→ action 层重名/错误判定须走 `.cause`（冒烟 S2 实证）。
+4. ioredis v6 `get` 返回 string（无 Buffer 问题）；`verifyOtp` 字符串归一化保留为防御。
 
 ---
 

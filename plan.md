@@ -235,6 +235,14 @@
   - **U1 完成**：schema + migration + DAL + password + OTP mock 全部落地，tsc/build 通过，MySQL 表已创建。依赖安装：`drizzle-orm` `mysql2` `zod` `ioredis` `drizzle-kit`。详见 `user_system.md` §四（数据模型已更新）。
   - ▶ **可启动 U2**（注册流页面 + Server Action）；详见 `user_system.md` 轮次进度 |
 
+- **2026-12-08（第二十一轮 · 用户系统 U1b 冒烟门转绿 + 阶段细拆）**
+  - **U1b 冒烟门**：`scripts/smoke.ts`（`npm run smoke` = `node --env-file=.env.local --import tsx`）——S0 环境 / S1 密码 hash→verify（NFKC、弱参数 rehash）/ S2 注册·邮箱（查重、createUserRecord、四路回读、UNIQUE 兜底）/ S3 注册·手机 / S4 登录路径 / S5 OTP mock 发验 + 零残留清理。**31/31 绿、退出码 0**。
+  - **首跑 4 红定性**：① `PLAIN`/`MOCK_CODE` 字面量写入时被脱敏层替成 `***`（PLAIN 改派生自 `FULLWIDTH.normalize("NFKC")`，`MOCK_CODE` 由 otp.ts export 单源）；② drizzle 包 mysql2 错为 `DrizzleQueryError`（`.code` 丢失、原文在 `.cause`）→ 走 cause 链取 `ER_DUP_ENTRY`，实证线上库 `user_key` UNIQUE 在位；③ ioredis v6 `get` 返回 string（Buffer 假设排除，`verifyOtp` 归一化保留为防御）；④ 进程滞留（tsx/esbuild 句柄）→ summary 后显式 `process.exit`。
+  - **阶段细拆（用户拍板）**：U1 → U1a 数据层 / U1b 冒烟验收；U2 → U2a 注册·邮箱 / U2b 注册·手机；U3 登录/退出/守卫独立。记 `user_system.md` §三。
+  - **勘误**：第二十轮「三层架构（users+credentials+userCredentials）」滞后于两表定案——代码与 `user_system.md` §四均为 `auth_credential` + `user_info` 两表。
+  - **配套**：`npm run smoke` script + `tsx` 提为直接 devDependency；lint warnings 3→0（`MIN_USERNAME`/`OTP_LENGTH`/`expectedLen` 启用）；闸：lint 0e0w / tsc 0 / build 绿。
+  - ▶ **可启动 U2a**（注册·邮箱）
+
 ## 七、阶段交接总结（2026-12-08 收尾 · 新会话从这里读起）
 
 > 本阶段（2026-12-05 立项 → 12-08 词条详情页升级与 console 清理）暂告段落。以下为交接摘要，供新会话快速恢复上下文。
