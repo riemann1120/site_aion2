@@ -63,14 +63,20 @@ export function Nav({ user }: { user: SessionUser | null }) {
           </nav>
 
           <div className="flex items-center gap-2.5">
-            {/* 欢迎词（U2d/U2e）：登录态、header 空档区（移动端也显示，窄屏截断） */}
+            {/* 欢迎词（U2d/U2e；移动端两行）：登录态、header 空档区。
+                ≥lg 同行「欢迎回来，用户名」；<lg 两行——用户名金色落第二行（11px，高度与 logo 块相当）。 */}
             {user && (
-              <span className="min-w-0 max-w-[18ch] truncate text-xs text-ink-dim">
-                欢迎回来
-                <span className="hidden lg:inline">
-                  ，<span className="text-gold-soft">{user.username}</span>
+              <>
+                <span className="min-w-0 max-w-[18ch] text-[11px] leading-[1.35] text-ink-dim lg:hidden">
+                  <span className="block truncate">欢迎回来</span>
+                  <span className="block truncate text-gold-soft">
+                    {user.username}
+                  </span>
                 </span>
-              </span>
+                <span className="hidden min-w-0 max-w-[18ch] truncate text-xs text-ink-dim lg:block">
+                  欢迎回来，<span className="text-gold-soft">{user.username}</span>
+                </span>
+              </>
             )}
             {/* 搜索（⌘K，呼应 aion2hub） */}
             <button
