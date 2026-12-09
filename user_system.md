@@ -1,8 +1,8 @@
 ---
 title: 用户系统 — 执行摘要
-target: U2b 注册·手机双通道全链绿（2026-12-09）
+target: U2c 登录/退出 + Nav 两态全链绿（2026-12-09）
 date: 2026-12-09
-status: U2b 完成 ✅（双通道注册），待 U3
+status: U2c 完成 ✅（登录/退出/Nav 两态），U3 余量（找回密码/守卫）待做
 ---
 
 # 用户系统 — 精简版
@@ -48,8 +48,8 @@ status: U2b 完成 ✅（双通道注册），待 U3
 | **U1b 冒烟验收** | `scripts/smoke.ts`（`npm run smoke`）：hash→verify、注册·邮箱、注册·手机、登录路径、OTP mock 发验、零残留清理 | 冒烟脚本 | **31/31 绿 ✅（2026-12-08）** |
 | **U2a 注册·邮箱** | `RegisterModal` 弹出层（Nav 桌面/移动入口接线）；`signupEmailSchema` + `emailSchema`；`actions/signup`（邮箱分支：校验→查重→OTP→hash→建用户→session）；`session.ts` | 注册（邮箱）全通 ✅（2026-12-09） | 浏览器全流程 ✅：错码 / 重名 / 成功横幅·字段保留·ESC 保留；390 + 1440 vision 复核（空提交/短密码 → 密码无格式限制拍板） |
 | **U2b 注册·手机** | 单弹窗双通道：segmented 邮箱|手机 + 区号下拉（`COUNTRY_CODES` 12 项，默认 +86）+ `combinePhone`/`usernameFromPhone`；`signupPhoneSchema` + `phoneSchema`；`actions/signup` channel 判别式（单 action 复用） | 注册（手机）全通 ✅（2026-12-09） | 浏览器全流程 ✅：重名号 / 切通道值保留 / 「完成」按钮语义；vision 复核 P1×2 修（完成按钮、横幅换行） |
-| **U3 登录/退出/守卫** | `LoginForm`；`RecoverForm` + `/recover`；`actions/login|logout|resetPassword`；`src/proxy.ts`（matcher 三路由、`?next=` 重定向） | 会话闭环 | 正确/错误/banned 登录；退出；找回密码（发码→新密码→旧会话失效）；`?next=` 合法/非法；直连 `/account` 深链 |
-| **U4 全局登录态** | `UserProvider` + Suspense；Nav 两态改造 + `UserMenu`；console 基线核查 | 站级登录态 | Nav 两态无偏移；首页 shell 静态（build 输出核查）；console error+warn 基线 |
+| **U3 登录/退出/守卫** | `LoginForm`；`RecoverForm` + `/recover`；`actions/login|logout|resetPassword`；`src/proxy.ts`（matcher 三路由、`?next=` 重定向） | 登录/退出 ✅（U2c，2026-12-09：`LoginModal` + `actions/login|logout`）；找回密码/守卫待 | 登录/退出 ✅（双通道、错密码、条款门、引导注册、退出闭环）；banned/找回密码/`?next=`/深链待 |
+| **U4 全局登录态** | `UserProvider` + Suspense；Nav 两态改造 + `UserMenu`；console 基线核查 | Nav 两态 + `UserMenu` + `HomeNav` Suspense 流式 ✅（U2c，2026-12-09；`/` = ◐ PPR）；Provider/基线待 | Nav 两态 ✅（1440 头像浮层 / 390 菜单芯片）；壳静态 ◐ ✅；console 基线待 |
 | **U5 `/account` + 打磨** | `/account` 最小页（身份摘要 + 修改密码 + 手机绑定 + 退出）；视觉/a11y 收尾 | MVP 收口 | lint/tsc/build；视觉 390/360/1440；`docs/` 截图基线 |
 
 > 依赖链：U0 → U1a → U1b → {U2a, U2b, U3} → U4 → U5。每阶段收口提交。
@@ -75,6 +75,16 @@ status: U2b 完成 ✅（双通道注册），待 U3
 3. user_key 手机线 = `+861****1234` 形态（PHONE_RE 单源）；username = 区号+号码数字（`8613800001234`）。
 4. 投递通道（邮箱/短信）后加：mock `sendOtp` 写 Redis + stdout，通道切换点 = `OTP_PROVIDER`。
 5. 成功后主按钮 = 「完成」（关弹窗、值保留；重开清横幅）— 消「已登录却仍可注册」歧义。
+
+**U2c 发现（2026-12-09）**：
+
+1. zod v4 `.optional()` 拒空串：payload 双通道字段常带时 `email: ""` 撞 `emailSchema`「邮箱不能为空」（用户实测报 bug）→ `LoginModal.payload()` 按通道发 undefined + `loginAction` 服务端空串归一 undefined（双保险）；`signupBase` 无 email/phone 键（多余键被 zod strip）→ RegisterModal 天然免疫。
+2. Next 16 `cacheComponents`：`cookies()`/redis 在 Suspense 外 → `Route "/" encountered runtime data / uncached data during prerendering` → `HomeNav` async 槽 + `<Suspense fallback={<Nav user={null}/>}>` 流式；`/` = ◐ PPR、壳静态、零结构位移。
+3. `SESSION_COOKIE` 字面量 `["aion2","session"]` 的 `[` 被写层吞 → `String.fromCharCode` 派生（同 `MOCK_CODE`/`DEV_PREFILL_PASSWORD` 坑）。
+4. 判别式收窄：zod v4 `.extend` 派生的 channel 判别 TS 侧不收窄 → `login.ts` 显式 `as LoginEmailInput / LoginPhoneInput` cast（最小侵入）。
+5. 登录密码下限 `.min(1)` 对齐注册线（旧 `loginSchema` 的 `MIN_PASSWORD` 会撞 4 位自测密码）。
+6. `UserMenu` 缺响应式隐藏 → 390 与移动菜单芯片重复 → `hidden md:block` 包裹。
+7. harness tab 重置清 cookie（redis session 键仍在）→ 「登出态」是伪影非应用 bug；复验需重登。
 
 ---
 

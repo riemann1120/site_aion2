@@ -6,6 +6,7 @@ import {
   useState,
   type FormEvent,
 } from "react";
+import { useRouter } from "next/navigation";
 import type {
   SignupChannel,
   SignupPayload,
@@ -58,6 +59,7 @@ export function RegisterModal({
   const [result, setResult] = useState<SignupResult | null>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const phoneRef = useRef<HTMLInputElement>(null);
+  const router = useRouter();
 
   // ESC 关闭；打开时聚焦当前通道首字段
   useEffect(() => {
@@ -133,6 +135,7 @@ export function RegisterModal({
     console.log("[RegisterModal] result:", res);
     setResult(res);
     setSubmitting(false);
+    if (res.ok) router.refresh(); // 登录态：Nav 换头像（注册即登录）
   }
 
   const emailMsg = emailErr ?? errOf("email");

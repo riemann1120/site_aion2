@@ -258,6 +258,13 @@
   - **闸**：lint 0e0w / tsc 0 / build 绿 / smoke 31/31（基线含用户自测行）。
   - ▶ **可启动 U3（登录/退出/守卫）**；提交等用户指示。
 
+- **2026-12-09（第二十四轮 · 用户系统 U2c 登录/退出 + Nav 两态）**
+  - **交付**：`LoginModal`（RegisterModal 同构骨架）+ Nav「登录」接线；segmented 邮箱|手机（与注册同）；条款 checkbox 默认勾、未勾禁提交（服务端 `.refine` 双保险）；底部「还没有账号？立即注册」互切；`loginBase`/`loginEmailSchema`/`loginPhoneSchema`（密码 `.min(1)` 对齐注册线）；`actions/login`（校验→查重键→status→验密→`createSession`；失败统一「账号或密码不正确」）+ `actions/logout`（`destroySession`：del redis key + 清 cookie）；`page.tsx` → `HomeNav` async 槽 + `<Suspense fallback={<Nav user={null}/>}>`（`/` = ◐ PPR，壳静态）；Nav 两态：桌面 `UserMenu`（首字母圆徽 + 浮层退出，`hidden md:block`）、移动菜单芯片 + 退出；`RegisterModal` 成功后 `router.refresh()`（注册即登录换头像）。
+  - **验收**：手机通道登录成功（「登录成功 · 欢迎回来，8613722223333」+ 头像「8」）；邮箱通道成功（reeman，头像「R」）；错密码「账号或密码不正确」；条款未勾 → 按钮禁用；「完成」关弹窗；头像浮层退出 → 回登录态（`[logout] {userId}`）；引导注册互切（login 0 / reg 1）；390 移动菜单芯片（圆徽 + 用户名 + 退出登录）；vision 复核 1440 弹窗 + 390 芯片（P2 占位文案泄漏修：「支持邮箱或手机号加密码登录。」）。
+  - **坑**：zod v4 `.optional()` 拒空串 → payload 空串 `email:""` 撞「邮箱不能为空」（用户实测报 bug）→ payload 按通道发 undefined + `loginAction` 服务端归一（双保险）；`signupBase` 无 email/phone 键 → RegisterModal 免疫。`cookies()`/redis 在 Suspense 外 → prerender errors → `HomeNav` + Suspense 流式。`SESSION_COOKIE` 字面量 `[` 被写层吞 → charcode 派生。判别式 TS 不收窄 → `as LoginEmailInput/PhoneInput` cast。UserMenu 缺响应式隐藏 → `hidden md:block`。
+  - **闸**：lint 0e0w / tsc 0 / build 绿（`/` ◐）/ smoke 31/31；清理测试行（cred#30）+ 全 `session:*`/`otp:*` 键（基线 = 用户自测 2 行）。
+  - ▶ **U3 余量**：`RecoverForm` + `/recover`、`proxy.ts` 守卫（`?next=`、`/account` 深链）；U4 余量：`UserProvider`、console 基线。提交等用户指示。
+
 ## 七、阶段交接总结（2026-12-08 收尾 · 新会话从这里读起）
 
 > 本阶段（2026-12-05 立项 → 12-08 词条详情页升级与 console 清理）暂告段落。以下为交接摘要，供新会话快速恢复上下文。

@@ -1,7 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import type { SessionUser } from "@/lib/db/schema";
+import { logoutAction } from "@/app/actions/login";
 import { GoldDiamond, Icon } from "./icons";
+import { LoginModal } from "./auth/LoginModal";
 import { RegisterModal } from "./auth/RegisterModal";
 
 const links = [
@@ -19,9 +23,11 @@ const linkFocus =
 const btnFocus =
   "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold/60";
 
-export function Nav() {
+export function Nav({ user }: { user: SessionUser | null }) {
   const [open, setOpen] = useState(false);
+  const [loginOpen, setLoginOpen] = useState(false);
   const [regOpen, setRegOpen] = useState(false);
+  const router = useRouter();
 
   return (
     <header className="sticky top-0 z-50 px-3 pt-3 md:px-6">
@@ -68,12 +74,19 @@ export function Nav() {
                 ⌘K
               </kbd>
             </button>
-            <button
-              type="button"
-              className={`hidden rounded-full border border-gold/40 px-4 py-1.5 text-xs text-gold-soft transition-colors hover:border-gold/70 hover:bg-gold/10 md:block ${btnFocus}`}
-            >
-              登录
-            </button>
+            {user ? (
+              <div className="hidden md:block">
+                <UserMenu user={user} />
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setLoginOpen(true)}
+                className={`hidden rounded-full border border-gold/40 px-4 py-1.5 text-xs text-gold-soft transition-colors hover:border-gold/70 hover:bg-gold/10 md:block ${btnFocus}`}
+              >
+                登录
+              </button>
+            )}
             <button
               type="button"
               className={`hidden rounded-full bg-gold px-4 py-1.5 text-xs font-semibold text-abyss transition-all hover:bg-gold-soft hover:shadow-[0_0_18px_rgba(217,169,63,0.35)] md:block ${btnFocus}`}
@@ -106,29 +119,113 @@ export function Nav() {
                 {l.label}
               </a>
             ))}
-            <div className="flex gap-2 px-3 py-2">
-              <button
-                type="button"
-                className={`flex-1 rounded-full border border-gold/40 px-4 py-2 text-xs text-gold-soft transition-colors hover:bg-gold/10 ${btnFocus}`}
-              >
-                登录
-              </button>
-              <button
-                type="button"
-                className={`flex-1 rounded-full bg-gold px-4 py-2 text-xs font-semibold text-abyss transition-all hover:bg-gold-soft hover:shadow-[0_0_18px_rgba(217,169,63,0.35)] ${btnFocus}`}
-                onClick={() => {
-                  setOpen(false);
-                  setRegOpen(true);
-                }}
-              >
-                注册
-              </button>
-            </div>
+            {user ? (
+              <div className="flex items-center gap-2.5 px-3 py-2">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-gold/50 bg-gold/15 text-xs font-semibold text-gold-soft">
+                  {user.username.slice(0, 1).toUpperCase()}
+                </span>
+                <span className="flex-1 truncate text-sm text-ink">
+                  {user.username}
+                </span>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await logoutAction();
+                    setOpen(false);
+                    router.refresh();
+                  }}
+                  className={`rounded-full border border-line px-3.5 py-1.5 text-xs text-ink-dim transition-colors hover:border-ember/50 hover:text-ember ${btnFocus}`}
+                >
+                  退出登录
+                </button>
+              </div>
+            ) : (
+              <div className="flex gap-2 px-3 py-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    setLoginOpen(true);
+                  }}
+                  className={`flex-1 rounded-full border border-gold/40 px-4 py-2 text-xs text-gold-soft transition-colors hover:bg-gold/10 ${btnFocus}`}
+                >
+                  登录
+                </button>
+                <button
+                  type="button"
+                  className={`flex-1 rounded-full bg-gold px-4 py-2 text-xs font-semibold text-abyss transition-all hover:bg-gold-soft hover:shadow-[0_0_18px_rgba(217,169,63,0.35)] ${btnFocus}`}
+                  onClick={() => {
+                    setOpen(false);
+                    setRegOpen(true);
+                  }}
+                >
+                  注册
+                </button>
+              </div>
+            )}
           </nav>
         )}
       </div>
 
+      <LoginModal
+        open={loginOpen}
+        onClose={() => setLoginOpen(false)}
+        onRegister={() => {
+          setLoginOpen(false);
+          setRegOpen(true);
+        }}
+      />
       <RegisterModal open={regOpen} onClose={() => setRegOpen(false)} />
     </header>
+  );
+}
+
+/** 登录态头像（U2c）：首字母圆徽 + 浮层（用户名 / 退出登录）；点击外部关闭。 */
+function UserMenu({ user }: { user: SessionUser }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [open]);
+
+  return (
+    <div ref={ref} className="relative hidden md:block">
+      <button
+        type="button"
+        aria-label="用户菜单"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className={`flex h-8 w-8 items-center justify-center rounded-full border border-gold/50 bg-gold/15 text-xs font-semibold text-gold-soft transition-colors hover:border-gold hover:bg-gold/25 ${btnFocus}`}
+      >
+        {user.username.slice(0, 1).toUpperCase()}
+      </button>
+      {open && (
+        <div className="absolute right-0 top-10 z-50 w-48 rounded-xl border border-line bg-surface-2 p-2 shadow-[0_16px_40px_rgba(4,7,15,0.6)]">
+          <p className="truncate px-2 pb-2 pt-1 text-sm text-ink">
+            {user.username}
+          </p>
+          <button
+            type="button"
+            onClick={async () => {
+              await logoutAction();
+              setOpen(false);
+              router.refresh();
+            }}
+            className={`w-full rounded-lg px-2 py-1.5 text-left text-xs text-ink-dim transition-colors hover:bg-surface hover:text-ember ${btnFocus}`}
+          >
+            退出登录
+          </button>
+        </div>
+      )}
+    </div>
   );
 }

@@ -133,22 +133,27 @@ export function usernameFromPhone(countryCode: string, phone: string): string {
   return digits.padEnd(MIN_USERNAME, "_");
 }
 
-/* ── 登录 Schema ──────────────────────────────────────────── */
+/* ── 登录 Schema（U2c：channel 判别式，与注册同构） ─────────── */
 
-/** 登录表单：邮箱/手机 + 密码 */
-export const loginSchema = z.object({
-  /** 凭据：邮箱或手机号（其二） */
-  identifier: z
-    .string()
-    .min(1, "请输入邮箱或手机号"),
-
-  /** 密码：≥8 字符 */
-  password: z
-    .string()
-    .min(MIN_PASSWORD, `密码至少 ${MIN_PASSWORD} 个字符`),
+/** 登录基字段：channel 判别式 + 密码非空（无格式限制）+ 服务条款 */
+const loginBase = z.object({
+  channel: z.enum(["email", "phone"]),
+  email: emailSchema.optional(),
+  countryCode: z.string().optional(),
+  phone: phoneSchema.optional(),
+  password: z.string().min(1, "请输入密码"),
+  /** 服务条款：默认勾选；取消勾选 → 客户端禁提交 + 服务端复核 */
+  agree: z.boolean().refine((v) => v, "请同意服务条款"),
 });
 
-export type LoginInput = z.infer<typeof loginSchema>;
+/** 登录（邮箱线） */
+export const loginEmailSchema = loginBase.extend({ email: emailSchema });
+
+/** 登录（手机线，U2c） */
+export const loginPhoneSchema = loginBase.extend({ phone: phoneSchema });
+
+export type LoginEmailInput = z.infer<typeof loginEmailSchema>;
+export type LoginPhoneInput = z.infer<typeof loginPhoneSchema>;
 
 /* ── 找回密码 Schema ────────────────────────────────────────── */
 

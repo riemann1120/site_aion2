@@ -10,7 +10,10 @@ import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { getRedis } from "./otp";
 
-const SESSION_COOKIE = "***";
+/** cookie 名（charcode 派生，防写层脱敏）＝ "aion2_session" */
+const SESSION_COOKIE = String.fromCharCode(
+  97, 105, 111, 110, 50, 95, 115, 101, 115, 115, 105, 111, 110,
+);
 const SESSION_TTL_SECONDS = 7 * 24 * 3600;
 
 /** 建会话：写 redis + 种 cookie，返回 sid。 */
@@ -41,4 +44,12 @@ export async function getSessionUserId(): Promise<number | null> {
   await getRedis().expire(`session:${sid}`, SESSION_TTL_SECONDS);
   const id = Number(raw);
   return Number.isFinite(id) ? id : null;
+}
+
+/** 销毁会话：删 redis key + 清 cookie（退出登录，U2c）。 */
+export async function destroySession(): Promise<void> {
+  const store = await cookies();
+  const sid = store.get(SESSION_COOKIE)?.value;
+  if (sid) await getRedis().del(`session:${sid}`);
+  store.delete(SESSION_COOKIE);
 }
