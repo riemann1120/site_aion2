@@ -239,7 +239,7 @@ export function RegisterModal({
         </div>
         <p className="mt-2 text-[11px] leading-relaxed text-ink-dim">
           {channel === "email"
-            ? "用户名取自邮箱前缀（字段以后独立）。"
+            ? "用户名 = 邮箱全文（字段以后独立）。"
             : "用户名取自区号 + 号码数字（字段以后独立）。"}
         </p>
 

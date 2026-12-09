@@ -12,6 +12,8 @@ import { z } from "zod";
 const MAX_USERNAME = 20;
 const MIN_USERNAME = 2;
 const MIN_PASSWORD = 8;
+/** 邮箱线用户名 = 邮箱全文：上限 = user_info.username 列宽 varchar(128) */
+const MAX_EMAIL_USERNAME = 128;
 
 /* ── 工具正则 ─────────────────────────────────────────────── */
 
@@ -35,7 +37,8 @@ export const phoneSchema = z
 
 /**
  * 注册共享基字段。
- * username — U2a 由邮箱前缀派生（usernameFromEmail），字段以后独立。
+ * username — 邮箱线 = 邮箱全文（signupEmailSchema 覆盖，见 MAX_EMAIL_USERNAME）；
+ * 手机线 = 区号 + 号码数字（usernameFromPhone，过本门）。字段以后独立。
  * password — 暂不做格式限制（仅非空）；调试期预填充；规则后加。
  */
 const signupBase = z.object({
@@ -58,9 +61,19 @@ const signupBase = z.object({
   passwordConfirm: z.string().min(1, "请再次输入密码"),
 });
 
-/** 注册（邮箱线）：邮箱必填 + 基字段 + 确认密码一致 */
+/**
+ * 注册（邮箱线）：邮箱必填 + 基字段 + 确认密码一致。
+ * username 覆盖：= 邮箱全文 — 格式由 EMAIL_RE 上游单源保证（不再过 USERNAME_RE），
+ * 上限 = 列宽（usernameFromEmail 已截 128，此处双保险）。
+ */
 export const signupEmailSchema = signupBase
-  .extend({ email: emailSchema })
+  .extend({
+    username: z
+      .string()
+      .min(MIN_USERNAME, `用户名至少 ${MIN_USERNAME} 个字符`)
+      .max(MAX_EMAIL_USERNAME, `用户名最多 ${MAX_EMAIL_USERNAME} 个字符`),
+    email: emailSchema,
+  })
   .superRefine((d, ctx) => {
     if (d.password !== d.passwordConfirm) {
       ctx.addIssue({
@@ -91,14 +104,12 @@ export type SignupPhoneInput = z.infer<typeof signupPhoneSchema>;
 export const DEV_PREFILL_PASSWORD = ["1", "2", "3", "4"].join("");
 
 /**
- * U2a：用户名由邮箱前缀派生 — 非法字符转 _、截上限、补下限。
- * 用户名字段以后独立（用户拍板 2026-12-08：先和邮箱保持一致）。
+ * 用户名 = 邮箱全文（用户拍板 2026-12-09：不再取前缀；U2a 前缀派生退役）。
+ * 大小写/特殊字符原样（EMAIL_RE 单源已验）；上限 = 列宽 varchar(128)，超出截断。
+ * 用户名字段以后独立。
  */
 export function usernameFromEmail(email: string): string {
-  const local = (email.split("@")[0] ?? "").slice(0, MAX_USERNAME);
-  const cleaned = local.replace(/[^\p{L}\p{N}_-]+/gu, "_");
-  if (cleaned.length >= MIN_USERNAME) return cleaned;
-  return cleaned.padEnd(MIN_USERNAME, "_");
+  return email.slice(0, MAX_EMAIL_USERNAME);
 }
 
 /* ── U2b：手机线（区号表 + 组合 + 用户名派生） ─────────────── */
@@ -124,7 +135,7 @@ export function combinePhone(countryCode: string, phone: string): string {
   return `${countryCode}${phone}`;
 }
 
-/** U2b：用户名由区号 + 号码数字派生（与邮箱前缀派生同构） */
+/** U2b：用户名由区号 + 号码数字派生（与邮箱线同构：原样、不清洗） */
 export function usernameFromPhone(countryCode: string, phone: string): string {
   const digits = combinePhone(countryCode, phone)
     .replace(/\D/g, "")

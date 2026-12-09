@@ -5,7 +5,7 @@
  * signupAction — 校验 → 查重 → OTP → hash → 建用户 → session。
  *
  * channel 判别式："email" | "phone"。
- * username 派生：邮箱前缀（usernameFromEmail）/ 区号+号码数字（usernameFromPhone）。
+ * username：邮箱全文（usernameFromEmail）/ 区号+号码数字（usernameFromPhone）。
  * user_key：邮箱原样 / 手机 +区号号码（PHONE_RE 单源）。
  */
 

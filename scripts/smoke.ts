@@ -7,8 +7,8 @@
  * 分段：
  *   S0 环境      — MySQL 版本 / Redis PING / 行数基线
  *   S1 密码      — hash→verify（正确 / 错误 / NFKC 等价 / 弱参数 needsRehash）
- *   S2 注册·邮箱 — 查重 → createUserRecord → 四路回读 → UNIQUE 兜底
- *   S3 注册·手机 — createUserRecord → 回读
+ *   S2 注册·邮箱 — username 派生 → 查重 → createUserRecord → 四路回读 → UNIQUE 兜底
+ *   S3 注册·手机 — username 派生 → createUserRecord → 回读
  *   S4 登录路径  — 查凭据 → 验密码 → status 门 → 会话摘要
  *   S5 OTP mock  — 邮箱/手机 发+验 / 错码拒 / TTL
  *   清理         — 删所建行（FK 级联零残留）/ del Redis 键 / 关闭连接池
@@ -30,6 +30,10 @@ import {
   getSessionUserByAuthId,
 } from "../src/lib/auth/dal";
 import { MOCK_CODE, sendOtp, verifyOtp } from "../src/lib/auth/otp";
+import {
+  usernameFromEmail,
+  usernameFromPhone,
+} from "../src/lib/auth/definitions";
 
 /* ── 小工具 ─────────────────────────────────────────────────── */
 
@@ -59,6 +63,9 @@ const EMAIL_KEY = `smoke-${TS}@example.com`;
 const PHONE_KEY = `+86199${String(TS).slice(-5)}`;
 const USERNAME_E = `SmokeE${String(TS).slice(-6)}`;
 const USERNAME_P = `SmokeP${String(TS).slice(-6)}`;
+/** usernameFromEmail 全邮箱样例：大小写 + 加号 + 点，24 字符（> 旧上限 20，证不截断）；@ 走 charcode 防脱敏 */
+const AT = String.fromCharCode(64);
+const SAMPLE_EMAIL = `Smoke.Probe+x${AT}Example.com`;
 
 type Argon2Opts = {
   message: Buffer;
@@ -137,6 +144,10 @@ async function main(): Promise<void> {
 
     /* ── S2 注册路径 · 邮箱 ──────────────────────────────── */
     header("S2 注册路径 · 邮箱");
+    check(
+      "usernameFromEmail = 邮箱全文（大小写/特殊字符/长度原样）",
+      usernameFromEmail(SAMPLE_EMAIL) === SAMPLE_EMAIL,
+    );
     const pre = await findAuthCredentialByKey(EMAIL_KEY);
     check("注册前查重 · 空", pre === null);
 
@@ -214,6 +225,10 @@ async function main(): Promise<void> {
 
     /* ── S3 注册路径 · 手机 ──────────────────────────────── */
     header("S3 注册路径 · 手机");
+    check(
+      "usernameFromPhone = 区号+号码数字（PHONE_KEY 同源）",
+      usernameFromPhone("+86", PHONE_KEY.slice(3)) === PHONE_KEY.slice(1),
+    );
     const phone = await createUserRecord({
       userKey: PHONE_KEY,
       userType: "phone",
