@@ -1,18 +1,25 @@
 /**
- * 注册 Server Actions（U2a 邮箱线）。
+ * 注册 Server Actions（U2a 邮箱线 + U2b 手机线，双通道单 action）。
  *
- * sendSignupOtpAction — 发验证码（mock 固定码）。
- * signupAction — 校验 → 查重（邮箱/用户名）→ OTP → hash → 建用户 → session。
+ * sendSignupOtpAction — 发验证码（mock 固定码；投递通道按 channel 后接）。
+ * signupAction — 校验 → 查重 → OTP → hash → 建用户 → session。
  *
- * 用户名由邮箱前缀派生（definitions.usernameFromEmail，字段以后独立）。
+ * channel 判别式："email" | "phone"。
+ * username 派生：邮箱前缀（usernameFromEmail）/ 区号+号码数字（usernameFromPhone）。
+ * user_key：邮箱原样 / 手机 +区号号码（PHONE_RE 单源）。
  */
 
 "use server";
 
 import {
+  COUNTRY_CODES,
+  combinePhone,
   emailSchema,
+  phoneSchema,
   signupEmailSchema,
+  signupPhoneSchema,
   usernameFromEmail,
+  usernameFromPhone,
 } from "@/lib/auth/definitions";
 import {
   createUserRecord,
@@ -23,46 +30,100 @@ import { MOCK_CODE, sendOtp, verifyOtp } from "@/lib/auth/otp";
 import { hashPassword } from "@/lib/auth/password";
 import { createSession } from "@/lib/auth/session";
 
+export type SignupChannel = "email" | "phone";
+
+export type SignupPayload = {
+  channel: SignupChannel;
+  email?: string;
+  countryCode?: string;
+  phone?: string;
+  code: string;
+  password: string;
+  passwordConfirm: string;
+};
+
 export type SignupResult =
   | { ok: true; username: string; userId: number }
   | { ok: false; field?: string; message: string };
 
 export type SendOtpResult = { ok: boolean; message: string };
 
-/** 发注册验证码（U2a mock：固定码写 Redis + stdout）。 */
-export async function sendSignupOtpAction(
-  email: string,
-): Promise<SendOtpResult> {
-  const parsed = emailSchema.safeParse(email);
-  if (!parsed.success) {
+type Resolved = {
+  /** user_key：邮箱原样 / 手机 +区号号码 */
+  key: string;
+  username: string;
+  userType: "email" | "phone";
+  /** OTP target（sendOtp / verifyOtp 单源） */
+  target: { email?: string; phone?: string };
+};
+
+type ResolveFail = { error: string; field: "email" | "phone" };
+
+/** 通道归一：邮箱/手机字段校验 + key / username / target 派生。 */
+function resolve(p: SignupPayload): Resolved | ResolveFail {
+  if (p.channel === "email") {
+    const email = p.email ?? "";
+    const chk = emailSchema.safeParse(email);
+    if (!chk.success) {
+      return { error: chk.error.issues[0]?.message ?? "邮箱格式不正确", field: "email" };
+    }
     return {
-      ok: false,
-      message: parsed.error.issues[0]?.message ?? "邮箱格式不正确",
+      key: email,
+      username: usernameFromEmail(email),
+      userType: "email",
+      target: { email },
     };
   }
 
-  console.log("[signup] sendOtp →", { email });
-  await sendOtp({ email }, "register");
+  const cc = p.countryCode ?? COUNTRY_CODES[0].code;
+  const key = combinePhone(cc, p.phone ?? "");
+  const chk = phoneSchema.safeParse(key);
+  if (!chk.success) {
+    return {
+      error: chk.error.issues[0]?.message ?? "手机号格式不正确（含国家码）",
+      field: "phone",
+    };
+  }
+  return {
+    key,
+    username: usernameFromPhone(cc, p.phone ?? ""),
+    userType: "phone",
+    target: { phone: key },
+  };
+}
+
+/** 发注册验证码（U2a/U2b mock：固定码写 Redis + stdout）。 */
+export async function sendSignupOtpAction(p: SignupPayload): Promise<SendOtpResult> {
+  const r = resolve(p);
+  if ("error" in r) return { ok: false, message: r.error };
+
+  console.log("[signup] sendOtp →", { channel: p.channel, key: r.key });
+  await sendOtp(r.target, "register");
   return { ok: true, message: `已发送（mock 固定码 ${MOCK_CODE}）` };
 }
 
-/** 注册（邮箱线）全链：校验 → 查重 → OTP → hash → 建用户 → session。 */
-export async function signupAction(input: {
-  email: string;
-  code: string;
-  password: string;
-  passwordConfirm: string;
-}): Promise<SignupResult> {
-  const username = usernameFromEmail(input.email);
-  const parsed = signupEmailSchema.safeParse({ username, ...input });
+/** 注册全链（双通道）：校验 → 查重 → OTP → hash → 建用户 → session。 */
+export async function signupAction(p: SignupPayload): Promise<SignupResult> {
+  const r = resolve(p);
+  if ("error" in r) return { ok: false, field: r.field, message: r.error };
+
+  const schema = p.channel === "email" ? signupEmailSchema : signupPhoneSchema;
+  const parsed = schema.safeParse({
+    username: r.username,
+    code: p.code,
+    password: p.password,
+    passwordConfirm: p.passwordConfirm,
+    ...(p.channel === "email" ? { email: r.key } : { phone: r.key }),
+  });
 
   // debug：输出提交数据（规则 6）
   console.log("[signup] payload:", {
-    email: input.email,
-    username,
-    code: input.code,
-    password: input.password,
-    passwordConfirm: input.passwordConfirm,
+    channel: p.channel,
+    key: r.key,
+    username: r.username,
+    code: p.code,
+    password: p.password,
+    passwordConfirm: p.passwordConfirm,
   });
 
   if (!parsed.success) {
@@ -74,35 +135,45 @@ export async function signupAction(input: {
     };
   }
 
-  // 查重：邮箱凭据（user_key UNIQUE）
-  const emailDup = await findAuthCredentialByKey(input.email);
-  if (emailDup) {
-    return { ok: false, field: "email", message: "该邮箱已注册" };
+  // 查重：user_key（UNIQUE）
+  const keyDup = await findAuthCredentialByKey(r.key);
+  if (keyDup) {
+    return {
+      ok: false,
+      field: r.userType,
+      message: r.userType === "email" ? "该邮箱已注册" : "该手机号已注册",
+    };
   }
 
   // 查重：用户名（display name）
-  const nameDup = await findUserByUsername(username);
+  const nameDup = await findUserByUsername(r.username);
   if (nameDup) {
     return { ok: false, field: "username", message: "该用户名已被占用" };
   }
 
   // OTP（mock 固定码）
-  const codeOk = await verifyOtp({ email: input.email }, "register", input.code);
+  const codeOk = await verifyOtp(r.target, "register", p.code);
   if (!codeOk) {
     return { ok: false, field: "code", message: "验证码不正确" };
   }
 
-  const passwordHash = await hashPassword(input.password);
+  const passwordHash = await hashPassword(p.password);
   const { authId, userId } = await createUserRecord({
-    userKey: input.email,
-    userType: "email",
+    userKey: r.key,
+    userType: r.userType,
     provider: "local",
     passwordHash,
-    username,
+    username: r.username,
   });
 
   await createSession(userId);
 
-  console.log("[signup] result:", { ok: true, username, userId, authId });
-  return { ok: true, username, userId };
+  console.log("[signup] result:", {
+    ok: true,
+    channel: p.channel,
+    username: r.username,
+    userId,
+    authId,
+  });
+  return { ok: true, username: r.username, userId };
 }

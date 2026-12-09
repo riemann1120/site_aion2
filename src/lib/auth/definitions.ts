@@ -101,6 +101,38 @@ export function usernameFromEmail(email: string): string {
   return cleaned.padEnd(MIN_USERNAME, "_");
 }
 
+/* ── U2b：手机线（区号表 + 组合 + 用户名派生） ─────────────── */
+
+/** 区号表（弹窗下拉单源；首项 = 默认 中国大陆） */
+export const COUNTRY_CODES = [
+  { code: "+86", label: "中国大陆" },
+  { code: "+852", label: "中国香港" },
+  { code: "+853", label: "中国澳门" },
+  { code: "+886", label: "中国台北" },
+  { code: "+65", label: "新加坡" },
+  { code: "+60", label: "马来西亚" },
+  { code: "+81", label: "日本" },
+  { code: "+82", label: "韩国" },
+  { code: "+1", label: "美国/加拿大" },
+  { code: "+44", label: "英国" },
+  { code: "+49", label: "德国" },
+  { code: "+61", label: "澳大利亚" },
+] as const;
+
+/** 组合区号 + 号码 → user_key / OTP target 形态（+861****0000，PHONE_RE 单源校验） */
+export function combinePhone(countryCode: string, phone: string): string {
+  return `${countryCode}${phone}`;
+}
+
+/** U2b：用户名由区号 + 号码数字派生（与邮箱前缀派生同构） */
+export function usernameFromPhone(countryCode: string, phone: string): string {
+  const digits = combinePhone(countryCode, phone)
+    .replace(/\D/g, "")
+    .slice(0, MAX_USERNAME);
+  if (digits.length >= MIN_USERNAME) return digits;
+  return digits.padEnd(MIN_USERNAME, "_");
+}
+
 /* ── 登录 Schema ──────────────────────────────────────────── */
 
 /** 登录表单：邮箱/手机 + 密码 */

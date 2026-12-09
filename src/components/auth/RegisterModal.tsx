@@ -6,15 +6,28 @@ import {
   useState,
   type FormEvent,
 } from "react";
-import type { SignupResult } from "@/app/actions/signup";
+import type {
+  SignupChannel,
+  SignupPayload,
+  SignupResult,
+} from "@/app/actions/signup";
 import { sendSignupOtpAction, signupAction } from "@/app/actions/signup";
-import { DEV_PREFILL_PASSWORD, emailSchema } from "@/lib/auth/definitions";
+import {
+  COUNTRY_CODES,
+  DEV_PREFILL_PASSWORD,
+  combinePhone,
+  emailSchema,
+  phoneSchema,
+} from "@/lib/auth/definitions";
 import { GoldDiamond, Icon } from "../icons";
 
 /** 输入框语言：细描边 + 暗底 + 金色 focus 环（与 Nav / 搜索同族） */
 const inputCls =
   "w-full rounded-lg border border-line bg-surface-2/70 px-3 py-2 text-sm text-ink placeholder:text-ink-faint transition-colors focus:border-gold/60 focus:outline-none focus:ring-1 focus:ring-gold/40";
 const labelCls = "mb-1.5 block text-xs text-ink-dim";
+/** 区号下拉：与输入框同族，宽度随内容（首项 = 默认区号） */
+const selectCls =
+  "shrink-0 rounded-lg border border-line bg-surface-2/70 px-2 py-2 text-sm text-ink [color-scheme:dark] transition-colors focus:border-gold/60 focus:outline-none focus:ring-1 focus:ring-gold/40";
 
 /**
  * 注册弹窗（U2a 邮箱线）。
@@ -30,7 +43,11 @@ export function RegisterModal({
   open: boolean;
   onClose: () => void;
 }) {
+  const [channel, setChannel] = useState<SignupChannel>("email");
   const [email, setEmail] = useState("");
+  const [countryCode, setCountryCode] = useState<string>(COUNTRY_CODES[0].code);
+  const [phone, setPhone] = useState("");
+  const [phoneErr, setPhoneErr] = useState<string | null>(null);
   const [password, setPassword] = useState(DEV_PREFILL_PASSWORD);
   const [passwordConfirm, setPasswordConfirm] = useState(DEV_PREFILL_PASSWORD);
   const [code, setCode] = useState("");
@@ -40,35 +57,68 @@ export function RegisterModal({
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<SignupResult | null>(null);
   const emailRef = useRef<HTMLInputElement>(null);
+  const phoneRef = useRef<HTMLInputElement>(null);
 
-  // ESC 关闭；打开时聚焦邮箱框
+  // ESC 关闭；打开时聚焦当前通道首字段
   useEffect(() => {
     if (!open) return;
-    emailRef.current?.focus();
+    (channel === "email" ? emailRef : phoneRef).current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        onClose();
+        setResult(null);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [open, onClose, channel]);
 
   /** 服务端字段错误（result.field → 对应输入框下方） */
   const errOf = (field: string) =>
     result && !result.ok && result.field === field ? result.message : null;
 
+  /** 关闭（遮罩 / × / 完成）：关 + 清结果横幅（输入值保留，规则 3） */
+  function close() {
+    onClose();
+    setResult(null);
+  }
+
+  /** 通道感知 payload（channel 判别式 + 双通道字段全带，切通道不丢值） */
+  function payload(): SignupPayload {
+    return {
+      channel,
+      email,
+      countryCode,
+      phone,
+      code,
+      password,
+      passwordConfirm,
+    };
+  }
+
   async function onSend() {
-    const parsed = emailSchema.safeParse(email);
+    const key = channel === "email" ? email : combinePhone(countryCode, phone);
+    const parsed =
+      channel === "email"
+        ? emailSchema.safeParse(email)
+        : phoneSchema.safeParse(key);
     if (!parsed.success) {
-      setEmailErr(parsed.error.issues[0]?.message ?? "邮箱格式不正确");
+      const msg = parsed.error.issues[0]?.message ?? "格式不正确";
+      if (channel === "email") setEmailErr(msg);
+      else setPhoneErr(msg);
       setSendMsg(null);
       return;
     }
     setEmailErr(null);
+    setPhoneErr(null);
     setSending(true);
-    console.log("[RegisterModal] sendOtp:", { email });
-    const res = await sendSignupOtpAction(email);
+    console.log("[RegisterModal] sendOtp:", { channel, key });
+    const res = await sendSignupOtpAction(payload());
     setSendMsg(res.ok ? res.message : null);
-    if (!res.ok) setEmailErr(res.message);
+    if (!res.ok) {
+      if (channel === "email") setEmailErr(res.message);
+      else setPhoneErr(res.message);
+    }
     setSending(false);
   }
 
@@ -76,20 +126,17 @@ export function RegisterModal({
     e.preventDefault();
     setSubmitting(true);
     setEmailErr(null);
+    setPhoneErr(null);
     // debug：输出提交数据（规则 6）
-    console.log("[RegisterModal] submit:", {
-      email,
-      code,
-      password,
-      passwordConfirm,
-    });
-    const res = await signupAction({ email, code, password, passwordConfirm });
+    console.log("[RegisterModal] submit:", payload());
+    const res = await signupAction(payload());
     console.log("[RegisterModal] result:", res);
     setResult(res);
     setSubmitting(false);
   }
 
   const emailMsg = emailErr ?? errOf("email");
+  const phoneMsg = phoneErr ?? errOf("phone");
 
   return (
     <div
@@ -106,7 +153,7 @@ export function RegisterModal({
         type="button"
         aria-label="关闭注册"
         tabIndex={open ? 0 : -1}
-        onClick={onClose}
+        onClick={close}
         className="absolute inset-0 bg-abyss-deep/75 backdrop-blur-sm"
       />
 
@@ -118,40 +165,106 @@ export function RegisterModal({
               <GoldDiamond className="h-2.5 w-2.5" />
               注册
             </span>
-            <span className="mt-0.5 block text-[10px] uppercase tracking-[0.2em] text-gold-soft/80">
+            <span className="mt-0.5 block text-[10px] uppercase tracking-[0.2em] text-gold-soft">
               Aion 2 · 账号注册
             </span>
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={close}
             aria-label="关闭"
-            className="rounded-full border border-line p-1.5 text-ink-dim transition-colors hover:border-gold/40 hover:text-ink"
+            className="relative rounded-full border border-line p-1.5 text-ink-dim transition-colors after:absolute after:-inset-2 after:content-[''] hover:border-gold/40 hover:text-ink"
           >
             <Icon name="close" className="h-3.5 w-3.5" />
           </button>
         </div>
         <p className="mt-2 text-[11px] leading-relaxed text-ink-dim">
-          用户名取自邮箱前缀（字段以后独立）。
+          {channel === "email"
+            ? "用户名取自邮箱前缀（字段以后独立）。"
+            : "用户名取自区号 + 号码数字（字段以后独立）。"}
         </p>
 
         <form className="mt-5 grid gap-[18px]" onSubmit={onSubmit}>
-          <div>
-            <label htmlFor="reg-email" className={labelCls}>
-              邮箱
-            </label>
-            <input
-              id="reg-email"
-              ref={emailRef}
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
-              autoComplete="email"
-              className={inputCls}
-            />
-            {emailMsg && <p className="mt-1 text-xs text-ember">{emailMsg}</p>}
+          {/* 通道切换（U2b）：邮箱 | 手机，复用同一条提交流程 */}
+          <div
+            role="group"
+            aria-label="注册通道"
+            className="grid grid-cols-2 gap-1 rounded-full border border-line bg-surface-2/60 p-1"
+          >
+            {(["email", "phone"] as const).map((c) => (
+              <button
+                key={c}
+                type="button"
+                aria-pressed={channel === c}
+                onClick={() => setChannel(c)}
+                className={`rounded-full py-1.5 text-xs transition-colors ${
+                  channel === c
+                    ? "bg-gold font-semibold text-abyss"
+                    : "text-ink hover:text-gold-soft"
+                }`}
+              >
+                {c === "email" ? "邮箱" : "手机"}
+              </button>
+            ))}
           </div>
+
+          {channel === "email" && (
+            <div>
+              <label htmlFor="reg-email" className={labelCls}>
+                邮箱
+              </label>
+              <input
+                id="reg-email"
+                ref={emailRef}
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                autoComplete="email"
+                className={inputCls}
+              />
+              {emailMsg && (
+                <p className="mt-1 text-xs text-ember">{emailMsg}</p>
+              )}
+            </div>
+          )}
+
+          {channel === "phone" && (
+            <div>
+              <label htmlFor="reg-phone" className={labelCls}>
+                手机号
+              </label>
+              <div className="flex gap-2">
+                <select
+                  aria-label="区号"
+                  value={countryCode}
+                  onChange={(e) => setCountryCode(e.target.value)}
+                  className={selectCls}
+                >
+                  {COUNTRY_CODES.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.code} {c.label}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  id="reg-phone"
+                  ref={phoneRef}
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={14}
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value.replace(/\D/g, ""))}
+                  placeholder="号码（不含区号）"
+                  autoComplete="tel-national"
+                  className={`${inputCls} flex-1`}
+                />
+              </div>
+              {phoneMsg && (
+                <p className="mt-1 text-xs text-ember">{phoneMsg}</p>
+              )}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
@@ -208,7 +321,7 @@ export function RegisterModal({
                 type="button"
                 onClick={onSend}
                 disabled={sending}
-                className="shrink-0 rounded-lg border border-gold/40 px-3.5 py-2 text-xs text-gold-soft transition-colors hover:border-gold/70 hover:bg-gold/10 disabled:opacity-50"
+                className="relative shrink-0 rounded-lg border border-gold/40 px-3.5 py-2 text-xs text-gold-soft transition-colors after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-[''] hover:border-gold/70 hover:bg-gold/10 disabled:opacity-50"
               >
                 {sending ? "发送中…" : "发送验证码"}
               </button>
@@ -223,7 +336,7 @@ export function RegisterModal({
 
           {/* 结果横幅：成功 / 失败均保留字段（规则 3） */}
           {result?.ok && (
-            <p className="rounded-lg border border-jade/30 bg-jade/10 px-3 py-2 text-xs text-jade">
+            <p className="break-words rounded-lg border border-jade/30 bg-jade/10 px-3 py-2 text-xs text-jade">
               注册成功 · 用户名 {result.username}（已登录）
             </p>
           )}
@@ -234,11 +347,12 @@ export function RegisterModal({
           )}
 
           <button
-            type="submit"
+            type={result?.ok ? "button" : "submit"}
             disabled={submitting}
+            onClick={result?.ok ? close : undefined}
             className="rounded-full bg-gold py-2.5 text-sm font-semibold text-abyss transition-all hover:bg-gold-soft hover:shadow-[0_0_18px_rgba(217,169,63,0.35)] disabled:opacity-60"
           >
-            {submitting ? "注册中…" : "注册"}
+            {submitting ? "注册中…" : result?.ok ? "完成" : "注册"}
           </button>
         </form>
       </div>

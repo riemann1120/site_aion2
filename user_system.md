@@ -1,8 +1,8 @@
 ---
 title: 用户系统 — 执行摘要
-target: U2a 注册·邮箱全链绿（2026-12-09）
-date: 2026-12-08
-status: U2a 完成 ✅（邮箱线全链），待 U2b / U3
+target: U2b 注册·手机双通道全链绿（2026-12-09）
+date: 2026-12-09
+status: U2b 完成 ✅（双通道注册），待 U3
 ---
 
 # 用户系统 — 精简版
@@ -47,7 +47,7 @@ status: U2a 完成 ✅（邮箱线全链），待 U2b / U3
 | **U1a 数据层** | `lib/db/*`（schema + mysql client + 迁移）；`lib/auth/*`（password + dal + otp） | 库模块齐 ✅ | tsc / lint / build 绿 ✅ |
 | **U1b 冒烟验收** | `scripts/smoke.ts`（`npm run smoke`）：hash→verify、注册·邮箱、注册·手机、登录路径、OTP mock 发验、零残留清理 | 冒烟脚本 | **31/31 绿 ✅（2026-12-08）** |
 | **U2a 注册·邮箱** | `RegisterModal` 弹出层（Nav 桌面/移动入口接线）；`signupEmailSchema` + `emailSchema`；`actions/signup`（邮箱分支：校验→查重→OTP→hash→建用户→session）；`session.ts` | 注册（邮箱）全通 ✅（2026-12-09） | 浏览器全流程 ✅：错码 / 重名 / 成功横幅·字段保留·ESC 保留；390 + 1440 vision 复核（空提交/短密码 → 密码无格式限制拍板） |
-| **U2b 注册·手机** | `RegisterForm`（手机线）；`signupPhoneSchema`；`actions/signup`（手机分支） | 注册（手机）全通 | 同 U2a 验收门（手机线） |
+| **U2b 注册·手机** | 单弹窗双通道：segmented 邮箱|手机 + 区号下拉（`COUNTRY_CODES` 12 项，默认 +86）+ `combinePhone`/`usernameFromPhone`；`signupPhoneSchema` + `phoneSchema`；`actions/signup` channel 判别式（单 action 复用） | 注册（手机）全通 ✅（2026-12-09） | 浏览器全流程 ✅：重名号 / 切通道值保留 / 「完成」按钮语义；vision 复核 P1×2 修（完成按钮、横幅换行） |
 | **U3 登录/退出/守卫** | `LoginForm`；`RecoverForm` + `/recover`；`actions/login|logout|resetPassword`；`src/proxy.ts`（matcher 三路由、`?next=` 重定向） | 会话闭环 | 正确/错误/banned 登录；退出；找回密码（发码→新密码→旧会话失效）；`?next=` 合法/非法；直连 `/account` 深链 |
 | **U4 全局登录态** | `UserProvider` + Suspense；Nav 两态改造 + `UserMenu`；console 基线核查 | 站级登录态 | Nav 两态无偏移；首页 shell 静态（build 输出核查）；console error+warn 基线 |
 | **U5 `/account` + 打磨** | `/account` 最小页（身份摘要 + 修改密码 + 手机绑定 + 退出）；视觉/a11y 收尾 | MVP 收口 | lint/tsc/build；视觉 390/360/1440；`docs/` 截图基线 |
@@ -67,6 +67,14 @@ status: U2a 完成 ✅（邮箱线全链），待 U2b / U3
 2. `actions/signup` 顺序：查重（邮箱 → 用户名）先于 OTP → 重名邮箱先于错码报出。
 3. 测试行残留 `auth_credential#19` / `user_info#13`（u2a.test@example.com）— 清理命令被审批挡，待下轮放行；Redis `otp:*` 靠 TTL 自然过期。
 4. 会话读侧（`getSessionUserId`）待 U3；U2a 只写 cookie。
+
+**U2b 发现（2026-12-09）**：
+
+1. 写层脱敏再命中：查询参数里 `+861****1234` 被改写 → DB 回读改走 id / 全表 listing；含 `*` 连串或纯数字字面量应派生或按 id 引用。
+2. `COUNTRY_CODES` as const → `useState(COUNTRY_CODES[0].code)` 推成字面量 `"+86"` → 显式 `useState<string>`。
+3. user_key 手机线 = `+861****1234` 形态（PHONE_RE 单源）；username = 区号+号码数字（`8613800001234`）。
+4. 投递通道（邮箱/短信）后加：mock `sendOtp` 写 Redis + stdout，通道切换点 = `OTP_PROVIDER`。
+5. 成功后主按钮 = 「完成」（关弹窗、值保留；重开清横幅）— 消「已登录却仍可注册」歧义。
 
 ---
 
