@@ -1,8 +1,8 @@
 ---
 title: 用户系统 — 执行摘要
-target: U2e Safari AutoFill 对策 + 移动欢迎词（2026-12-09）
+target: U2f 数据库层优化（UTC+8 / 登录登出日志）（2026-12-09）
 date: 2026-12-09
-status: U2e 完成 ✅（未提交），U2d 完成 ✅，U3 余量（找回密码/守卫）待做
+status: U2f 完成 ✅，U2e 完成 ✅，U2d 完成 ✅，U3 余量（找回密码/守卫）待做
 ---
 
 # 用户系统 — 精简版
@@ -48,6 +48,7 @@ status: U2e 完成 ✅（未提交），U2d 完成 ✅，U3 余量（找回密�
 | **U1b 冒烟验收** | `scripts/smoke.ts`（`npm run smoke`）：hash→verify、注册·邮箱、注册·手机、登录路径、OTP mock 发验、零残留清理 | 冒烟脚本 | **31/31 绿 ✅（2026-12-08）** |
 | **U2a 注册·邮箱** | `RegisterModal` 弹出层（Nav 桌面/移动入口接线）；`signupEmailSchema` + `emailSchema`；`actions/signup`（邮箱分支：校验→查重→OTP→hash→建用户→session）；`session.ts` | 注册（邮箱）全通 ✅（2026-12-09） | 浏览器全流程 ✅：错码 / 重名 / 成功横幅·字段保留·ESC 保留；390 + 1440 vision 复核（空提交/短密码 → 密码无格式限制拍板） |
 | **U2b 注册·手机** | 单弹窗双通道：segmented 邮箱|手机 + 区号下拉（`COUNTRY_CODES` 12 项，默认 +86）+ `combinePhone`/`usernameFromPhone`；`signupPhoneSchema` + `phoneSchema`；`actions/signup` channel 判别式（单 action 复用） | 注册（手机）全通 ✅（2026-12-09） | 浏览器全流程 ✅：重名号 / 切通道值保留 / 「完成」按钮语义；vision 复核 P1×2 修（完成按钮、横幅换行） |
+| **U2f 数据库层优化** | UTC+8 时区约定（datetime(3) + `nowCst()`）；登录/登出日志表；注册收集 IP/UA；连接池 `time_zone` hook；smoke S6 | 四表模型 + 迁移 + DAL 日志写入 | **39/39 绿 ✅（2026-12-09）** |
 | **U3 登录/退出/守卫** | `LoginForm`；`RecoverForm` + `/recover`；`actions/login|logout|resetPassword`；`src/proxy.ts`（matcher 三路由、`?next=` 重定向） | 登录/退出 ✅（U2c，2026-12-09：`LoginModal` + `actions/login|logout`）；找回密码/守卫待 | 登录/退出 ✅（双通道、错密码、条款门、引导注册、退出闭环）；banned/找回密码/`?next=`/深链待 |
 | **U4 全局登录态** | `UserProvider` + Suspense；Nav 两态改造 + `UserMenu`；console 基线核查 | Nav 两态 + `UserMenu` + `HomeNav` Suspense 流式 ✅（U2c，2026-12-09；`/` = ◐ PPR）；Provider/基线待 | Nav 两态 ✅（1440 头像浮层 / 390 菜单芯片）；壳静态 ◐ ✅；console 基线待 |
 | **U5 `/account` + 打磨** | `/account` 最小页（身份摘要 + 修改密码 + 手机绑定 + 退出）；视觉/a11y 收尾 | MVP 收口 | lint/tsc/build；视觉 390/360/1440；`docs/` 截图基线 |
@@ -101,18 +102,32 @@ status: U2e 完成 ✅（未提交），U2d 完成 ✅，U3 余量（找回密�
 3. **Safari 压扁回归（用户实测：Safari 不能输入/框压扁，Chrome 正常）**：根因 = `info/safari-autocomplete.md` 方法 1 的 `input::-webkit-textfield-decoration-container{display:none}`——该伪元素承载 WebKit 输入框内部编辑器容器，display:none 连内容区压扁；Chromium 不实现该伪元素故 harness 全绿不暴露。对策：删该规则、只留两条图标规则。验证 = playwright **webkit 真引擎**（npx 缓存 playwright-core 1.65.2 ↔ webkit-2388 精确配对，NODE_PATH 指向；缓存无 2359，python playwright 1.63 跑不动）：框高 38px、敲字入值、图标规则生效。
 4. **关闭态 DOM 归零（用户实测：AutoFill 框仍自动跳出）**：readOnly 拦不住 Safari 解析（启发式只看 DOM）→ 两弹窗内容加 `rendered` 挂载门：开侧 0ms 挂载、关侧 240ms（遮罩淡出）后卸载；值在组件 state，重开不丢。实测 `[role=dialog] input`：关闭态 0 / 开 4 / 关后回 0 / 重开值保留。坑：①渲染期 setState（derived-state 官方写法）在该 React Compiler/PPR 组合下丢失（prevOpen 生效、rendered 丢）→ 改纯计时器驱动；②后台标签 setTimeout 节流 ≥1s → 探针采样关闭态要等 ≥1.2s 或直接读 fiber。
 
+**U2f 发现（2026-12-09）**：
+
+1. **UTC+8 时区约定**：TIMESTAMP 列随会话 tz 漂移 → 全改 `datetime(3)`，入库字面量 = 北京墙钟（与时区无关）。应用侧 Date = 「伪 UTC」（Date 的 UTC 部分 = 北京墙钟，`nowCst()`）；显示经 `fmtCst`（getUTC* 族）。三层保障：① 连接池 hook `SET time_zone='+08:00'`（`pool.on("connection")`）→ `CURRENT_TIMESTAMP(3)`（= MySQL `now()`）也回北京墙钟；② drizzle mysql-core 经 toISOString 写入伪 UTC；③ `migrate.ts` SET time_zone。旧行迁移 = `DATE_ADD(col, INTERVAL 8 HOUR)`（U2e 手工建表时代存的是 UTC）。
+2. **`pool.on("connection")` 的 `.promise()` 坑**：callback 版 `PoolConnection` 类型无 `.promise()`；运行时 `void conn.query()` 不是 promise → 错误被吞、池挂起、`db.execute` 永挂（表现为脚本超时非报错）。修 = `conn.promise().query()`（`PromiseConn` 类型 cast：`PcConn & { promise(): ... }`）。mysql2 promise wrapper 文档：池连接须 `.promise()` 包一层才得 promise API。
+3. **drizzle-kit generate TTY 坑**：旧 snapshot 表名为旧命名（`auth_credentials`/`users`）→ generate 问「旧表去哪了」需交互 TTY。解法 = `rm -rf migrations/` 全量重生成（`0000_u2f.sql` = 四表基线）；增量迁移走独立脚本 `scripts/u2f-migrate.ts`（15 statements：MODIFY×4 + UPDATE+8h×3 + ADD×2 + CREATE×2 + INDEX×3 + FK×2）——库已具 U2e 手工形态，增量比全量安全。
+4. **日志表设计**：`user_login_log` / `user_logout_log`（user_id FK CASCADE、ip varchar(45)、ua varchar(512)、source varchar(16)、session_key char(64)）。登出 `session_key` 可缺（`destroySession()` 返回 sid，无会话则 null——best-effort，仅参考）。`LOG_SOURCES = ["web"] as const`（ios/android/mini-program 预留）。写入 = best-effort（try/catch，不阻主流程）。
+5. **注册收集 IP/UA**：`user_info` 加 `client_info`（JSON，UA 原文）+ `register_ip`（varchar(45)）；`getRequestMeta()`（x-forwarded-for 首段 → x-real-ip → null；UA 原文截 512；source="web"）。不建注册日志表（需求 4）。
+6. **smoke S6**：登录/登出日志回读（user_id/session_key/ip/ua/source）+ UTC+8 漂移 <5min + null session_key 登出路径 + 级联归零 + 四表回基线；基线表 2→4（`countBaseline`）。39/39 绿。
+7. **写层脱敏再命中（第 N 次）**：`u2f-migrate.ts` 的 `as [any[], unknown]` 撞 lint `no-explicit-any` → `type QueryResult = [InfoRow[], unknown]`。
+
 ---
 
-## 四、数据库 schema（两表关系）
+## 四、数据库 schema（四表关系 · U2f 后）
 
 | 表 | 用途 | 关键字段 |
 |---|---|---|
 | `auth_credential` | 注册/登录核心 | `id`, `user_key`（邮箱/手机/OAuth，UNIQUE）, `user_type`, `provider`, `password_hash`, `login_count`, `last_login_at`, `status`, `created_at` |
-| `user_info` | 用户信息 | `id`, `auth_id`（FK→auth_credential.id, UNIQUE）, `username`（display name）, `status`, `role`, `extra`(JSON), `created_at` |
+| `user_info` | 用户信息 | `id`, `auth_id`（FK→auth_credential.id, UNIQUE）, `username`（display name）, `status`, `role`, `extra`(JSON), `client_info`(JSON), `register_ip`, `created_at` |
+| `user_login_log` | 登录日志（U2f） | `id`, `user_id`（FK CASCADE）, `ip`, `ua`, `source`, `session_key`, `created_at` |
+| `user_logout_log` | 登出日志（U2f） | `id`, `user_id`（FK CASCADE）, `ip`, `ua`, `source`, `session_key`（可 NULL，best-effort）, `created_at` |
 
-**关系**：auth_credential 1:1 user_info，外键 `auth_id` 级联删除。
+**关系**：auth_credential 1:1 user_info（`auth_id` FK CASCADE）；user_info 1:N user_login_log / user_logout_log（`user_id` FK CASCADE）。
 
-**user_key 格式**：邮箱 `'name@example.com'` / 手机 `'+8613800138000'` / OAuth `'{provider}:{oid}'`。
+**时区约定（U2f）**：全时间列 = `datetime(3)`，入库字面量 = UTC+8（北京墙钟），会话 `time_zone='+08:00'`（连接池 hook）。`created_at` 默认 `CURRENT_TIMESTAMP(3)`（会话 tz 下 = 北京墙钟）。SSOT：`src/lib/db/time.ts`（`CST_OFFSET_MS` / `nowCst()` / `fmtCst()`）。
+
+**user_key 格式**：邮箱 `'name@example.com'` / 手机 `'+861****8000'` / OAuth `'{provider}:{oid}'`。
 
 ---
 

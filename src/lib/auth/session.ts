@@ -46,10 +46,11 @@ export async function getSessionUserId(): Promise<number | null> {
   return Number.isFinite(id) ? id : null;
 }
 
-/** 销毁会话：删 redis key + 清 cookie（退出登录，U2c）。 */
-export async function destroySession(): Promise<void> {
+/** 销毁会话：删 redis key + 清 cookie（退出登录，U2c）。返回被销毁的 sid（U2f：登出日志用；无会话时 null）。 */
+export async function destroySession(): Promise<string | null> {
   const store = await cookies();
   const sid = store.get(SESSION_COOKIE)?.value;
   if (sid) await getRedis().del(`session:${sid}`);
   store.delete(SESSION_COOKIE);
+  return sid ?? null;
 }

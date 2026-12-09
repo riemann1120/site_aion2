@@ -6,8 +6,13 @@
  */
 
 import mysql from "mysql2/promise";
+import type { PoolConnection as PcConn } from "mysql2";
 import { drizzle } from "drizzle-orm/mysql2";
 import * as schema from "./schema";
+
+/** mysql2 promise pool 的 'connection' 回调参数实际是 PoolConnection（callback 版），
+ *  须 .promise() 取 promise wrapper。类型上 PoolConnection 无 .promise()，故 cast。 */
+type PromiseConn = PcConn & { promise(): { query(sql: string): Promise<unknown> } };
 
 // ── 连接池（全局单例）─────────────────────────────────────
 
@@ -30,6 +35,19 @@ const globals = globalThis as unknown as {
 
 if (!globals.__aion2_pool) {
   globals.__aion2_pool = pool;
+  // U2f：session 时区钉到 UTC+8 —— 列默认 CURRENT_TIMESTAMP(3)（= MySQL now()）
+  // 与裸 SQL 均落北京墙钟。pool.on("connection") 回调的 conn 是 PoolConnection
+  // （非 promise wrapper），须 conn.promise() 取 promise 版再 query。
+  pool.on("connection", (rawConn) => {
+    const conn = rawConn as unknown as PromiseConn;
+    conn
+      .promise()
+      .query("SET time_zone = '+08:00'")
+      .then(() => {})
+      .catch((err: unknown) => {
+        console.error("[db] SET time_zone failed:", err);
+      });
+  });
 }
 
 /** Drizzle ORM 客户端（mysql2 dialect，mode = "mysql"） */

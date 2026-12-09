@@ -279,6 +279,16 @@
   - ▶ U2d = `c2fa8d5`；本轮改动未提交，等用户指示。U3 余量同前。
   - **回归修复（同日，用户实测 Safari 压扁不能输入 / AutoFill 框仍跳出）**：①压扁根因 = `::-webkit-textfield-decoration-container{display:none}`（承载 WebKit 内部编辑器容器，连内容区压扁；Chromium 不实现该伪元素故不显）→ globals.css 删该规则、留两条图标规则；②AutoFill 仍跳出 = 关闭态输入框驻留 DOM、readOnly 拦不住解析 → 两弹窗内容 `rendered` 挂载门（开侧 0ms / 关侧 240ms 淡出后卸载；值在 state 重开不丢；渲染期 setState 丢失 → 计时器驱动）；③验证 = playwright webkit 真引擎（关闭态 `[role=dialog] input`=0、开 4、框高 38px、敲字入值、重开值保留）+ Chromium fiber 取证；后台标签 setTimeout 节流 ≥1s、无 rAF shim 的 new_tab 不水合（探针先建 shim + reload）。闸：tsc/lint/build 绿（`/` ◐）。
 
+- **2026-12-09（第二十七轮 · U2f 数据库层优化：UTC+8 / 登录登出日志 / 注册 IP·UA）**
+  - **需求（用户五条）**：①全库时间入库改 UTC+8；②登录日志表（用户 id / 时间 / 客户端信息 / IP / 来源（web）/ session key）；③登录时插日志；④注册收集客户端信息+IP 入 `user_info`（不建注册日志表）；⑤登出日志表（基本信息 + session key，可缺、仅参考）。
+  - **时区约定**：TIMESTAMP→`datetime(3)`（字面量 = 北京墙钟，与时区无关）；应用侧伪 UTC Date（`nowCst()`）+ `fmtCst` 显示；连接池 hook `SET time_zone='+08:00'`（`pool.on("connection")`）使 `CURRENT_TIMESTAMP(3)` 同归北京墙钟；SSOT = `src/lib/db/time.ts`。
+  - **四表模型**：`auth_credential` / `user_info`（+`client_info` JSON +`register_ip`）/ `user_login_log`（user_id FK、ip、ua、source、session_key、created_at）/ `user_logout_log`（同构，session_key 可 NULL）。`LOG_SOURCES = ["web"]`（ios/android/mini-program 预留）。
+  - **写入链**：`getRequestMeta()`（x-forwarded-for 首段→x-real-ip→null；UA 截 512）；`createUserRecord`（registerIp/clientInfo）；`recordLoginSuccess` / `recordLogout`（best-effort try/catch，不阻主流程）；`destroySession()` 返回 sid 供登出日志。signup/login/logout 三 action 接线。
+  - **迁移**：`drizzle-kit generate` 全量重生成 `0000_u2f.sql`（四表基线，旧 snapshot 表名错位需 TTY → rm 重生成）；增量走 `scripts/u2f-migrate.ts`（15 statements：MODIFY datetime(3)×4 + UPDATE+8h×3 + ADD×2 + CREATE×2 + INDEX×3 + FK×2；已执行，旧行 +8h 实证 `NOW(3)` 对齐）。
+  - **坑**：`pool.on("connection")` callback 版 `PoolConnection` 无 `.promise()` 类型、`void conn.query()` 非 promise → 错误被吞池挂起（`db.execute` 永挂非报错）→ `conn.promise().query()`（`PromiseConn` cast）；lint `no-explicit-any` → `type QueryResult = [InfoRow[], unknown]`。
+  - **闸**：smoke **39/39 绿**（S6：日志回读 + UTC+8 漂移 <5min + null session_key + 级联 + 四表回基线）；tsc / lint / build 绿（7 静态页）。
+  - ▶ 交付完成；U3 余量（`RecoverForm`+`/recover`、`proxy.ts` 守卫）与 U4 余量（`UserProvider`、console 基线）同前。
+
 ## 七、阶段交接总结（2026-12-08 收尾 · 新会话从这里读起）
 
 > 本阶段（2026-12-05 立项 → 12-08 词条详情页升级与 console 清理）暂告段落。以下为交接摘要，供新会话快速恢复上下文。

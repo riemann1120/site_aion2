@@ -11,16 +11,23 @@
  *   S3 注册·手机 — username 派生 → createUserRecord → 回读
  *   S4 登录路径  — 查凭据 → 验密码 → status 门 → 会话摘要
  *   S5 OTP mock  — 邮箱/手机 发+验 / 错码拒 / TTL
- *   清理         — 删所建行（FK 级联零残留）/ del Redis 键 / 关闭连接池
+ *   S6 登录登出日志（U2f） — recordLoginSuccess/recordLogout 回读 + UTC+8 漂移 + 级联
+ *   清理         — 删所建行（FK 级联零残留，含日志表）/ del Redis 键 / 关闭连接池
  *
  * 退出码：0 = 全绿；1 = 任一 check 红。
  */
 
 import crypto from "node:crypto";
 import Redis from "ioredis";
-import { count, inArray, sql } from "drizzle-orm";
+import { count, eq, inArray, sql } from "drizzle-orm";
 import { db, closePool } from "../src/lib/db";
-import { authCredential, userInfo } from "../src/lib/db/schema";
+import {
+  authCredential,
+  userLoginLog,
+  userLogoutLog,
+  userInfo,
+} from "../src/lib/db/schema";
+import { CST_OFFSET_MS } from "../src/lib/db/time";
 import { hashPassword, verifyPassword } from "../src/lib/auth/password";
 import {
   createUserRecord,
@@ -28,6 +35,8 @@ import {
   findUserByUsername,
   getUserByAuthId,
   getSessionUserByAuthId,
+  recordLoginSuccess,
+  recordLogout,
 } from "../src/lib/auth/dal";
 import { MOCK_CODE, sendOtp, verifyOtp } from "../src/lib/auth/otp";
 import {
@@ -67,6 +76,10 @@ const USERNAME_P = `SmokeP${String(TS).slice(-6)}`;
 const AT = String.fromCharCode(64);
 const SAMPLE_EMAIL = `Smoke.Probe+x${AT}Example.com`;
 
+/** U2f 样例：注册快照 / 日志字段（TEST-NET-3 网段地址） */
+const SMOKE_IP = "203.0.113.7";
+const SMOKE_UA = "SmokeTest/1.0 (U2f)";
+
 type Argon2Opts = {
   message: Buffer;
   nonce: Buffer;
@@ -98,8 +111,10 @@ async function main(): Promise<void> {
 
     const before = await db.select({ n: count() }).from(authCredential);
     const beforeUsers = await db.select({ n: count() }).from(userInfo);
+    const beforeLogs = await db.select({ n: count() }).from(userLoginLog);
+    const beforeOuts = await db.select({ n: count() }).from(userLogoutLog);
     console.log(
-      `  基线：auth_credential=${Number(before[0]?.n ?? -1)} user_info=${Number(beforeUsers[0]?.n ?? -1)}`,
+      `  基线：auth_credential=${Number(before[0]?.n ?? -1)} user_info=${Number(beforeUsers[0]?.n ?? -1)} user_login_log=${Number(beforeLogs[0]?.n ?? -1)} user_logout_log=${Number(beforeOuts[0]?.n ?? -1)}`,
     );
 
     /* ── S1 密码 hash→verify ─────────────────────────────── */
@@ -156,6 +171,8 @@ async function main(): Promise<void> {
       userType: "email",
       username: USERNAME_E,
       passwordHash: phc,
+      registerIp: SMOKE_IP,
+      clientInfo: SMOKE_UA,
     });
     check("createUserRecord 返回双 ID", authId > 0 && userId > 0);
 
@@ -181,6 +198,10 @@ async function main(): Promise<void> {
       user?.username === USERNAME_E &&
         user?.role === "user" &&
         user?.status === "active",
+    );
+    check(
+      "U2f 注册快照 register_ip / client_info",
+      user?.registerIp === SMOKE_IP && user?.clientInfo === SMOKE_UA,
     );
 
     const byName = await findUserByUsername(USERNAME_E);
@@ -286,6 +307,71 @@ async function main(): Promise<void> {
     const ttl = await rc.ttl(`otp:register:${EMAIL_KEY}`);
     check("TTL ∈ (0, 600]", ttl > 0 && ttl <= 600, `ttl=${ttl}`);
 
+    /* ── S6 登录 / 登出日志（U2f） ────────────────────────── */
+    header("S6 登录 / 登出日志（U2f）");
+    const SID = `smoke-sid-${String(TS).slice(-10)}`;
+    await recordLoginSuccess({
+      authId,
+      userId,
+      sessionKey: SID,
+      ip: SMOKE_IP,
+      userAgent: SMOKE_UA,
+      source: "web",
+    });
+    const loginLogs = await db
+      .select()
+      .from(userLoginLog)
+      .where(eq(userLoginLog.userId, userId));
+    const ll = loginLogs[0];
+    check(
+      "登录日志回读（user_id/session_key/ip/ua/source）",
+      loginLogs.length === 1 &&
+        ll?.sessionKey === SID &&
+        ll?.ip === SMOKE_IP &&
+        ll?.userAgent === SMOKE_UA &&
+        ll?.source === "web",
+    );
+    const drift = ll
+      ? Math.abs(ll.createdAt.getTime() - (Date.now() + CST_OFFSET_MS))
+      : Infinity;
+    check(
+      "登录日志 created_at ≈ UTC+8（漂移 < 5min）",
+      drift < 300_000,
+      `drift=${drift}ms`,
+    );
+    const cred2 = await findAuthCredentialByKey(EMAIL_KEY);
+    const llDrift = cred2?.lastLoginAt
+      ? Math.abs(cred2.lastLoginAt.getTime() - (Date.now() + CST_OFFSET_MS))
+      : Infinity;
+    check(
+      "last_login_at ≈ UTC+8 且 login_count=1",
+      cred2?.loginCount === 1 && llDrift < 300_000,
+      `count=${cred2?.loginCount} drift=${llDrift}ms`,
+    );
+    await recordLogout({
+      userId,
+      sessionKey: SID,
+      ip: SMOKE_IP,
+      userAgent: SMOKE_UA,
+      source: "web",
+    });
+    await recordLogout({
+      userId,
+      sessionKey: null,
+      ip: null,
+      userAgent: null,
+      source: "web",
+    });
+    const logoutLogs = await db
+      .select()
+      .from(userLogoutLog)
+      .where(eq(userLogoutLog.userId, userId));
+    check(
+      "登出日志 ×2（含 session_key=null 路径）",
+      logoutLogs.length === 2 &&
+        logoutLogs.some((o) => o.sessionKey === null),
+    );
+
     /* ── 清理 · 零残留 ───────────────────────────────────── */
     header("清理 — 零残留");
     await db
@@ -299,12 +385,29 @@ async function main(): Promise<void> {
       .from(userInfo)
       .where(inArray(userInfo.username, [USERNAME_E, USERNAME_P, `${USERNAME_E}x`]));
     check("user_info 级联删除（FK）", Number(leftUsers[0]?.n ?? -1) === 0);
+    const leftLogs = await db
+      .select({ n: count() })
+      .from(userLoginLog)
+      .where(inArray(userLoginLog.userId, [userId, phone.userId]));
+    const leftOuts = await db
+      .select({ n: count() })
+      .from(userLogoutLog)
+      .where(inArray(userLogoutLog.userId, [userId, phone.userId]));
+    check(
+      "日志表级联归零（FK）",
+      Number(leftLogs[0]?.n ?? -1) === 0 &&
+        Number(leftOuts[0]?.n ?? -1) === 0,
+    );
     const after = await db.select({ n: count() }).from(authCredential);
     const afterUsers = await db.select({ n: count() }).from(userInfo);
+    const afterLogs = await db.select({ n: count() }).from(userLoginLog);
+    const afterOuts = await db.select({ n: count() }).from(userLogoutLog);
     check(
-      "行数回基线",
+      "行数回基线（四表）",
       Number(after[0]?.n ?? -1) === Number(before[0]?.n ?? -1) &&
-        Number(afterUsers[0]?.n ?? -1) === Number(beforeUsers[0]?.n ?? -1),
+        Number(afterUsers[0]?.n ?? -1) === Number(beforeUsers[0]?.n ?? -1) &&
+        Number(afterLogs[0]?.n ?? -1) === Number(beforeLogs[0]?.n ?? -1) &&
+        Number(afterOuts[0]?.n ?? -1) === Number(beforeOuts[0]?.n ?? -1),
     );
     await rc.del(`otp:register:${EMAIL_KEY}`, `otp:register:${PHONE_KEY}`);
   } finally {

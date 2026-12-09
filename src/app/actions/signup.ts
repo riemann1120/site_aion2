@@ -2,7 +2,7 @@
  * 注册 Server Actions（U2a 邮箱线 + U2b 手机线，双通道单 action）。
  *
  * sendSignupOtpAction — 发验证码（mock 固定码；投递通道按 channel 后接）。
- * signupAction — 校验 → 查重 → OTP → hash → 建用户 → session。
+ * signupAction — 校验 → 查重 → OTP → hash → 建用户 → session → 登录日志（U2f）。
  *
  * channel 判别式："email" | "phone"。
  * username：邮箱全文（usernameFromEmail）/ 区号+号码数字（usernameFromPhone）。
@@ -25,9 +25,11 @@ import {
   createUserRecord,
   findAuthCredentialByKey,
   findUserByUsername,
+  recordLoginSuccess,
 } from "@/lib/auth/dal";
 import { MOCK_CODE, sendOtp, verifyOtp } from "@/lib/auth/otp";
 import { hashPassword } from "@/lib/auth/password";
+import { getRequestMeta } from "@/lib/auth/request-meta";
 import { createSession } from "@/lib/auth/session";
 
 export type SignupChannel = "email" | "phone";
@@ -157,6 +159,8 @@ export async function signupAction(p: SignupPayload): Promise<SignupResult> {
     return { ok: false, field: "code", message: "验证码不正确" };
   }
 
+  // U2f：注册快照（IP / 客户端信息）随建用户落 user_info
+  const meta = await getRequestMeta();
   const passwordHash = await hashPassword(p.password);
   const { authId, userId } = await createUserRecord({
     userKey: r.key,
@@ -164,9 +168,24 @@ export async function signupAction(p: SignupPayload): Promise<SignupResult> {
     provider: "local",
     passwordHash,
     username: r.username,
+    registerIp: meta.ip,
+    clientInfo: meta.userAgent,
   });
 
-  await createSession(userId);
+  // 注册即登录：同口径记一条登录日志（U2f；best-effort）
+  const sid = await createSession(userId);
+  try {
+    await recordLoginSuccess({
+      authId,
+      userId,
+      sessionKey: sid,
+      ip: meta.ip,
+      userAgent: meta.userAgent,
+      source: meta.source,
+    });
+  } catch (e) {
+    console.error("[signup] recordLoginSuccess failed:", e);
+  }
 
   console.log("[signup] result:", {
     ok: true,

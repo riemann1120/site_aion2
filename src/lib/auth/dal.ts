@@ -1,21 +1,30 @@
 /**
- * 用户系统 DAL — 仅两张表的操作。
+ * 用户系统 DAL — 四表操作。
  *
- * 两层结构：
  *   auth_credential  — 统一凭据表（注册/登录核心）
  *   user_info        — 用户信息表（一对一）
+ *   user_login_log   — 登录日志（U2f）
+ *   user_logout_log  — 登出日志（U2f）
  *
  * 所有导出函数标注 'use server'，供 Server Actions 调用。
+ * 时间约定：datetime 字面量 = UTC+8 墙钟（见 ../db/time.ts）。
  */
 
 "use server";
 
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "../db";
-import { authCredential, userInfo } from "../db/schema";
+import { nowCst } from "../db/time";
+import {
+  authCredential,
+  userLoginLog,
+  userLogoutLog,
+  userInfo,
+} from "../db/schema";
 import type {
   DbAuthCredential,
   DbUser,
+  LogSource,
   SessionUser,
 } from "../db/schema";
 
@@ -123,6 +132,9 @@ export async function createUserRecord(
     userType: string;
     passwordHash?: string | null;
     provider?: string | null;
+    /** 注册快照（U2f）：IP / 客户端信息 → user_info */
+    registerIp?: string | null;
+    clientInfo?: string | null;
   } & { username: string },
 ): Promise<{ authId: number; userId: number }> {
   // 1. 插入凭据（先不设 passwordHash，后面更新）
@@ -135,10 +147,12 @@ export async function createUserRecord(
 
   const authId = authResult[0].id;
 
-  // 2. 插入用户信息
+  // 2. 插入用户信息（含注册快照：register_ip / client_info，U2f）
   const userResult = await db.insert(userInfo).values({
     authId,
     username: input.username,
+    registerIp: input.registerIp,
+    clientInfo: input.clientInfo,
   }).$returningId();
 
   const userId = userResult[0].id;
@@ -152,4 +166,54 @@ export async function createUserRecord(
   }
 
   return { authId, userId };
+}
+
+/* ── 登录 / 登出日志（U2f） ───────────────────────────────── */
+
+/**
+ * 登录成功：更新 last_login_at（UTC+8）+ login_count+1，并插一条登录日志。
+ * createSession 之后调用（携 sid）。
+ */
+export async function recordLoginSuccess(input: {
+  authId: number;
+  userId: number;
+  sessionKey: string;
+  ip: string | null;
+  userAgent: string | null;
+  source: LogSource;
+}): Promise<void> {
+  await db
+    .update(authCredential)
+    .set({
+      lastLoginAt: nowCst(),
+      loginCount: sql`${authCredential.loginCount} + 1`,
+    })
+    .where(eq(authCredential.id, input.authId));
+
+  await db.insert(userLoginLog).values({
+    userId: input.userId,
+    sessionKey: input.sessionKey,
+    ip: input.ip,
+    userAgent: input.userAgent,
+    source: input.source,
+  });
+}
+
+/**
+ * 登出：插一条登出日志（session_key 可能缺失 —— 仅参考）。
+ */
+export async function recordLogout(input: {
+  userId: number;
+  sessionKey: string | null;
+  ip: string | null;
+  userAgent: string | null;
+  source: LogSource;
+}): Promise<void> {
+  await db.insert(userLogoutLog).values({
+    userId: input.userId,
+    sessionKey: input.sessionKey,
+    ip: input.ip,
+    userAgent: input.userAgent,
+    source: input.source,
+  });
 }

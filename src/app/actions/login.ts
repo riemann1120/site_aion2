@@ -1,9 +1,11 @@
 /**
- * 登录 / 退出 Server Actions（U2c）。
+ * 登录 / 退出 Server Actions（U2c；U2f：登录 / 登出日志）。
  *
  * - loginAction：channel 判别式校验（loginEmailSchema / loginPhoneSchema）
- *   → user_key 查凭据 → status → argon2 验密码 → createSession（redis + cookie）。
- * - logoutAction：destroySession（删 redis session key + 清 cookie）。
+ *   → user_key 查凭据 → status → argon2 验密码 → createSession（redis + cookie）
+ *   → recordLoginSuccess（last_login_at/login_count + user_login_log，best-effort）。
+ * - logoutAction：destroySession（删 redis session key + 清 cookie，返回 sid）
+ *   → recordLogout（user_logout_log，best-effort）。
  *
  * 枚举防护：凭据不存在 / 密码错 → 统一文案「账号或密码不正确」。
  */
@@ -18,8 +20,14 @@ import {
   type LoginEmailInput,
   type LoginPhoneInput,
 } from "@/lib/auth/definitions";
-import { findAuthCredentialByKey, getUserByAuthId } from "@/lib/auth/dal";
+import {
+  findAuthCredentialByKey,
+  getUserByAuthId,
+  recordLoginSuccess,
+  recordLogout,
+} from "@/lib/auth/dal";
 import { verifyPassword } from "@/lib/auth/password";
+import { getRequestMeta } from "@/lib/auth/request-meta";
 import {
   createSession,
   destroySession,
@@ -93,7 +101,22 @@ export async function loginAction(p: LoginPayload): Promise<LoginResult> {
   const { match } = verifyPassword(r.password, cred.passwordHash);
   if (!match) return fail;
 
-  await createSession(user.id);
+  // U2f：请求元数据 + 登录日志（含 last_login_at / login_count 更新；best-effort）
+  const meta = await getRequestMeta();
+  const sid = await createSession(user.id);
+  try {
+    await recordLoginSuccess({
+      authId: cred.id,
+      userId: user.id,
+      sessionKey: sid,
+      ip: meta.ip,
+      userAgent: meta.userAgent,
+      source: meta.source,
+    });
+  } catch (e) {
+    console.error("[login] recordLoginSuccess failed:", e);
+  }
+
   console.log("[login] result:", {
     ok: true,
     username: user.username,
@@ -102,9 +125,23 @@ export async function loginAction(p: LoginPayload): Promise<LoginResult> {
   return { ok: true, username: user.username, userId: user.id };
 }
 
-/** 退出登录：删 redis 会话 + 清 cookie。 */
+/** 退出登录：删 redis 会话 + 清 cookie；插一条登出日志（U2f，best-effort）。 */
 export async function logoutAction(): Promise<void> {
   const userId = await getSessionUserId();
-  await destroySession();
-  console.log("[logout]", { userId });
+  const meta = await getRequestMeta();
+  const sid = await destroySession();
+  if (userId !== null) {
+    try {
+      await recordLogout({
+        userId,
+        sessionKey: sid,
+        ip: meta.ip,
+        userAgent: meta.userAgent,
+        source: meta.source,
+      });
+    } catch (e) {
+      console.error("[logout] recordLogout failed:", e);
+    }
+  }
+  console.log("[logout]", { userId, sid });
 }
