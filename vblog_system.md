@@ -803,6 +803,7 @@ SELECT post_id, 'comment' FROM vblog_comment WHERE user_id = :me AND post_id IN 
   - ✅ **V2.5 feed 内联评论预览**（同分支，提交 `6a1fb97`）：hydratePosts withComments + CommentPreview（最新 3 条，共 N 条跳详情，查看全部展开）+ PostCardFooter（乐观回填桥）。
   - ✅ lint（仅旧临时脚本 `scripts/tmp-check-comments.js` 2 error，非本链）/ build（/weibo、/weibo/[id] ◐ PPR）绿。
   - ✅ **合并回 main**：`vblog-v2` fast-forward（V2 + V2.5 + 收尾 = `01c7d35`/`6a1fb97`/`6255859`）。main 领先 atom/main。
+  - ✅ **双底栏修复（`b533048`，用户实测报）**：PostCard L110 无条件渲 `<ActionBar>` + `latestComments !== undefined` 分支再渲 PostCardFooter（内嵌 ActionBar）→ **feed 卡片两个底栏**（点赞/评论/转发重复两行）；详情页 latestComments=undefined 走 else 分支恰一个，故正常。修 = 去 L110，统一三元（feed → PostCardFooter，详情/转发 → 裸 ActionBar）。实测 13 卡 = 13 footer（perCard 全 1）✓。
   - ▶ **下一步**：V3（关注 + 个人主页；proxy.ts 守卫随 U3/U4 余量）。
 
 ---
