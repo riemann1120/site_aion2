@@ -317,8 +317,14 @@
   - **V1b（`e2d77eb`）**：发布 Server Action（createPostAction：session 复验 → FormData → dataURL→Buffer → put → createPost → updateTag("vblog-feed")；bodySizeLimit 3MB）+ `/weibo` 页（App Shell + Suspense；searchParams 入 Suspense 内 FeedSlot；◐ PPR）+ Composer/FeedList/PostCard/PostBody/PostImages + Nav「微博」入口（首页锚点 `#top`→`/#top`）。
   - **验收**：登录态发布文字帖 → feed 即时可见；配图链（canvas PNG → dataURL → public/uploads → DB → `/uploads/` 渲染）；DAL createPost/getFeed（id=34）；smoke 56 ✓；tsc/lint/build 绿（`/weibo` ◐）。
   - **坑**：cacheComponents × `dynamic="force-dynamic"`/壳层 searchParams → blocking-prerender-runtime（searchParams 须 Suspense 内消费）；headless rAF 饥饿 → Suspense $RC 不跑（shim 或 $RV($RB)）。
-  - **V1c（可见性语义修正，未提交）**：用户反馈「feed 只见自己的帖；发帖无公开/仅自己选项」→ 根因 = getFeed 关注流（follow UNION self，零关注 → 只剩自己；匿名空）。修：**可见性 = 唯一门槛，feed = 全站 public 流**（follow 留 V3）——getFeed/getPost 改 `public OR own-private`（viewer>0）；createPostAction 从 FormData 读 visibility（默认 public）；Composer 可见性开关（公开/仅自己）；PostCard private「仅自己」徽标。验证：smoke 59 ✓；浏览器端到端（登录切「仅自己」发帖 → DB private + 徽标；匿名 viewer0 见公开帖、不见 private）；Nav `<a>`→`<Link>`（lint 修）。
-  - ▶ **V1b/V1c 提交链**；V2（互动写路径）待。详见 `vblog_system.md` §8.3。
+  - **V1c（可见性语义修正，`553c156`）**：用户反馈「feed 只见自己的帖；发帖无公开/仅自己选项」→ 根因 = getFeed 关注流（follow UNION self，零关注 → 只剩自己；匿名空）。修：**可见性 = 唯一门槛，feed = 全站 public 流**（follow 留 V3）——getFeed/getPost 改 `public OR own-private`（viewer>0）；createPostAction 从 FormData 读 visibility（默认 public）；Composer 可见性开关（公开/仅自己）；PostCard private「仅自己」徽标。验证：smoke 59 ✓；浏览器端到端（登录切「仅自己」发帖 → DB private + 徽标；匿名 viewer0 见公开帖、不见 private）；Nav `<a>`→`<Link>`（lint 修）。
+  - ▶ **V1b/V1c 提交链（`e2d77eb`/`553c156`）**；V2（互动写路径）待。详见 `vblog_system.md` §8.3。
+- **2026-12-10（第三十三轮 · prod 部署包：scripts/deploy/2026-12-10/）**
+  - **需求（用户）**：今日工作部署到 prod——①代码 git pull（用户侧）；②schema 更新脚本（agent 侧）；**约定：每次更新新建 `scripts/deploy/<date>/` 子文件夹隔离**。
+  - **交付 `scripts/deploy/2026-12-10/`**：`migrate.ts`（自包含、幂等：9 表 `vblog_*` + FK×15 + INDEX×12 内联建表；前置检查四表基线；回读核验列名清单与 dev 基线一致）+ `0001_boring_chamber.sql`（canonical source）+ `README.md`（运行说明）。package.json 加 `migrate:weibo` script。
+  - **验证**：dev 库实演 drop→migrate（9 表 fresh ✓）→ idempotent 重跑 ✓ → restore（10 帖/6 图/1 提及/2 关联/1 话题，datetime ISO→CST 格式化）→ smoke **59 ✓** → lint/tsc/build 绿（`/weibo` ◐）。
+  - **生产运行**（用户 pull 后）：`npm run migrate:weibo`（读 `.env.local` DATABASE_URL；幂等可重跑）。
+  - ▶ 提交 `efd87bc`。V2（互动写路径）待。
 
 ## 七、阶段交接总结（2026-12-08 收尾 · 新会话从这里读起）
 
