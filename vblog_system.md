@@ -411,6 +411,8 @@ export async function uploadImage(file: File): Promise<{ url: string }> {
 
 Q1 方案 B（OSS）草拟：`ali-oss` SDK + STS 临时凭证（前端直传）或后端代理上传。
 
+> **⚠️ 生产配图服务坑（2026-12-10 实测）**：`next start` 启动时扫描 `public/` 建静态路由表，**运行期新增文件不生效（404）直到重启**；`next dev` 热监听无此问题。即时修 = 重启进程；根治 = **nginx 直出 `/uploads`**（`location ^~ /uploads/ { alias …/public/uploads/; }`，D3「nginx 直出」本意），与 Next 重启解耦。详见 `scripts/deploy/2026-12-10/README.md`。
+
 ---
 
 ## 六、页面与交互设计
