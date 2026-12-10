@@ -1,0 +1,660 @@
+---
+title: 微博系统 — 子系统 SSOT（规划与实施）
+target: V0–V4 MVP（发布 / feed / 互动核心闭环）
+date: 2026-12-10
+status: V0–V4 规划中（第一轮分析与规划完成）
+---
+
+# 微博系统 — 子系统 SSOT
+
+> 作用等同 `plan.md` / `user_system.md`：承载微博系统的规划与实施。
+> 与 `user_system.md` 并列：用户系统 SSOT = `user_system.md`，微博系统 SSOT = 本文，全站 SSOT = `plan.md`。
+
+---
+
+## 一、定位与目标
+
+### 1.1 定位
+
+微博系统 = 站点内「发布 + feed + 互动」能力层，基于已有用户系统（注册/登录完成）生长。参考新浪微博（weibo.com），大幅裁剪至核心功能。
+
+### 1.2 MVP 核心功能（裁剪后）
+
+| # | 功能 | 说明 | 对应微博原型 |
+|---|---|---|---|
+| F1 | 发微博（文字 + 图片） | 文本 ≤200 字、最多 4 图（测试期上限，常量可调）、可见性（公开/仅自己） | 发布器「写微博」 |
+| F2 | 首页 feed 流 | 关注的人的微博 + 自己的，游标分页，无限滚动 | 首页信息流 |
+| F3 | 个人主页 | 头像/用户名/简介 + 微博列表 + 粉丝/关注计数 | `/u/<id>` 页 |
+| F4 | 关注 / 粉丝 | 关注、取关、粉丝列表、关注列表 | friendships |
+| F5 | 点赞 | 对微博表态（toggle），计数 | attitudes |
+| F6 | 评论 | 对微博评论（一级，无楼中楼） | comments |
+| F7 | 转发 | 转发微博（引用原博卡片），计数 | reposts |
+| F8 | @提及 | 文本内 `@用户名` 高亮链接（不做通知） | @提及 |
+| F9 | 话题标签 | `#话题词#` 高亮链接 → 话题聚合页（轻量） | 话题 |
+| F10 | 微博详情页 | 单条微博正文 + 互动区（转/评/赞）+ 评论列表 | 博文正文页 |
+| F11 | 删除微博 | 作者删除自己的微博（级联清理） | 删除 |
+
+### 1.3 长期挂钩（MVP 不做，留接口）
+
+- **私信**（DM）— 独立子系统，用户系统已可支撑
+- **通知中心** — @提及 / 评论 / 点赞 / 关注通知（可后置为 V3）
+- **视频微博** — F1 发布器预留 `media[]` 多态（图片先行，视频后接）
+- **超话 / 热门榜单** — 话题页的强化形态
+- **信誉体系联动** — 用户 system `user_info.role` / `status` 已有钩子
+- **搜索** — MVP 用 LIKE 模糊搜（V3 可接全文索引）
+
+### 1.4 与项目运营节奏对齐
+
+- 2027.01「开放注册」→ 用户系统 U2a/U2b/U2c 已完成 ✅
+- 微博系统 MVP（V0–V4）目标：**2027.01–02**（与拉新期同步，feed 流作为内容消费主入口）
+- 2027.02–03 集中拉新 → 通知中心 V3（激活留存）
+- 2027.06–08 公测爆发 → 话题/超话 V4（内容运营）
+
+---
+
+## 二、现状与约束
+
+| 项目 | 现状 |
+|---|---|
+| **用户系统** | ✅ 完成（U2d）；四表模型（`auth_credential` / `user_info` / `user_login_log` / `user_logout_log`）；Redis 会话（sid cookie，7d 滑动）；`SessionUser { id, username, role, status }` |
+| **数据库** | MySQL 8.x（`db_aion2_platform` dev / `db_aion2_prod` prod）；`datetime(3)` UTC+8 墙钟；连接池 `SET time_zone='+08:00'`；`nowCst()` / `fmtCst()` SSOT |
+| **ORM** | drizzle-orm 0.45.4 + mysql2；`schema.ts` 四表；`drizzle-kit generate` 出 SQL |
+| **Redis** | ioredis 6.1.1；`session:{sid}`（cookie `aion2_session`，32B base64url sid，7d 滑动续期）/ `otp:*`；feed/限流可复用 |
+| **框架** | Next.js 16.5.0（App Router + src + Turbopack）；`cacheComponents: true`；Server Actions（`"use server"`）；`experimental.serverActions.allowedOrigins` |
+| **UI 语言** | 深蓝黑 + 金属金（`@theme` token）；`Reveal` 滚动显现；`SmartImage` 骨架屏；modal 常挂载 + `rendered` 挂载门 |
+| **构建模式** | `output: 'export'` 当前注释（常规 PPR 构建）；feed 页须动态（`cookies()` 读会话）→ ◐ PPR |
+| **已有组件** | `Nav`（两态：guest / logged-in `UserMenu`）、`LoginModal`、`RegisterModal`、`GoldDiamond`、`Icon` |
+| **待接线** | `proxy.ts` 守卫（user_system U3 余量）；`UserProvider`（U4 余量）— 微博页需登录守卫 |
+| **图片上传** | ❌ 无 OSS/S3 — MVP 方案待拍板（见 Q1） |
+| **文件存储** | ❌ 无本地 `uploads/` 约定 — 与 Q1 绑定 |
+
+### 2.1 关键约束
+
+1. **cacheComponents × feed**：feed 页读 `cookies()` → 须在 Suspense 内（同 `HomeNav` 模式）；壳静态、feed 流式。
+2. **Server Actions CSRF**：生产已配 `allowedOrigins`（`aion2.30cm.tech` / `*.30cm.tech`）。
+3. **时间约定**：新表所有时间列 = `datetime(3)`，`CURRENT_TIMESTAMP(3)` 默认，应用侧 `nowCst()`。
+4. **用户 FK**：微博/评论/关注均 FK → `user_info.id`（CASCADE）。
+5. **时区 hook**：连接池已 `SET time_zone='+08:00'`，新表继承。
+6. **Drizzle mysql-core**：`int('col', { unsigned: true })`、`varchar('col', { length: N })`、`.default(sql\`CURRENT_TIMESTAMP(3)\`)`、`$returningId()`。
+
+---
+
+## 三、决策表（第一轮 · 待拍板项标注）
+
+| # | 决策 | 结论 | 理由 / 备选 |
+|---|---|---|---|
+| D1 | Feed 模型 | **读扩散（pull）为主** | 规模小（万级用户），读时聚合关注列表 + UNION 自身微博；无需写扩散 inbox。大 V 场景留 V4。备选：推拉结合 |
+| D2 | Feed 分页 | **游标分页**（`cursor = lastSeenId`，`WHERE id < cursor ORDER BY id DESC LIMIT n`） | 无限滚动天然适配；游标 = 自增 id（单调）；无 offset 漂移 |
+| D3 | 图片存储 | **✅ Q1 = A（本地磁盘）起步 + 抽象层适配 A/B 双方案**：`upload.ts` 定接口（`put(key, file) → url` / `remove(key)`），MVP 实现 = 本地 `public/uploads/`（nginx 直出）；V3 切 OSS 只换实现不动调用方 | C（Redis 临时）弃；抽象层为 D3 定案的一部分，非可选 |
+| D4 | 图片处理 | **原图存 + `next/image` 渲染时缩放**（sharp 内置）；缩略图尺寸 `w=200`（卡片）/ `w=800`（详情） | MVP 不预生成缩略图文件；`next/image` + `images.remotePatterns`（若 OSS）或 `images.domains` |
+| D5 | 计数策略 | **冗余列**（`repost_count` / `comment_count` / `like_count`）+ 写时 `UPDATE ... +1/-1` | 避免每次 `COUNT(*)`；删除/取关时 `-1`；最终一致可接受 |
+| D6 | 评论层级 | **一级评论**（无楼中楼回复） | MVP 简化；回复 = `reply_to_comment_id` 可 NULL（预留）；楼中楼 V3 |
+| D7 | 转发模型 | **同表自引用 `repost_of_id`**（`vblog_post.repost_of_id` → 原博 id；转发行自带 `content` = 转评语，必填；`repost_count` 冗余计数）；feed 中转发显示为「转发了 @xxx：原文卡片」 | D19（第五轮拍板）：原「独立行 repost 表」方案废弃（§4.2 schema 即定案）；同表自引用省去 join，转发列表 = `idx_post_repost_of` |
+| D8 | @提及解析 | **存储时解析**：发布/评论时正则扫 `@username` → 存 `vblog_mention` 表（`post_id`, `user_id`）；渲染时高亮 | 不在渲染时 LIKE；vblog_mention 表兼做 V3 通知源 |
+| D9 | 话题解析 | **存储时解析**：正则扫 `#词#` → 存 `vblog_topic` 表（`name`, `slug`）+ `vblog_post_topic` 关联表 | 话题页 = `WHERE slug = ?` 聚合；无主持人/打榜 |
+| D10 | 可见性 | **`visibility` 列**：`public`（默认）/ `private`（仅自己）；feed/列表查询 `WHERE visibility='public' OR user_id = me` | 「仅粉丝可见」V3（需 join follow） |
+| D11 | 关注模型 | **`vblog_user_follow` 表**（`follower_id` / `followee_id`，UNIQUE 复合）+ **新建 `vblog_user_follow_stat` 计数表**（`user_id` PK / `follow_count` / `follower_count`）；原则：vblog 相关一律新表，不动 user_info 四表 | ✅ Q2 定案（用户拍板：新表，不动原 user 部分） |
+| D12 | Feed 缓存 | **MVP 无 Redis feed 缓存**；直查 MySQL（索引 `(user_id, created_at DESC)`）；V3 量大再加 Redis sorted set | 万级用户单表查询足够；避免双写一致性复杂度 |
+| D13 | 删除策略 | **软删除**（`deleted_at` datetime(3) NULL）；列表查询 `WHERE deleted_at IS NULL`；保留 FK 链 | 硬删除级联清理复杂（评论/点赞/转发引用）；软删 + 定期清理 |
+| D14 | 路由前缀 | **`/weibo`**（首页 feed）/ `/weibo/<id>`（详情）/ `/u/<username>`（个人主页）/ `/u/<username>/follow`（关注列表）/ `/u/<username>/follower`（粉丝列表）/ `/topic/<slug>`（话题页） | `@` 提及链接 = `/u/<username>`；`#` 话题链接 = `/topic/<slug>` |
+| D15 | 登录守卫 | **`proxy.ts`**（user_system U3 余量）matcher：`/weibo/*`、`/u/*/follow`、`/u/*/follower`；未登录 → `/login?next=` | 个人主页公开可看；发布/互动需登录 |
+| D16 | 表名前缀 | **vblog 子系统全部新表以 `vblog_` 前缀**（9 表：`vblog_post` / `vblog_comment` / `vblog_post_like` / `vblog_user_follow` / `vblog_user_follow_stat` / `vblog_post_image` / `vblog_mention` / `vblog_topic` / `vblog_post_topic`）；user 系统四表（`auth_credential` / `user_info` / `user_login_log` / `user_logout_log`）不动 | ✅ 用户拍板（2026-12-10 第三轮）；与 D11「vblog 一律新表」同族原则 |
+| D17 | 存储选型 | **MySQL**（vs MongoDB）：九表中七表为行式 + 强 FK；feed = JOIN + 子查询 + 游标分页；计数 = ACID 事务；已有 MySQL 栈（drizzle/迁移/时间约定）。MongoDB 分片优势在万级规模用不到 | ✅ 用户拍板（第四轮）；六维对比见 info/vblog系统问题讨论.pdf §03 |
+| D18 | 站点集成 | **Q6–Q9 全拍板**：Q6 `/u/<username>` 归 vblog（user_system 贡献 user_info）；Q7 Nav links 加「微博」+ UserMenu 加「我的主页」；Q8 Nav 提升到 `layout.tsx`（RootNav，删 page.tsx HomeNav）；Q9 独立子产品 + 复用站点视觉系统（abyss/gold/line/rounded-2xl） | ✅ 用户拍板（第四轮）；详见 info/vblog系统问题讨论.pdf §05–06 |
+| D19 | U3/U4 余量时序 | **V0–V2 先行，V3 前补 U3/U4**（proxy.ts 守卫 + UserProvider）；V0–V2 不依赖 proxy（feed 页读会话走 HomeNav Suspense 模式，`getSessionUserId()` 内联） | ✅ 用户拍板（第五轮）；U3/U4 = user_system.md 余量，非 vblog 阻塞 |
+| D20 | 开工顺序 | **V0（数据层）先行，不碰 UI**；Q8 Nav 提升 layout 随 V1（feed 页依赖 RootNav）；U3/U4 随 V3 | ✅ 用户拍板（第五轮）；依赖链 V0 → {V1, V2} → V3 → V4 不变 |
+
+### 3.1 待拍板（Q#）— ✅ 2026-12-10 已全部拍板
+
+| # | 问题 | 拍板结果 | 状态 |
+|---|---|---|---|
+| Q1 | 图片存储方案 | **A = 本地磁盘起步**，抽象层适配 A/B 双方案（后续可升级 OSS） | ✅ 已拍板 |
+| Q2 | 关注计数存放 | **新建计数表**（`vblog_user_follow_stat`）；原则：vblog 相关一律新表，不动 user_info 四表 | ✅ 已拍板 |
+| Q3 | 微博字数上限 | **200 字 / 4 图**（测试阶段精简；上限集中为常量，后续放开） | ✅ 已拍板 |
+| Q4 | 话题词长度 / 格式 | `#词#`（4–32 字，同微博规则）；URL slug = encodeURIComponent | ✅ 按推荐 |
+| Q5 | Feed 页首屏条数 | **20 条**（每页 20；改页大小 = 改一处常量） | ✅ 已拍板 |
+
+> **讨论状态**：Q1–Q9 + D1–D20 全定；第五轮拍板 D7 改述（repost_of_id 同表自引用）+ D19/D20（U3/U4 时序 + 开工顺序）→ **可进 V0**（2026-12-10）。
+
+---
+
+## 四、数据模型（9 表：7 主表 + 2 关联表）
+
+### 4.1 表清单
+
+| 表 | 用途 | FK |
+|---|---|---|
+| `vblog_post` | 微博主表（原创 + 转发） | `user_id` → `user_info.id` |
+| `vblog_post_image` | 微博配图（1–4 张，测试期上限） | `post_id` → `post.id` |
+| `vblog_comment` | 评论（一级） | `post_id` → `post.id`；`user_id` → `user_info.id` |
+| `vblog_post_like` | 点赞（UNIQUE `post_id` + `user_id`） | `post_id` / `user_id` |
+| `vblog_user_follow` | 关注关系（UNIQUE `follower_id` + `followee_id`） | `follower_id` / `followee_id` → `user_info.id` |
+| `vblog_user_follow_stat` | 关注计数（`user_id` PK / `follow_count` / `follower_count`）— Q2：新表，不动 user_info | `user_id` → `user_info.id`（1:1） |
+| `vblog_mention` | @提及解析 | `post_id`（或 `comment_id`）；`user_id` |
+| `vblog_topic` | 话题词表 | `slug` UNIQUE |
+| `vblog_post_topic` | 微博-话题关联（N:M） | `post_id` / `topic_id` |
+
+### 4.2 `vblog_post` 表（核心）
+
+```
+id            int unsigned PK autoincrement
+user_id       int unsigned NOT NULL         -- FK → user_info.id CASCADE
+content       text NOT NULL                 -- ≤200 字（应用层校验；上限常量 POST_MAX_CHARS，测试期值，后续放开）
+visibility    varchar(16) DEFAULT 'public'  -- 'public' | 'private'
+repost_of_id  int unsigned NULL             -- FK → vblog_post.id（转发指向原博；原创为 NULL）
+repost_count  int unsigned DEFAULT 0        -- 冗余计数（转发数）
+comment_count int unsigned DEFAULT 0        -- 冗余计数（评论数）
+like_count    int unsigned DEFAULT 0        -- 冗余计数（点赞数）
+image_count   tinyint unsigned DEFAULT 0    -- 0–4（测试期上限；快速判断有无图，避免 join）
+deleted_at    datetime(3) NULL              -- 软删除
+created_at    datetime(3) DEFAULT CURRENT_TIMESTAMP(3)
+updated_at    datetime(3) DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+
+INDEX idx_post_user_created (user_id, created_at DESC)   -- 个人主页 / feed
+INDEX idx_post_created (created_at DESC)                  -- 全局 feed（热门/最新）
+INDEX idx_post_repost_of (repost_of_id)                   -- 转发列表
+```
+
+### 4.3 `vblog_comment` 表
+
+```
+id            int unsigned PK autoincrement
+post_id       int unsigned NOT NULL         -- FK → vblog_post.id CASCADE
+user_id       int unsigned NOT NULL         -- FK → user_info.id CASCADE
+content       varchar(1000) NOT NULL        -- ≤1000 字
+reply_to_id   int unsigned NULL             -- FK → vblog_comment.id（楼中楼预留，MVP NULL）
+like_count    int unsigned DEFAULT 0
+deleted_at    datetime(3) NULL
+created_at    datetime(3) DEFAULT CURRENT_TIMESTAMP(3)
+
+INDEX idx_comment_post_created (post_id, created_at DESC)
+INDEX idx_comment_user (user_id, created_at DESC)
+```
+
+### 4.4 `vblog_post_like` 表
+
+```
+id         int unsigned PK autoincrement
+post_id    int unsigned NOT NULL            -- FK → vblog_post.id CASCADE
+user_id    int unsigned NOT NULL            -- FK → user_info.id CASCADE
+created_at datetime(3) DEFAULT CURRENT_TIMESTAMP(3)
+
+UNIQUE uk_like (post_id, user_id)           -- 去重
+INDEX idx_like_user (user_id, created_at DESC)  -- 「我赞过的」
+```
+
+### 4.5 `vblog_user_follow` 表
+
+```
+id          int unsigned PK autoincrement
+follower_id int unsigned NOT NULL           -- FK → user_info.id CASCADE
+followee_id int unsigned NOT NULL           -- FK → user_info.id CASCADE
+created_at  datetime(3) DEFAULT CURRENT_TIMESTAMP(3)
+
+UNIQUE uk_follow (follower_id, followee_id)
+INDEX idx_follow_followee (followee_id, created_at DESC)  -- 粉丝列表
+INDEX idx_follow_follower (follower_id, created_at DESC)  -- 关注列表
+```
+
+### 4.5b `vblog_user_follow_stat` 表（Q2：关注计数新表，不动 user_info）
+
+```
+user_id       int unsigned PK              -- FK → user_info.id CASCADE（1:1）
+follow_count  int unsigned DEFAULT 0       -- 关注数（我关注的人）
+follower_count int unsigned DEFAULT 0      -- 粉丝数（关注我的人）
+updated_at    datetime(3) DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+```
+
+- 写入时机：`toggleFollow` 事务内 `INSERT ... ON DUPLICATE KEY UPDATE follow_count = follow_count ± 1`（关注方）/ `follower_count ± 1`（被关注方）；行缺失时 `INSERT` 建行（首关即建）。
+- 读取时机：个人主页 / UserProfileCard 直读本表（替代 `COUNT(*)`）。
+- 原则（Q2）：**vblog 相关计数/状态一律新表；`user_info` / `auth_credential` / 两日志表零改动**。post 级计数（repost/comment/like_count）仍在 `vblog_post` 表冗余列（D5），不混入本表。
+
+### 4.6 `vblog_post_image` 表
+
+```
+id         int unsigned PK autoincrement
+post_id    int unsigned NOT NULL            -- FK → vblog_post.id CASCADE
+url        varchar(512) NOT NULL            -- 图片 URL（本地路径或 OSS URL）
+thumb_url  varchar(512) NULL                -- 缩略图 URL（可选，MVP = url）
+sort_order tinyint unsigned DEFAULT 0       -- 0–3（测试期 4 图上限）
+width      int unsigned NULL                -- 原图宽（可选）
+height     int unsigned NULL                -- 原图高（可选）
+
+INDEX idx_image_post (post_id, sort_order)
+```
+
+### 4.7 `vblog_mention` 表
+
+```
+id         int unsigned PK autoincrement
+post_id    int unsigned NULL                -- FK → vblog_post.id CASCADE（评论提及时 NULL）
+comment_id int unsigned NULL                -- FK → vblog_comment.id CASCADE（MVP 可选）
+user_id    int unsigned NOT NULL            -- FK → user_info.id CASCADE（被提及者）
+created_at datetime(3) DEFAULT CURRENT_TIMESTAMP(3)
+
+INDEX idx_mention_user (user_id, created_at DESC)  -- 「我的提及」（V3 通知）
+INDEX idx_mention_post (post_id)
+```
+
+### 4.8 `vblog_topic` + `vblog_post_topic`
+
+```
+vblog_topic:
+id         int unsigned PK autoincrement
+name       varchar(64) NOT NULL UNIQUE   -- '#词'（含两侧 #）
+slug       varchar(128) NOT NULL UNIQUE  -- encodeURIComponent(name)
+post_count int unsigned DEFAULT 0        -- 冗余计数
+created_at datetime(3) DEFAULT CURRENT_TIMESTAMP(3)
+
+post_vblog_topic:
+post_id    int unsigned NOT NULL         -- FK → vblog_post.id CASCADE
+topic_id   int unsigned NOT NULL         -- FK → vblog_topic.id CASCADE
+created_at datetime(3) DEFAULT CURRENT_TIMESTAMP(3)
+
+UNIQUE uk_post_topic (post_id, topic_id)
+INDEX idx_pt_topic (topic_id, created_at DESC)
+```
+
+### 4.9 类型导出（`schema.ts` 追加）
+
+```ts
+export const POST_VISIBILITIES = ["public", "private"] as const;
+export type PostVisibility = (typeof POST_VISIBILITIES)[number];
+
+export type DbPost = typeof vblogPost.$inferSelect;
+export type NewDbPost = typeof vblogPost.$inferInsert;
+// ... vblogComment / vblogPostLike / vblogUserFollow / vblogUserFollowStat / vblogPostImage / vblogMention / vblogTopic / vblogPostTopic（9 表）
+```
+
+---
+
+## 五、目录与接口草拟
+
+### 5.1 文件树（新增）
+
+```
+src/
+├── lib/
+│   ├── db/
+│   │   └── schema.ts              ← 追加 9 表（vblog_post/vblog_comment/vblog_post_like/vblog_user_follow/vblog_user_follow_stat/vblog_post_image/vblog_mention/vblog_topic/vblog_post_topic）
+│   ├── weibo/
+│   │   ├── dal.ts                 ← "use server" DAL：getFeed / getPost / createPost / deletePost / toggleLike / createComment / repost / toggleFollow / getUserProfile / getTopicPosts
+│   │   ├── feed.ts                ← feed 查询构建器（读扩散聚合：关注列表 UNION 自身）
+│   │   ├── parse.ts               ← @提及 / #话题 正则解析 + vblog_mention/vblog_topic 落库
+│   │   ├── constants.ts           ← 上限常量单源：POST_MAX_CHARS=200 / POST_MAX_IMAGES=4 / FEED_PAGE_SIZE=20 / TOPIC_LEN=4–32（Q3/Q5：测试期值，放开 = 改此文件）
+│   │   └── upload.ts              ← 图片上传抽象层（Q1=A）：接口 put(key,file)→url / remove(key)；MVP 实现 = 本地磁盘，V3 换 OSS 实现
+├── app/
+│   ├── weibo/
+│   │   ├── page.tsx               ← /weibo — feed 首页（◐ PPR；Suspense 内读会话）
+│   │   ├── [id]/
+│   │   │   └── page.tsx           ← /weibo/<id> — 微博详情（正文 + 评论 + 互动）
+│   │   ├── actions.ts             ← "use server"：createPostAction / deletePostAction / toggleLikeAction / createCommentAction / repostAction / toggleFollowAction
+│   │   └── components/
+│   │       ├── FeedList.tsx       ← client：无限滚动（IntersectionObserver + Server Action loadMore）
+│   │       ├── PostCard.tsx       ← 单条微博卡片（正文/图/互动栏）
+│   │       ├── Composer.tsx       ← client：发布器（文字 + 图片上传 + 可见性）
+│   │       ├── CommentList.tsx    ← client：评论列表 + 评论输入框
+│   │       └── ActionBar.tsx      ← client：转/评/赞按钮（optimistic UI）
+│   ├── u/
+│   │   └── [username]/
+│   │       ├── page.tsx           ← /u/<username> — 个人主页（公开；微博列表）
+│   │       ├── follow/
+│   │       │   └── page.tsx       ← /u/<username>/follow — 关注列表（登录守卫）
+│   │       └── follower/
+│   │           └── page.tsx       ← /u/<username>/follower — 粉丝列表（登录守卫）
+│   ├── topic/
+│   │   └── [slug]/
+│   │       └── page.tsx           ← /topic/<slug> — 话题聚合页
+│   └── search/
+│       └── page.tsx               ← /search?q= — LIKE 模糊搜（微博内容 + 用户名）
+├── components/
+│   ├── PostCard.tsx               ← （共享；或 weibo/components）
+│   └── UserProfileCard.tsx        ← 个人主页头部卡（头像/用户名/简介/计数/关注按钮）
+└── proxy.ts                       ← （user_system U3 余量；matcher 加 /weibo/*）
+```
+
+### 5.2 DAL 签名草拟（`src/lib/weibo/dal.ts`）
+
+```ts
+"use server";
+
+// ── Feed ──
+export async function getFeed(opts: {
+  userId: number;               // 当前用户（读会话）
+  cursor?: number;              // 游标（lastSeenPostId）
+  limit?: number;               // 默认 20
+}): Promise<{ posts: FeedPost[]; nextCursor: number | null }>
+
+// ── 单条 ──
+export async function getPost(id: number): Promise<FeedPost | null>
+
+// ── 发布 ──
+export async function createPost(p: {
+  userId: number;
+  content: string;
+  visibility: PostVisibility;
+  images?: string[];            // URL 列表（先 upload 后传 URL）
+}): Promise<{ ok: true; id: number } | { ok: false; message: string }>
+
+export async function deletePost(postId: number, userId: number): Promise<{ ok: boolean }>
+
+// ── 互动 ──
+export async function toggleLike(postId: number, userId: number): Promise<{ ok: boolean; liked: boolean; count: number }>
+export async function createComment(postId: number, userId: number, content: string): Promise<{ ok: true; id: number } | { ok: false; message: string }>
+export async function repost(postId: number, userId: number, content: string): Promise<{ ok: true; id: number } | { ok: false; message: string }>
+
+// ── 关注 ──
+export async function toggleFollow(followerId: number, followeeId: number): Promise<{ ok: boolean; following: boolean }>
+
+// ── 个人主页 ──
+export async function getUserProfile(username: string, viewerId?: number): Promise<{
+  user: ProfileUser;
+  isFollowing: boolean;
+  stats: { postCount: number; followCount: number; followerCount: number };
+} | null>
+
+// ── 话题 ──
+export async function getTopicPosts(slug: string, cursor?: number, limit?: number): Promise<{ posts: FeedPost[]; nextCursor: number | null }>
+```
+
+### 5.3 FeedPost 类型（查询结果扁平化）
+
+```ts
+interface FeedPost {
+  id: number;
+  userId: number;
+  username: string;
+  avatar?: string | null;
+  content: string;
+  visibility: PostVisibility;
+  images: { url: string; thumbUrl: string | null }[];
+  repostOf?: { id: number; username: string; content: string } | null;  // 转发原博摘要
+  topics: { name: string; slug: string }[];
+  mentions: { username: string }[];
+  counts: { repost: number; comment: number; like: number };
+  likedByMe: boolean;
+  repostedByMe: boolean;
+  commentedByMe: boolean;
+  createdAt: string;            // fmtCst 格式化后（"2026-12-10 14:30"）
+  isDeleted: boolean;
+}
+```
+
+### 5.4 Server Actions（`src/app/weibo/actions.ts`）
+
+```ts
+"use server";
+
+export async function createPostAction(formData: FormData): Promise<ActionResult>
+export async function deletePostAction(postId: number): Promise<ActionResult>
+export async function toggleLikeAction(postId: number): Promise<{ liked: boolean; count: number }>
+export async function createCommentAction(postId: number, content: string): Promise<ActionResult>
+export async function repostAction(postId: number, content: string): Promise<ActionResult>
+export async function toggleFollowAction(userId: number): Promise<{ following: boolean }>
+export async function loadMoreFeedAction(cursor: number): Promise<{ posts: FeedPost[]; nextCursor: number | null }>
+```
+
+每个 action 内：`getSessionUserId()` → `userId` → 调 DAL → `revalidatePath("/weibo")`（或对应路径）。
+
+### 5.5 图片上传（`src/lib/weibo/upload.ts`）
+
+Q1 方案 A（本地磁盘）草拟：
+
+```ts
+export async function uploadImage(file: File): Promise<{ url: string }> {
+  // 1. 校验：type（jpeg/png/webp/gif）、size ≤5MB
+  // 2. 存 public/uploads/<yyyymm>/<randomBytes(8).hex>.<ext>
+  // 3. 返回 /uploads/<yyyymm>/<name>.<ext>
+  // 4. next/image 渲染（本地路径，无需 remotePatterns）
+}
+```
+
+Q1 方案 B（OSS）草拟：`ali-oss` SDK + STS 临时凭证（前端直传）或后端代理上传。
+
+---
+
+## 六、页面与交互设计
+
+### 6.1 `/weibo` — feed 首页（◐ PPR）
+
+```
+┌─ App Shell（静态）─────────────────────────────┐
+│ Nav（HomeNav Suspense 槽，同首页模式）            │
+│ ┌─ Composer（仅登录态显示）─────────────────┐    │
+│ │ [头像] [文本框 placeholder="有什么新鲜事？"]  │    │
+│ │ [图片按钮] [可见性▾] [发布]                │    │
+│ └───────────────────────────────────────┘    │
+│ <Suspense fallback={<FeedSkeleton/>}>          │
+│   <FeedList/>                                  │
+│     └─ PostCard × N（无限滚动，loadMoreAction）  │
+│ </Suspense>                                    │
+└───────────────────────────────────────────────┘
+```
+
+- **Composer**：`"use client"`；textarea auto-grow；图片 `<input type=file multiple>` + 预览网格（9 宫格）；可见性下拉（公开/仅自己）；发布 → `createPostAction` → `router.refresh()` 或 optimistic prepend。
+- **FeedList**：`"use client"`；首屏 = Server Component 内 `getFeed()` 预取；`IntersectionObserver` 触底 → `loadMoreFeedAction(cursor)` → append。
+- **PostCard**：头像 + 用户名 + 时间（`fmtCst`，<24h 显示相对时间）+ 正文（@提及金色链接、#话题金色链接）+ 图片网格（1 图满宽、2–3 图三等分、4 图 2×2）+ 转发卡片（若 repost）+ ActionBar（转发/评论/点赞，数字即时更新）。
+
+### 6.2 `/weibo/<id>` — 微博详情
+
+```
+PostCard（大版：正文全展开、图片可点击放大）
+├─ ActionBar（转发/评论/点赞，大号）
+├─ 转发链（若为转发：原博卡片可展开）
+├─ CommentList
+│   ├─ CommentInput（登录态；≤1000 字）
+│   └─ CommentItem × N（头像/用户名/时间/正文/点赞）
+└─ 评论分页（游标，每页 20）
+```
+
+### 6.3 `/u/<username>` — 个人主页（公开）
+
+```
+UserProfileCard
+├─ 头像（96px 圆）+ 用户名 + 简介（user_info.extra.bio）
+├─ 计数行：微博 N · 关注 N · 粉丝 N（链接 → follow/follower 页）
+├─ [关注 / 已关注] 按钮（登录态；toggleFollowAction）
+└─ Tab：微博 | 图片（可选 V3）
+   └─ PostCard 列表（该用户微博，游标分页）
+```
+
+### 6.4 `/u/<username>/follow` & `/follower` — 关注/粉丝列表（登录守卫）
+
+```
+列表行：头像 + 用户名 + 简介摘要 + [关注/互相关注] 按钮
+游标分页（每页 20）
+```
+
+### 6.5 `/topic/<slug>` — 话题页
+
+```
+话题头：#话题词# + N 条微博
+PostCard 列表（含该话题的所有公开微博，游标分页）
+```
+
+### 6.6 `/search?q=` — 搜索页（MVP LIKE）
+
+```
+Tab：微博 | 用户
+微博：content LIKE '%q%'（AND visibility='public' OR user=me），游标分页
+用户：username LIKE '%q%'，游标分页
+```
+
+### 6.7 设计语言（沿用站内）
+
+- **卡片**：`rounded-2xl border border-line bg-surface`（同首页区块卡）
+- **按钮**：金色主按钮（`bg-gold text-abyss`）；次按钮（`border-gold/40 text-gold-soft`）
+- **链接**：金色下划线扫入（`after:scale-x` hover）
+- **头像**：圆徽（`rounded-full border border-gold/50 bg-gold/15`）或图片（`next/image`）
+- **时间**：`text-ink-faint text-xs`（`fmtCst`）
+- **@提及 / #话题**：`text-gold-soft hover:underline`
+- **无限滚动**：`IntersectionObserver` + `SmartImage` 骨架屏占位
+- **Reveal**：PostCard 入 `Reveal`（滚动显现，同首页）
+
+---
+
+## 七、Feed 查询设计（读扩散）
+
+### 7.1 Feed SQL 草拟
+
+```sql
+-- 关注列表（子查询）+ 自身微博，UNION ALL，按 created_at DESC 取前 N
+SELECT p.* FROM vblog_post p
+WHERE (
+  p.user_id = :me
+  OR p.user_id IN (SELECT followee_id FROM vblog_user_follow WHERE follower_id = :me)
+)
+AND p.visibility = 'public'
+AND p.deleted_at IS NULL
+AND (:cursor IS NULL OR p.id < :cursor)
+ORDER BY p.id DESC
+LIMIT :limit;
+```
+
+- **索引**：`idx_post_user_created (user_id, created_at DESC)` 覆盖 `user_id IN (...)` + `ORDER BY id DESC`（id 单调 ≈ created_at 单调）。
+- **关注列表上限**：MySQL `IN` 子查询无硬上限；若关注 >1000 人，可拆为临时表或 JOIN（V4）。
+- **优化**：`EXISTS` 替代 `IN`（MySQL 8 optimizer 通常等价）；或先取关注列表（Redis SET `follow:{userId}`）再 `IN (:followIds)`。
+
+### 7.2 「我的微博」vs「首页 feed」
+
+- **首页 feed**（`/weibo`）= 上述 UNION 查询（关注 + 自己）。
+- **个人主页**（`/u/<username>`）= `WHERE user_id = :targetId AND visibility='public'`。
+- **我赞过的**（V3）= `JOIN vblog_post_like ON post_id WHERE user_id = :me`。
+
+### 7.3 互动状态批量查询
+
+PostCard 需 `likedByMe` / `repostedByMe` / `commentedByMe`：
+
+```sql
+-- 一次查当前页所有 vblog_post 的我的状态
+SELECT post_id, 'like' AS kind FROM vblog_post_like WHERE user_id = :me AND post_id IN (:ids)
+UNION ALL
+SELECT repost_of_id, 'repost' FROM vblog_post WHERE user_id = :me AND repost_of_id IN (:ids)
+UNION ALL
+SELECT post_id, 'comment' FROM vblog_comment WHERE user_id = :me AND post_id IN (:ids) AND deleted_at IS NULL;
+```
+
+单页 ≤20 条 → `IN` 列表 ≤20，无性能问题。
+
+---
+
+## 八、分阶段（V0 → V4）
+
+| 阶段 | 任务 | 交付物 | 验收 |
+|---|---|---|---|
+| **V0 数据层** | `schema.ts` 追加 9 表（vblog_ 前缀）；`drizzle-kit generate`；迁移执行；`lib/weibo/dal.ts` 骨架（getFeed / getPost / getUserProfile） | 9 表就绪 + DAL 查询可跑 | tsc / lint / build 绿；smoke 扩展（S7：feed 查询 + 游标分页 + 互动状态） |
+| **V1 发布 + feed** | `Composer`（文字 + 图片上传 Q1）；`createPostAction`；`parse.ts`（@/# 解析）；`/weibo` 页（FeedList + PostCard，◐ PPR） | 发布 → feed 可见全链 | 浏览器全流程：发文字微博 → feed 出现 → 刷新持久；390/1440 vision；console `[weibo]` payload/result |
+| **V2 互动** | `toggleLikeAction` / `createCommentAction` / `repostAction`；`ActionBar`（optimistic）；`CommentList`；`/weibo/<id>` 详情页 | 转评赞闭环 + 详情页 | 点赞 toggle 计数即时；评论出现在详情页；转发显示原博卡片；390/1440 vision |
+| **V3 关注 + 个人主页** | `toggleFollowAction`；`/u/<username>` 页；`/u/<username>/follow` & `/follower`；`UserProfileCard` | 关注闭环 + 主页 | 关注 → feed 出现其微博；粉丝列表正确；主页计数准确；登录守卫（proxy.ts matcher） |
+| **V4 话题 + 搜索 + 打磨** | `vblog_topic` / `vblog_post_topic`；`/topic/<slug>`；`/search?q=`（LIKE）；`deletePostAction`（软删）；视觉/a11y 收尾 | V0–V4 收口 | lint/tsc/build；390/360/1440；`docs/` 截图基线；smoke S7 全绿 |
+
+> 依赖链：V0 → {V1, V2} → V3 → V4。每阶段收口提交。实施中如需细化，用小写字母编号（V1a、V1b…）。
+
+### 8.1 阶段验收门（通用）
+
+- `npm run lint`（0 error 0 warning）
+- `npx tsc --noEmit`（0 错）
+- `npm run build`（绿；`/weibo` = ◐ PPR）
+- `npm run smoke`（S7 扩展：feed / 互动 / 关注 / 话题查询回读）
+- 浏览器全流程（登录态；390 + 1440 双视口截图 vision 复核）
+- console `[weibo]` payload/result 输出（规则 6）
+
+---
+
+## 九、安全与质量清单
+
+| # | 项 | 要求 |
+|---|---|---|
+| S1 | 登录守卫 | `proxy.ts` matcher `/weibo/*`、`/u/*/follow`、`/u/*/follower`；action 内 `getSessionUserId()` 复验（Redis GET + `status='active'`） |
+| S2 | 可见性过滤 | feed / 列表查询 `WHERE visibility='public' OR user_id = me`；private 微博仅作者可见 |
+| S3 | 软删过滤 | 所有列表 `AND deleted_at IS NULL` |
+| S4 | 图片校验 | type（jpeg/png/webp/gif）、size ≤5MB、文件名随机（`randomBytes(8).hex`）；数量 ≤ POST_MAX_IMAGES（常量） |
+| S5 | XSS | React 默认转义；@/# 高亮渲染为 `<a>`（非 `dangerouslySetInnerHTML`）；URL 属性校验（`/uploads/` 前缀或 OSS 域名白名单） |
+| S6 | CSRF | Server Actions `allowedOrigins`（生产已配）；action 内复验会话 |
+| S7 | 限流 | Redis INCR + EXPIRE：发布（`weibo:post:{userId}` 60s ≤5）、评论（`weibo:cmt:{userId}` 30s ≤10）、点赞（`weibo:like:{userId}` 1s ≤3）— V4 接入 |
+| S8 | 计数一致 | 写时 `UPDATE vblog_post SET like_count = like_count + 1`；删除/取关 `-1`；GREATEST(0, …) 防负 |
+| S9 | 时间 | 新表 `datetime(3)` + `CURRENT_TIMESTAMP(3)`；显示 `fmtCst` |
+| S10 | FK CASCADE | vblog_*（post/comment/like/follow/image）→ `user_info.id` CASCADE；vblog_comment/like/image/mention → `vblog_post.id` CASCADE |
+
+---
+
+## 十、风险（R#）
+
+| # | 风险 | 缓解 |
+|---|---|---|
+| R1 | **Feed IN 子查询性能**（关注 >1000 人时） | MVP 万级用户无碍；V4 拆 Redis SET `follow:{userId}` + `IN (:ids)` 或临时表 |
+| R2 | **计数漂移**（并发写 +1/-1；vblog_post 计数 + vblog_user_follow_stat 两路） | MySQL `UPDATE ... SET count = count + 1` / `ON DUPLICATE KEY UPDATE` 原子；极端情况定期 `COUNT(*)` 校准脚本 |
+| R3 | **图片存储扩展**（本地磁盘 → 多机） | ✅ Q1=A：`upload.ts` 抽象层（put/remove 接口），V3 切 OSS 只换实现不动调用方 |
+| R4 | **cacheComponents × feed**（`cookies()` 在 Suspense 外） | 同 `HomeNav` 模式：`/weibo` = App Shell + `<Suspense>` 内 async feed；◐ PPR |
+| R5 | **@提及 / #话题 解析误判**（正文含 `@` 或 `#` 但非提及/话题） | 正则保守：`@` 后接 `[a-zA-Z0-9_\u4e00-\u9fa5]{1,128}` 且匹配已有 username；`#词#` 两侧 `#` 闭合且 4–32 字 |
+| R6 | **软删累积**（deleted_at 行不删） | 定期清理脚本（V3）：`DELETE WHERE deleted_at < NOW() - INTERVAL 90 DAY`（含 FK 链） |
+| R7 | **无限滚动 × PPR**（feed 页壳静态、流式） | Suspense fallback = `FeedSkeleton`（PostCard 骨架 ×3）；无布局跳动 |
+
+---
+
+## 十一、与 plan.md 的关系
+
+- `plan.md` = 全站 SSOT（目标 / 决策 / 进度 / 阶段交接）。
+- `vblog_system.md` = 微博系统 SSOT（本文件；范围 / 决策 / 数据模型 / 分阶段 / 风险）。
+- `user_system.md` = 用户系统 SSOT（已完成 U2d；U3/U4 余量与微博系统 V3 登录守卫交汇）。
+- 互指：`plan.md` §五待办 + §六进度记录指向本文；本文引 `plan.md` §七交接。
+
+---
+
+## 十二、决策记录
+
+| 日期 | 决策 | 备注 |
+|---|---|---|
+| 2026-12-10 | 微博系统立项；参考 weibo.com 裁剪至 F1–F11 核心功能 | 第一轮分析与规划（本文） |
+| 2026-12-10 | D1 = 读扩散（pull）；D2 = 游标分页；D5 = 冗余计数列；D6 = 一级评论；D7 = 转发独立行；D13 = 软删除 | 第一轮默认值；D7 于第五轮改述为 repost_of_id 同表自引用（见下） |
+| 2026-12-10 | **Q1–Q5 全部拍板**（第二轮 · 用户答复）：Q1 = A 本地磁盘起步 + `upload.ts` 抽象层适配 A/B（D3 定案）；Q2 = 新建 `vblog_user_follow_stat` 计数表，原则 = vblog 一律新表不动 user_info（D11 定案，8→9 表）；Q3 = 200 字 / 4 图（测试期，`constants.ts` 单源，后续放开）；Q4 = `#词#` 4–32 字按推荐；Q5 = 20 条/页（常量单源） | ✅ 已定；**讨论状态：用户 indication 尚需再深入讨论几轮才开工（未进 V0）** |
+| 2026-12-10 | **D16 = vblog_ 表名前缀**（第三轮 · 用户拍板）：vblog 子系统全部新表加 `vblog_` 前缀；user 系统四表不动；列名/路由/Redis key 不受影响 | ✅ 已定；9 表改名全文落档 |
+| 2026-12-10 | **D17 = MySQL 存储选型**（第四轮 · 用户拍板）：vblog 九表存 MySQL，不引入 MongoDB；六维对比（数据形态/feed/计数事务/运维/扩展/schema）MySQL 全胜或平手，仅分片一项 MongoDB 优但万级规模用不到 | ✅ 已定；D12（MVP 无 Redis 缓冲）同轮确认 |
+| 2026-12-10 | **D18 = Q6–Q9 集成拍板**（第四轮 · 用户答复）：Q6 `/u/<username>` 归 vblog；Q7 Nav+UserMenu 两处都加微博入口；Q8 Nav 提升到 layout（RootNav）；Q9 独立子产品 + 复用站点视觉系统 | ✅ 已定；决策快照 = `info/vblog系统问题讨论.pdf` |
+| 2026-12-10 | **D7 改述 + D19/D20**（第五轮 · 用户拍板）：D7 = repost_of_id 同表自引用（转发行自带 content = 转评语，原博计数 +1）；D19 = V0–V2 先行、V3 前补 U3/U4；D20 = V0（数据层）先行不碰 UI，Nav 提升随 V1 | ✅ 已定；可进 V0 |
+
+---
+
+## 十三、进度记录
+
+- **2026-12-10（第一轮 · 规划成文）**
+  - ✅ weibo.com 游客视角侦察：feed 流结构（发布器/PostCard/热搜侧栏）、个人主页结构（`/u/<id>`：头像/用户名/粉丝/关注/转评赞/微博列表/相册）、搜索（需登录墙）、话题（`#词#`）
+  - ✅ 用户系统现状盘点：四表 + Redis 会话 + `SessionUser`；Nav 两态；`cacheComponents` × `cookies()` 模式成熟
+  - ✅ 数据模型设计：8 表（post/comment/postLike/userFollow/postImage/mention/topic/postTopic，第二轮改 vblog_ 前缀 → 9 表）；FK 链 + 索引草拟
+  - ✅ Feed 查询设计：读扩散 UNION（关注 + 自身）；游标分页；互动状态批量查询
+  - ✅ 分阶段 V1a–V1e（后改编号 V0–V4）；决策 D1–D15；待拍板 Q1–Q5；风险 R1–R7
+  - ▶ **下一步**：用户拍板 Q1–Q5 → 启动 V0（数据层）
+
+- **2026-12-10（第二轮 · Q1–Q5 拍板落档）**
+  - ✅ Q1 = A（本地磁盘）+ `upload.ts` 抽象层适配 A/B（`put(key,file)→url` / `remove(key)`；V3 切 OSS 只换实现）→ D3 定案，R3 缓解定稿
+  - ✅ Q2 = 新建 `vblog_user_follow_stat`（`user_id` PK / `follow_count` / `follower_count`；`ON DUPLICATE KEY UPDATE` 写时 ±1）；**原则：vblog 相关一律新表，`user_info`/`auth_credential`/两日志表零改动** → D11 定案；数据模型 8→**9 表**（§4.1 清单 + §4.5b + §4.9 类型 + V0 同步）
+  - ✅ Q3 = **200 字 / 4 图**（测试期精简；F1/vblog_post.content/vblog_post_image.sort_order/image_count 全改；上限集中 `lib/weibo/constants.ts`：POST_MAX_CHARS / POST_MAX_IMAGES，后续放开 = 改常量）
+  - ✅ Q4 = `#词#`（4–32 字）+ slug = encodeURIComponent，按推荐
+  - ✅ Q5 = 20 条/页（FEED_PAGE_SIZE 常量单源，后续可改）
+  - ✅ 文档同步：D3/D11/F1、§3.1（Q 表全绿 + 讨论状态注记）、§4.1/4.5b/4.6/4.9、§5.1（constants.ts）、§5.5、§6.1（4 图 2×2）、S4、R2/R3、§十二
+  - ▶ **下一步**：继续深入讨论（用户 indication：数轮后再开工）→ 之后启动 V0（数据层，9 表）
+
+- **2026-12-10（第三轮 · vblog_ 表名前缀）**
+  - ✅ 用户拍板：vblog 子系统相关表一律 `vblog_` 前缀 → 记为 **D16**（与 Q2「vblog 一律新表」同族原则）。
+  - ✅ 9 表改名落档：`vblog_post` / `vblog_comment` / `vblog_post_like` / `vblog_user_follow` / `vblog_user_follow_stat` / `vblog_post_image` / `vblog_mention` / `vblog_topic` / `vblog_post_topic`。
+  - ✅ 全文同步（66 处表名引用）：§4.1 清单、§4.2–4.9 表结构与 FK 注释、§4.9 Drizzle 类型（`vblogPost.$inferSelect` 等）、§5.1 文件树、§7.1/7.3 feed SQL、§八 V0、S10、R2、§十二决策记录。
+  - ✅ 列名/路由/Redis key 不带前缀（`post_id`、`/topic/<slug>`、`weibo:post:` 为列名/路由/键名，非表名）；user 系统四表不动。
+  - ▶ **下一步**：继续深入讨论 → 之后启动 V0（数据层，9 表，vblog_ 前缀）
+
+- **2026-12-10（第四轮 · 底层与集成）**
+  - ✅ **D17 存储选型 = MySQL**：六维对比（数据形态/feed 查询/计数事务/运维成本/规模扩展/schema 演进）→ MySQL 五胜一平，仅分片一项 MongoDB 优但万级规模用不到；九表七表行式 + 强 FK，feed = JOIN + 子查询 + 游标分页，计数 = ACID 事务。结论：MySQL，九表，不动。
+  - ✅ **D12 复核 = MVP 不上 Redis 缓冲层**：写敏感（发帖即见）+ 游标分页 = feed 缓存反模式；万级用户 MySQL 索引覆盖 5–20ms；计数已有 D5 冗余列；触发信号（P95>50ms / 日活>10万 / 实时热搜）再 re-evaluate；DAL 留 `cached()` 抽象点。
+  - ✅ **Q6–Q9 拍板（D18）**：Q6 `/u/<username>` 归 vblog（user_system 贡献 user_info）；Q7 Nav links「微博」+ UserMenu「我的主页」两处都加；Q8 Nav 提升到 `layout.tsx`（RootNav，删 page.tsx HomeNav，6+ 路由不重复）；Q9 独立子产品 + 复用站点视觉系统（abyss/gold/line/rounded-2xl，风格与主站一致）。
+  - ✅ **决策快照 PDF**：`info/vblog系统问题讨论.pdf`（决策/非技术受众，HTML→PDF；白色纸底 + 金色点缀，打印友好，小面积底色仅用于表头/卡片；7 section：讨论脉络/已定决策/存储选型/Redis/集成 Q6–Q9/集成汇总/下一步）。
+  - ▶ **下一步**：继续深入讨论（用户 indication：数轮后再开工）→ 之后启动 V0（数据层，9 表，vblog_ 前缀）+ 集成改造（Nav 提升 layout）。
+
+- **2026-12-10（第五轮 · D7 改述 + D19/D20 · 可进 V0）**
+  - ✅ **D7 改述**：转发模型 = `vblog_post.repost_of_id` 同表自引用（原「独立行 repost 表」方案废弃；§4.2 schema 即定案）。转发行自带 `content` = 转评语（必填）；转发时原博 `repost_count` +1；转发列表 = `idx_post_repost_of`。D16 9 表清单不变（无 repost 表）；S10 FK CASCADE 已覆盖（repost_of_id → vblog_post.id）。
+  - ✅ **D19 = U3/U4 余量时序**：V0–V2 先行（不依赖 proxy；feed 页读会话走 HomeNav Suspense + `getSessionUserId()` 内联）；V3 前补 U3/U4（proxy.ts 守卫 + UserProvider）。U3/U4 = user_system.md 余量，非 vblog 阻塞。
+  - ✅ **D20 = 开工顺序**：V0（数据层，9 表 + DAL）先行，不碰 UI；Q8 Nav 提升 layout 随 V1（feed 页依赖 RootNav）；U3/U4 随 V3。依赖链 V0 → {V1, V2} → V3 → V4 不变。
+  - ✅ **讨论状态收口**：Q1–Q9 + D1–D20 全定 → 可进 V0。
+  - ▶ **下一步**：启动 V0（schema.ts 追加 9 表 + drizzle-kit generate + 迁移 + dal.ts 骨架）。
+
+---
+
+*与 plan.md / user_system.md 关系：plan.md = 全站 SSOT；user_system.md = 用户系统 SSOT；本文 = 微博系统 SSOT。全站里程碑记 plan.md，微博系统实施细节、决策、阶段进度记本文。*
