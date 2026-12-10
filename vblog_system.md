@@ -703,6 +703,8 @@ SELECT post_id, 'comment' FROM vblog_comment WHERE user_id = :me AND post_id IN 
 | 2026-12-10 | **D17 = MySQL 存储选型**（第四轮 · 用户拍板）：vblog 九表存 MySQL，不引入 MongoDB；六维对比（数据形态/feed/计数事务/运维/扩展/schema）MySQL 全胜或平手，仅分片一项 MongoDB 优但万级规模用不到 | ✅ 已定；D12（MVP 无 Redis 缓冲）同轮确认 |
 | 2026-12-10 | **D18 = Q6–Q9 集成拍板**（第四轮 · 用户答复）：Q6 `/u/<username>` 归 vblog；Q7 Nav+UserMenu 两处都加微博入口；Q8 Nav 提升到 layout（RootNav）；Q9 独立子产品 + 复用站点视觉系统 | ✅ 已定；决策快照 = `info/vblog系统问题讨论.pdf` |
 | 2026-12-10 | **D7 改述 + D19/D20**（第五轮 · 用户拍板）：D7 = repost_of_id 同表自引用（转发行自带 content = 转评语，原博计数 +1）；D19 = V0–V2 先行、V3 前补 U3/U4；D20 = V0（数据层）先行不碰 UI，Nav 提升随 V1 | ✅ 已定；可进 V0 |
+| 2026-12-10 | **D21 = Turbopack dev 双形态信任**（V2 收尾）：`next.config.ts` `allowedDevOrigins: ["127.0.0.1", "localhost"]`——Turbopack dev 的 HMR/runtime 走 `/_next/*`，浏览器 origin（127.0.0.1）与监听 host（localhost）不同源时被拦 → client 组件不执行、hydration 不发生、事件不绑定。生产不受影响（同源） | ✅ 已定；V2 水合修复 |
+| 2026-12-10 | **D22 = feed 游标含末条**（V2 收尾）：getFeed/getReposts `id <= cursor`（原 `id < cursor` off-by-one）——nextCursor = 上页末条 id，cursor 页应含本条；丢末条 = 翻页漏帖。getComments 不受影响（id ASC，`id > cursor` 语义正确） | ✅ 已定；实测 cursor=32 → posts:1 ✓ |
 
 ---
 
@@ -793,6 +795,15 @@ SELECT post_id, 'comment' FROM vblog_comment WHERE user_id = :me AND post_id IN 
   - ✅ **smoke S9**（74 ✓）：赞 ±1/toggle 回读/不存在拒；评论 ×2/超限拒；转发 repost_count/转发行自引用/getReposts；FK 级联清零。
   - ✅ lint/tsc/build/smoke 全绿；build：/weibo、/weibo/[id] 均 ◐ PPR。
   - ▶ **下一步**：浏览器全流程验收（登录态点赞/评论/转发 + 390/1440 vision）→ 合并回 main。
+
+- **2026-12-10（第十一轮 · V2 收尾：水合修复 + 分页 off-by-one；合并回 main）**
+  - ✅ **水合修复（D21）**：dev log `Blocked cross-origin request to /_next/hmr`——Turbopack runtime `/_next/*` 被 origin 检查拦截（127.0.0.1 ≠ localhost）→ client 组件不执行（0 fiber、事件不绑、按钮假死）。修 = `next.config.ts` `allowedDevOrigins: ["127.0.0.1", "localhost"]`；重启 dev server 后 fiber 出现、单 header、登录态正常。
+  - ✅ **分页 off-by-one（D22）**：`cursor=32`（首页末条 id）页 posts:0——`id < cursor` 丢末条。修 = getFeed/getReposts `id <= cursor`（cursor = 上页末条 id，含本条）；实测 cursor=32 → posts:1（id32「服务器测试」）✓。getComments 不受影响（id ASC）。
+  - ✅ **浏览器全流程验收（harness，viewer=18 reeman）**：点赞 toggle（title/aria-pressed/计数，刷新持久）✓；评论（计数+1、入列、持久）✓；转发（新转发行在顶、RepostCard 原博卡片、持久）✓；发帖（Composer、14 卡在顶、持久）✓；分页「加载更多」→ `?cursor=32` → page2 正确（1 卡）✓；登录态全程保持 ✓。
+  - ✅ **V2.5 feed 内联评论预览**（同分支，提交 `6a1fb97`）：hydratePosts withComments + CommentPreview（最新 3 条，共 N 条跳详情，查看全部展开）+ PostCardFooter（乐观回填桥）。
+  - ✅ lint（仅旧临时脚本 `scripts/tmp-check-comments.js` 2 error，非本链）/ build（/weibo、/weibo/[id] ◐ PPR）绿。
+  - ✅ **合并回 main**：`vblog-v2` fast-forward（V2 + V2.5 + 收尾 = `01c7d35`/`6a1fb97`/`6255859`）。main 领先 atom/main。
+  - ▶ **下一步**：V3（关注 + 个人主页；proxy.ts 守卫随 U3/U4 余量）。
 
 ---
 

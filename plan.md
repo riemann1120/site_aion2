@@ -326,6 +326,14 @@
   - **生产运行**（用户 pull 后）：`npm run migrate:weibo`（读 `.env.local` DATABASE_URL；幂等可重跑）。
   - ▶ 提交 `efd87bc`。V2（互动写路径）待。
 
+- **2026-12-10（第三十四轮 · 微博 V2 互动闭环 + V2.5 评论预览，合并回 main）**
+  - **V2（`01c7d35`，分叉 `vblog-v2`）**：转评赞闭环——`dal.ts` 写路径（createComment ≤1000/comment_count+1；toggleLike uk_like toggle/ER_DUP_ENTRY 幂等/like_count ±1；createRepost 自引用行 repost_of_id/repost_count+1；getComments id ASC；getReposts）+ `actions/weibo.ts`（toggleLikeAction/createCommentAction/createRepostAction，session 复验 + updateTag("vblog-feed")）+ `ActionBar`（乐观 toggle/内联评论转发框/未登录置灰）+ `CommentList` + `/weibo/[id]` 详情页（◐ PPR；getPost → PostCard + CommentList + 转发行；404 = 不存在/软删/私有非作者）+ `types.ts`（TS71011 迁出）+ smoke S9（74 ✓）。
+  - **V2.5（`6a1fb97`）**：feed 内联评论预览——hydratePosts withComments（每帖最新 FEED_COMMENT_PREVIEW=3，inArray + id DESC，分桶截断，软删过滤）+ `CommentPreview`（「共 N 条」跳详情；查看全部展开）+ `PostCardFooter`（乐观回填 onCommented，refresh 后服务端覆盖）+ viewerUsername 链（page → FeedList → PostCard → ActionBar）。
+  - **V2 收尾（`6255859`）**：①水合修复（D21）——Turbopack dev `/_next/*` HMR 被 origin 拦截（127.0.0.1 ≠ localhost）→ client 不执行/事件不绑；修 = `next.config.ts` `allowedDevOrigins: ["127.0.0.1","localhost"]`。②分页 off-by-one（D22）——getFeed/getReposts `id < cursor` → `id <= cursor`（cursor = 上页末条 id，含本条；丢末条 = 翻页漏帖）。
+  - **浏览器全流程验收（harness，viewer=18 reeman）**：点赞 toggle（计数刷新持久）✓；评论（计数+1、入列、持久）✓；转发（转发行在顶 + 原博卡片、持久）✓；发帖（14 卡在顶、持久）✓；分页「加载更多」→ `?cursor=32` page2 正确 ✓；登录态全程保持 ✓。lint（旧临时脚本 2 error，非本链）/ build（/weibo、/weibo/[id] ◐ PPR）绿。
+  - **合并回 main**：`vblog-v2` fast-forward（`01c7d35`/`6a1fb97`/`6255859`）。main 领先 atom/main（用户自 push）。
+  - ▶ **V3（关注 + 个人主页；proxy.ts 守卫随 U3/U4 余量）**。详见 `vblog_system.md` §8.3/§十三。
+
 ## 七、阶段交接总结（2026-12-08 收尾 · 新会话从这里读起）
 
 > 本阶段（2026-12-05 立项 → 12-08 词条详情页升级与 console 清理）暂告段落。以下为交接摘要，供新会话快速恢复上下文。
