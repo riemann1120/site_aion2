@@ -44,3 +44,7 @@ docker-compose.yml
 *.tsbuildinfo
 next-env.d.ts
 cicd.md
+
+# 微博配图（运行时上传，Q1=A 本地磁盘；V3 OSS 后移除）
+/public/uploads/
+
