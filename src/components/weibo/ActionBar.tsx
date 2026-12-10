@@ -1,0 +1,346 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  toggleLikeAction,
+  createCommentAction,
+  createRepostAction,
+} from "@/app/actions/weibo";
+import type { FeedPost } from "@/lib/weibo/types";
+import { POST_MAX_CHARS } from "@/lib/weibo/constants";
+import { GoldDiamond } from "../icons";
+
+/**
+ * ActionBar（V2，"use client"）：PostCard 底栏互动。
+ *
+ * - 点赞：toggleLikeAction（乐观：先翻转 + 计数，失败回滚）。
+ * - 评论：CommentBox 内联展开（textarea ≤1000，C8 无图）→ createCommentAction；
+ *   成功 → router.refresh()（详情页 CommentList 重取）。
+ * - 转发：RepostBox 内联展开（转评语必填 ≤200，D7）→ createRepostAction；
+ *   成功 → router.refresh()。
+ * - 未登录（viewerId = null）→ 三钮置灰（title 提示；登录入口在 Nav）。
+ *
+ * 规则 6：console [weibo] payload/result（同 Composer）。
+ */
+export function ActionBar({
+  post,
+  viewerId,
+}: {
+  post: FeedPost;
+  viewerId: number | null;
+}) {
+  const router = useRouter();
+  const [liked, setLiked] = useState(post.likedByMe);
+  const [likeCount, setLikeCount] = useState(post.counts.like);
+  const [busy, setBusy] = useState(false);
+
+  async function onLike() {
+    if (viewerId === null || busy) return;
+    setBusy(true);
+    // 乐观先行
+    const nextLiked = !liked;
+    const nextCount = Math.max(likeCount + (nextLiked ? 1 : -1), 0);
+    setLiked(nextLiked);
+    setLikeCount(nextCount);
+
+    console.log("[weibo] like payload:", { postId: post.id });
+    const res = await toggleLikeAction(post.id);
+    console.log("[weibo] like result:", res);
+    if (!res.ok) {
+      // 回滚
+      setLiked(!nextLiked);
+      setLikeCount(likeCount);
+    } else {
+      setLiked(res.liked);
+      setLikeCount(res.likeCount);
+    }
+    setBusy(false);
+  }
+
+  return (
+    <footer className="mt-3 flex items-center gap-1 text-[11px] text-ink-faint">
+      <LikeButton
+        liked={liked}
+        count={likeCount}
+        disabled={viewerId === null}
+        onClick={onLike}
+      />
+      <CommentButton postId={post.id} viewerId={viewerId} router={router} />
+      <RepostButton postId={post.id} viewerId={viewerId} router={router} />
+    </footer>
+  );
+}
+
+/* ── 点赞钮 ───────────────────────────────────────────────── */
+
+function LikeButton({
+  liked,
+  count,
+  disabled,
+  onClick,
+}: {
+  liked: boolean;
+  count: number;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      title={disabled ? "登录后点赞" : liked ? "取消点赞" : "点赞"}
+      aria-pressed={liked}
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+        liked
+          ? "text-ember hover:bg-ember/10"
+          : "hover:bg-surface-2 hover:text-ink"
+      }`}
+    >
+      <IconLike filled={liked} />
+      <span className="tabular-nums">{count}</span>
+    </button>
+  );
+}
+
+/* ── 评论钮 + 内联评论框 ──────────────────────────────────── */
+
+function CommentButton({
+  postId,
+  viewerId,
+  router,
+}: {
+  postId: number;
+  viewerId: number | null;
+  router: ReturnType<typeof useRouter>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [content, setContent] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  async function onSubmit() {
+    const text = content.trim();
+    if (!text || busy) return;
+    setBusy(true);
+    setErr(null);
+
+    const fd = new FormData();
+    fd.set("postId", String(postId));
+    fd.set("content", text);
+
+    console.log("[weibo] comment payload:", { postId, chars: text.length });
+    const res = await createCommentAction(fd);
+    console.log("[weibo] comment result:", res);
+    if (res.ok) {
+      setContent("");
+      setOpen(false);
+      router.refresh();
+    } else {
+      setErr(res.message);
+    }
+    setBusy(false);
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => viewerId !== null && setOpen((v) => !v)}
+        disabled={viewerId === null}
+        title={viewerId === null ? "登录后评论" : open ? "收起" : "评论"}
+        aria-expanded={open}
+        className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 transition-colors hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        <IconComment />
+        <span className="tabular-nums">{/* count 由 PostCard 静态计数展示 */}</span>
+      </button>
+      {open && (
+        <CommentBox
+          value={content}
+          onChange={setContent}
+          onSubmit={onSubmit}
+          busy={busy}
+          err={err}
+          onCancel={() => setOpen(false)}
+        />
+      )}
+    </>
+  );
+}
+
+function CommentBox({
+  value,
+  onChange,
+  onSubmit,
+  busy,
+  err,
+  onCancel,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  onSubmit: () => void;
+  busy: boolean;
+  err: string | null;
+  onCancel: () => void;
+}) {
+  return (
+    <div className="mt-2 w-full rounded-xl border border-line bg-surface-2/60 p-2.5">
+      <textarea
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="评论（≤1000 字）"
+        rows={2}
+        className="w-full resize-y rounded-lg border border-line bg-surface/70 px-2.5 py-1.5 text-sm text-ink placeholder:text-ink-faint focus:border-gold/60 focus:outline-none focus:ring-1 focus:ring-gold/40"
+      />
+      <div className="mt-1.5 flex items-center justify-between gap-2">
+        {err ? <span className="text-xs text-ember">{err}</span> : <span />}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="rounded-full px-3 py-1 text-xs text-ink-faint transition-colors hover:text-ink"
+          >
+            取消
+          </button>
+          <button
+            type="button"
+            onClick={onSubmit}
+            disabled={busy || !value.trim()}
+            className="rounded-full bg-gold px-4 py-1 text-xs font-semibold text-abyss transition-colors hover:bg-gold-soft disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {busy ? "提交中…" : "评论"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ── 转发钮 + 内联转评语框 ────────────────────────────────── */
+
+function RepostButton({
+  postId,
+  viewerId,
+  router,
+}: {
+  postId: number;
+  viewerId: number | null;
+  router: ReturnType<typeof useRouter>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [content, setContent] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  async function onSubmit() {
+    const text = content.trim();
+    if (!text || busy) return;
+    setBusy(true);
+    setErr(null);
+
+    const fd = new FormData();
+    fd.set("postId", String(postId));
+    fd.set("content", text);
+
+    console.log("[weibo] repost payload:", { postId, chars: text.length });
+    const res = await createRepostAction(fd);
+    console.log("[weibo] repost result:", res);
+    if (res.ok) {
+      setContent("");
+      setOpen(false);
+      router.refresh();
+    } else {
+      setErr(res.message);
+    }
+    setBusy(false);
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => viewerId !== null && setOpen((v) => !v)}
+        disabled={viewerId === null}
+        title={viewerId === null ? "登录后转发" : open ? "收起" : "转发"}
+        aria-expanded={open}
+        className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 transition-colors hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        <IconRepost />
+      </button>
+      {open && (
+        <div className="mt-2 w-full rounded-xl border border-line bg-surface-2/60 p-2.5">
+          <div className="mb-1.5 flex items-center gap-1.5 text-[10px] text-ink-faint">
+            <GoldDiamond className="h-1.5 w-1.5" />
+            转评（必填，≤{POST_MAX_CHARS} 字）
+          </div>
+          <textarea
+            value={content}
+            onChange={(e) => setContent(e.target.value)}
+            placeholder="说点什么…"
+            rows={2}
+            maxLength={POST_MAX_CHARS + 20}
+            className="w-full resize-y rounded-lg border border-line bg-surface/70 px-2.5 py-1.5 text-sm text-ink placeholder:text-ink-faint focus:border-gold/60 focus:outline-none focus:ring-1 focus:ring-gold/40"
+          />
+          <div className="mt-1.5 flex items-center justify-between gap-2">
+            {err ? <span className="text-xs text-ember">{err}</span> : <span />}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="rounded-full px-3 py-1 text-xs text-ink-faint transition-colors hover:text-ink"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                onClick={onSubmit}
+                disabled={busy || !content.trim()}
+                className="rounded-full bg-gold px-4 py-1 text-xs font-semibold text-abyss transition-colors hover:bg-gold-soft disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {busy ? "提交中…" : "转发"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+/* ── 底栏小图标（同 PostCard 族：24 viewBox，stroke 1.5） ── */
+
+function IconRepost() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5" aria-hidden>
+      <path d="m17 2 4 4-4 4" />
+      <path d="M3 11v-1a4 4 0 0 1 4-4h14" />
+      <path d="m7 22-4-4 4-4" />
+      <path d="M21 13v1a4 4 0 0 1-4 4H3" />
+    </svg>
+  );
+}
+function IconComment() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5" aria-hidden>
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+    </svg>
+  );
+}
+function IconLike({ filled }: { filled?: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill={filled ? "currentColor" : "none"}
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="h-3.5 w-3.5"
+      aria-hidden
+    >
+      <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.51 4.04 3 5.5l7 7Z" />
+    </svg>
+  );
+}

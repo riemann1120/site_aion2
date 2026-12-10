@@ -14,6 +14,7 @@
  *   S6 登录登出日志（U2f） — recordLoginSuccess/recordLogout 回读 + UTC+8 漂移 + 级联
  *   S7 微博系统 V0（vblog_system.md §八） — getFeed/getPost：软删过滤、Q2 游标、S2 可见性、likedByMe、FK 级联
  *   S8 微博 V1（vblog_system.md §八） — createPost：@提及/#话题解析落库、topic post_count、超限拒、FK 级联
+ *   S9 微博 V2（vblog_system.md §八） — toggleLike/createComment/createRepost：计数 ±1、toggle 回读、转发行自引用、错误路径
  *   清理         — 删所建行（FK 级联零残留，含日志表）/ del Redis 键 / 关闭连接池
  *
  * 退出码：0 = 全绿；1 = 任一 check 红。
@@ -45,7 +46,16 @@ import {
   recordLogout,
 } from "../src/lib/auth/dal";
 import { MOCK_CODE, sendOtp, verifyOtp } from "../src/lib/auth/otp";
-import { createPost, getFeed, getPost } from "../src/lib/weibo/dal";
+import {
+  createComment,
+  createPost,
+  createRepost,
+  getComments,
+  getFeed,
+  getPost,
+  getReposts,
+  toggleLike,
+} from "../src/lib/weibo/dal";
 import {
   usernameFromEmail,
   usernameFromPhone,
@@ -579,6 +589,112 @@ async function main(): Promise<void> {
         .from(vblogPost)
         .where(eq(vblogPost.id, s8Id));
       check("S8 微博行清零", Number(s8Left[0]?.n ?? -1) === 0);
+    }
+
+    /* ── S9 微博 V2（vblog_system.md §八） — 点赞/评论/转发互动闭环 ── */
+    header("S9 微博 V2 — 互动计数/转发行/回读");
+    {
+      // 主博（userId）+ 他用户博（phone.userId，转发行归属校验用）
+      const base = await createPost({
+        userId,
+        content: "s9 smoke base",
+        visibility: "public",
+      });
+      check("createPost ok", base.ok === true, base.ok ? `id=${base.id}` : base.message);
+      const baseId = base.ok ? base.id : -1;
+
+      // toggleLike：赞（+1）→ 再赞 toggle（-1）→ likedByMe 回读
+      const like1 = await toggleLike(baseId, userId);
+      check("toggleLike 赞", like1.ok && like1.liked === true && like1.likeCount === 1,
+        `like=${like1.ok ? like1.likeCount : "?"}`);
+      const like2 = await toggleLike(baseId, userId);
+      check("toggleLike 取消", like2.ok && like2.liked === false && like2.likeCount === 0,
+        `like=${like2.ok ? like2.likeCount : "?"}`);
+      const postAfterLike = await getPost(baseId, userId);
+      check(
+        "toggleLike likedByMe 回读",
+        postAfterLike?.likedByMe === false && postAfterLike?.counts.like === 0,
+        postAfterLike ? `liked=${postAfterLike.likedByMe} n=${postAfterLike.counts.like}` : "missing",
+      );
+
+      // toggleLike 错误路径：不存在的 postId → ok:false
+      const likeBad = await toggleLike(-1, userId);
+      check("toggleLike 不存在主博拒", likeBad.ok === false && likeBad.likeCount === 0);
+
+      // createComment：×2（userId）→ comment_count=2；phone 视角 id ASC
+      const c1 = await createComment({ postId: baseId, userId, content: "s9 c1" });
+      const c2 = await createComment({ postId: baseId, userId, content: "s9 c2" });
+      check("createComment ok", c1.ok && c2.ok,
+        `${c1.ok ? "ok" : c1.message} ${c2.ok ? "ok" : c2.message}`);
+      const postAfterC = await getPost(baseId, userId);
+      check(
+        "createComment comment_count",
+        postAfterC?.counts.comment === 2,
+        `n=${postAfterC?.counts.comment ?? "?"}`,
+      );
+      const comments = await getComments({ postId: baseId, limit: 10 });
+      check(
+        "getComments id ASC",
+        comments.comments.length === 2 &&
+          comments.comments[0]?.content === "s9 c1" &&
+          comments.comments[1]?.content === "s9 c2",
+        `order=${comments.comments.map((c) => c.content).join(">")}`,
+      );
+
+      // createComment 错误路径：超限拒（1001 字）
+      const cLong = await createComment({
+        postId: baseId,
+        userId,
+        content: "长".repeat(1001),
+      });
+      check("createComment 超限拒", cLong.ok === false, cLong.ok ? "ok" : cLong.message);
+
+      // createRepost：原博 repost_count+1；转发行自引用（repostOfId=baseId，content=转评语，public）
+      const rp = await createRepost({
+        postId: baseId,
+        userId: phone.userId,
+        content: "s9 repost comment",
+      });
+      check("createRepost ok", rp.ok === true, rp.ok ? `id=${rp.id}` : rp.message);
+      const repostId = rp.ok ? rp.id : -1;
+      const postAfterRp = await getPost(baseId, userId);
+      check(
+        "createRepost repost_count",
+        postAfterRp?.counts.repost === 1,
+        `n=${postAfterRp?.counts.repost ?? "?"}`,
+      );
+      const repostFeed = await getFeed({ userId, limit: 20 });
+      const repostRow = repostFeed.posts.find((p) => p.id === repostId);
+      check(
+        "getFeed 转发行自引用",
+        repostRow !== undefined &&
+          repostRow.repostOfId === baseId &&
+          repostRow.content === "s9 repost comment" &&
+          repostRow.visibility === "public" &&
+          repostRow.repost?.id === baseId,
+        repostRow
+          ? `of=${repostRow.repostOfId} r=${repostRow.repost?.id ?? "?"}`
+          : "missing",
+      );
+      // getReposts：baseId 下 1 行
+      const reposts = await getReposts(baseId, userId);
+      check(
+        "getReposts 回读",
+        reposts.posts.length === 1 && reposts.posts[0]?.id === repostId,
+        `n=${reposts.posts.length}`,
+      );
+
+      // createRepost 错误路径：原博不存在
+      const rpBad = await createRepost({ postId: -1, userId, content: "x" });
+      check("createRepost 不存在原博拒", rpBad.ok === false, rpBad.ok ? "ok" : rpBad.message);
+
+      // 清理：S9 行（转发行/评论/点赞随主博 FK 级联；主博本身自删）
+      await db.delete(vblogPost).where(eq(vblogPost.id, baseId));
+      const s9Left = await db
+        .select({ n: count() })
+        .from(vblogPost)
+        .where(inArray(vblogPost.id, [baseId, repostId]));
+      check("S9 微博行清零", Number(s9Left[0]?.n ?? -1) === 0);
     }
 
     /* ── 清理 · 零残留 ───────────────────────────────────── */

@@ -1,4 +1,4 @@
-import type { FeedPost } from "@/lib/weibo/dal";
+import type { FeedPost } from "@/lib/weibo/types";
 import { PostCard } from "./PostCard";
 
 /**
@@ -49,9 +49,11 @@ export function FeedSkeleton() {
 export function FeedList({
   posts,
   nextCursor,
+  viewerId,
 }: {
   posts: FeedPost[];
   nextCursor: number | null;
+  viewerId: number | null;
 }) {
   if (posts.length === 0) {
     return (
@@ -67,7 +69,7 @@ export function FeedList({
   return (
     <div className="space-y-3">
       {posts.map((p) => (
-        <PostCard key={p.id} post={p} />
+        <PostCard key={p.id} post={p} viewerId={viewerId} />
       ))}
       {nextCursor !== null && (
         <div className="pt-1 text-center">

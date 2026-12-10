@@ -1,0 +1,157 @@
+/**
+ * 微博系统共享类型（vblog_system.md §四/§五）。
+ *
+ * "use server" 文件（dal.ts）只能导出 async 函数（TS71011），类型一律住这里；
+ * 组件 / actions / dal 三方共用。
+ */
+
+import type { PostVisibility } from "@/lib/db/schema";
+
+/* ── FeedPost（PostCard / 详情页载荷） ─────────────────────── */
+
+export interface FeedPostImage {
+  url: string;
+  thumbUrl: string | null;
+}
+
+export interface FeedPostTopic {
+  id: number;
+  name: string;
+  slug: string;
+}
+
+export interface FeedPostMention {
+  id: number;
+  username: string;
+}
+
+export interface FeedPostCounts {
+  repost: number;
+  comment: number;
+  like: number;
+}
+
+/** PostCard 全量载荷（RSC props；组件不触碰 DAL 内部类型） */
+export interface FeedPost {
+  id: number;
+  content: string;
+  visibility: PostVisibility;
+  createdAt: Date;
+  createdAtLabel: string;
+  userId: number;
+  username: string;
+  avatar: string | null;
+  /* ── 转发（D7：repost_of_id 自引用；原博卡片随 V2） ── */
+  repostOfId: number | null;
+  counts: FeedPostCounts;
+  /* ── viewer 互动状态（S8：hydrate 时算） ── */
+  likedByMe: boolean;
+  repostedByMe: boolean;
+  commentedByMe: boolean;
+  /* ── 附件 ── */
+  images: FeedPostImage[];
+  topics: FeedPostTopic[];
+  mentions: FeedPostMention[];
+  /** V2：转发原博（hydrate；仅 repostOfId ≠ null 时非空） */
+  repost?: FeedPost | null;
+}
+
+/* ── FeedComment（CommentList 载荷） ───────────────────────── */
+
+export interface FeedComment {
+  id: number;
+  postId: number;
+  content: string;
+  createdAt: Date;
+  createdAtLabel: string;
+  userId: number;
+  username: string;
+  avatar: string | null;
+}
+
+/* ── DAL 内部行类型（hydrate 用） ──────────────────────────── */
+
+export interface PostRow {
+  id: number;
+  userId: number;
+  content: string;
+  /** schema 列 = varchar(16)（string）；hydrate 时收窄为 PostVisibility */
+  visibility: string;
+  repostOfId: number | null;
+  repostCount: number;
+  commentCount: number;
+  likeCount: number;
+  imageCount: number;
+  createdAt: Date;
+  updatedAt: Date;
+  deletedAt: Date | null;
+}
+
+export interface AuthorRow {
+  id: number;
+  username: string;
+  avatar: string | null;
+}
+
+export interface UserProfile {
+  id: number;
+  username: string;
+  avatar: string | null;
+  bio: string | null;
+  postCount: number;
+}
+
+/* ── DAL 结果形状 ──────────────────────────────────────────── */
+
+export interface FeedResult {
+  posts: FeedPost[];
+  nextCursor: number | null;
+}
+
+export interface CommentsResult {
+  comments: FeedComment[];
+  nextCursor: number | null;
+}
+
+export interface RepostsResult {
+  posts: FeedPost[];
+  nextCursor: number | null;
+}
+
+export interface CreatePostInput {
+  userId: number;
+  content: string;
+  visibility: PostVisibility;
+  /** put 后的 URL（actions/weibo.ts 先 upload.put 再调本 DAL） */
+  images?: string[] | null;
+}
+
+export type CreatePostResult =
+  | { ok: true; id: number }
+  | { ok: false; message: string };
+
+export interface CreateCommentInput {
+  postId: number;
+  userId: number;
+  content: string;
+}
+
+export type CreateCommentResult =
+  | { ok: true; id: number }
+  | { ok: false; message: string };
+
+export interface ToggleLikeResult {
+  ok: boolean;
+  liked: boolean;
+  likeCount: number;
+}
+
+export interface CreateRepostInput {
+  postId: number; // 原博 id（repostOfId）
+  userId: number;
+  content: string; // 转评语（必填；≤200，POST_MAX_CHARS）
+}
+
+export type CreateRepostResult =
+  | { ok: true; id: number }
+  | { ok: false; message: string };

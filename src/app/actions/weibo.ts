@@ -1,11 +1,16 @@
 /**
- * 微博发布 Server Action（vblog_system.md §五.2，V1）。
+ * 微博 Server Actions（vblog_system.md §五.2，V1 + V2）。
  *
+ * V1：
  * - createPostAction：登录态（getSessionUserId，无 session → 拒）→
  *   FormData：content（≤200）/ images（≤4，base64 dataURL，客户端 FileReader）→
  *   校验（MIME/size，upload.ts）→ upload.put → createPost（DAL）→
  *   updateTag("vblog-feed")（read-your-own-writes：同响应重渲染，见 server-actions.md）。
- * - 安全模型：identity 走 session（客户端只送 change）；content/images 全服务端复核。
+ * V2（互动闭环）：
+ * - toggleLikeAction(postId) — 点赞 toggle（乐观更新由 ActionBar 侧做）
+ * - createCommentAction(postId, content) — 评论（≤1000；无图，C8）
+ * - createRepostAction(postId, content) — 转发（转评语必填，≤200）
+ * - 安全模型：identity 走 session（客户端只送 change）；全部服务端复核。
  * - bodySizeLimit：next.config experimental.serverActions（图片 base64 ×1.37，3MB）。
  */
 
@@ -14,12 +19,23 @@
 import { updateTag } from "next/cache";
 import { getSessionUserId } from "@/lib/auth/session";
 import {
+  COMMENT_MAX_CHARS,
   POST_MAX_CHARS,
   POST_MAX_IMAGES,
   type ImageType,
 } from "@/lib/weibo/constants";
 import type { PostVisibility } from "@/lib/db/schema";
-import { createPost } from "@/lib/weibo/dal";
+import {
+  createComment,
+  createPost,
+  createRepost,
+  toggleLike,
+} from "@/lib/weibo/dal";
+import type {
+  CreateCommentResult,
+  CreateRepostResult,
+  ToggleLikeResult,
+} from "@/lib/weibo/types";
 import { isImageSize, isImageType, makeKey, put } from "@/lib/weibo/upload";
 
 export type CreatePostResult =
@@ -92,4 +108,74 @@ export async function createPostAction(
   // read-your-own-writes：updateTag（Server Action 专用；同响应重渲染）
   updateTag("vblog-feed");
   return { ok: true, id: res.id };
+}
+
+/* ── V2：点赞 / 评论 / 转发 ───────────────────────────────── */
+
+/** postId → int（FormData 直送；非正整数 → null）。 */
+function readPostId(fd: FormData): number | null {
+  const n = Number(fd.get("postId"));
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+/**
+ * 点赞 toggle（V2）。登录态；返回 { ok, liked, likeCount }——
+ * ActionBar 乐观先行，失败回滚靠返回值。
+ */
+export async function toggleLikeAction(
+  postId: number,
+): Promise<ToggleLikeResult> {
+  const userId = await getSessionUserId();
+  if (userId === null) return { ok: false, liked: false, likeCount: 0 };
+
+  const res = await toggleLike(postId, userId);
+  if (res.ok) updateTag("vblog-feed");
+  return res;
+}
+
+/**
+ * 评论（V2）。formData：postId / content（trim ≤1000，C8 无图）。
+ */
+export async function createCommentAction(
+  formData: FormData,
+): Promise<CreateCommentResult> {
+  const userId = await getSessionUserId();
+  if (userId === null) return { ok: false, message: "请先登录" };
+
+  const postId = readPostId(formData);
+  if (postId === null) return { ok: false, message: "postId 不合法" };
+
+  const content = String(formData.get("content") ?? "").trim();
+  if (!content) return { ok: false, message: "评论不能为空" };
+  if (content.length > COMMENT_MAX_CHARS) {
+    return { ok: false, message: `评论最多 ${COMMENT_MAX_CHARS} 字` };
+  }
+
+  const res = await createComment({ postId, userId, content });
+  if (res.ok) updateTag("vblog-feed");
+  return res;
+}
+
+/**
+ * 转发（V2）。formData：postId / content（转评语，必填 ≤200）。
+ * 转发行 = vblog_post 自引用（D7）；原博 repost_count+1。
+ */
+export async function createRepostAction(
+  formData: FormData,
+): Promise<CreateRepostResult> {
+  const userId = await getSessionUserId();
+  if (userId === null) return { ok: false, message: "请先登录" };
+
+  const postId = readPostId(formData);
+  if (postId === null) return { ok: false, message: "postId 不合法" };
+
+  const content = String(formData.get("content") ?? "").trim();
+  if (!content) return { ok: false, message: "转评语不能为空" };
+  if (content.length > POST_MAX_CHARS) {
+    return { ok: false, message: `转评语最多 ${POST_MAX_CHARS} 字` };
+  }
+
+  const res = await createRepost({ postId, userId, content });
+  if (res.ok) updateTag("vblog-feed");
+  return res;
 }

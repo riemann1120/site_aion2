@@ -628,6 +628,28 @@ SELECT post_id, 'comment' FROM vblog_comment WHERE user_id = :me AND post_id IN 
   - `PostCard.tsx`：private 帖显「仅自己」徽标（锁形小图标；仅作者可见该帖，故徽标只有作者看得到）。
 - **验证**：smoke 59 ✓（全站流他用户可见 public / private 新建帖他用户不可见 / getPost 私有非作者 null）；lint/tsc/build 绿；浏览器端到端——登录态切「仅自己」发帖 → DB visibility=private + 徽标；匿名 session（viewer 0）feed 9 帖：见「可见性验证：公开帖 ✓」、不见「仅自己看 ✓」。
 
+#### V2 互动（同日，分叉 `vblog-v2`）
+
+- **范围**：转评赞闭环 + `/weibo/[id]` 详情页（§八 V2）。基线 = c17ab5b；分叉分支 `vblog-v2`，全部完成合并回 main。
+- **`lib/weibo/types.ts`**（新文件）：DAL 类型迁出——「use server」文件只能导出 async 函数（TS71011），类型/常量全进 types.ts（FeedPost/FeedComment/PostRow/AuthorRow/UserProfile/各 Result/Input；`PostRow.visibility` = string，schema 列 varchar(16)，hydrate 收窄 PostVisibility）。
+- **`dal.ts` V2 写路径**（全 async，TS71011）：
+  - `createPost`：vblog_post + vblog_post_image + parseContent（mention username 解析落 vblog_mention，查不到跳过；topic UNIQUE upsert + post_count+1，D5）。
+  - `createComment`：≤1000（COMMENT_MAX_CHARS）；主博不存在/软删 → false；comment_count+1（GREATEST 防负，S8）。
+  - `toggleLike`：vblog_post_like toggle（uk_like 天然去重）；ER_DUP_ENTRY = 并发已赞（幂等不重复计）；like_count ±1 GREATEST；不存在主博 → ok:false。
+  - `createRepost`：同表自引用行（repost_of_id=原博；content=转评语必填 ≤200；visibility=public）；原博 repost_count+1（D5/S8，GREATEST）。
+  - `getComments`：软删过滤（S3）；游标 **id ASC**（正序阅读）；hydrate 作者。
+  - `getReposts`：repost_of_id=id；游标 id DESC；返回 `RepostsResult{posts,nextCursor}`。
+- **`hydratePosts`（共用）**：PostRow[] → FeedPost[]（作者批量 avatar=extra.avatar；my-interaction likedByMe/repostedByMe/commentedByMe，§7.3；repostOfId≠null → 一层 hydrate 原博卡片，不递归）。
+- **`actions/weibo.ts` V2**：`toggleLikeAction` / `createCommentAction`（postId/content，≤1000）/ `createRepostAction`（postId/content 转评语必填，≤200）——session 复验 + updateTag("vblog-feed")（read-your-own-writes）。
+- **`components/weibo/`**：
+  - `ActionBar`（"use client"）：点赞乐观 toggle（先翻转+计数，失败回滚，值以服务端返回为准）；评论框内联展开（textarea ≤1000，成功 router.refresh）；转评语框内联展开（必填，成功 refresh）；viewerId=null → 三钮置灰；console `[weibo]` payload/result（规则 6）。
+  - `CommentList`（RSC）：id ASC；小圆徽+用户名+时间；空态引导。
+  - `PostCard`：转发标（↻）+ 时间戳 Link → `/weibo/<id>`；`RepostCard`（原博摘要：作者+时间+正文两行+≤4 缩略图，Link → 原博详情，嵌套一层）；底栏 = ActionBar。
+  - `FeedList`：+ viewerId prop（透传 PostCard）。
+- **`/weibo/[id]` 详情页**（新路由，◐ PPR）：App Shell + Suspense（同 /weibo 模式）；`getPost`（public OR own-private）→ PostCard（含 ActionBar）+ CommentList + 转发行（getReposts，?cursor= 翻页）；404 = 不存在/软删/私有非作者（notFound，同 db/item/[id]）。
+- **smoke S9**（74 ✓）：toggleLike ±1/toggle 回读/likedByMe=false/不存在主博拒 → createComment ×2（comment_count=2；getComments id ASC）/超限拒（1001）→ createRepost（repost_count=1；getFeed 转发行自引用 repostOfId=baseId + repost?.id=baseId；getReposts 回读；不存在原博拒）→ FK 级联清零。
+- **验证门**：lint（0/0）+ tsc（0）+ build（/weibo、/weibo/[id] ◐ PPR）+ smoke 74 ✓。
+
 ---
 
 ## 九、安全与质量清单
@@ -760,6 +782,17 @@ SELECT post_id, 'comment' FROM vblog_comment WHERE user_id = :me AND post_id IN 
     - **坑 ③**：「有的图行有的不行」（未超 3M）→ 根因 = 尺寸关：③ bodySizeLimit 3MB 只容 2.25MB 原图（5MB×4/3=6.67MB body）；④ nginx client_max_body_size 默认 1m → 413。修 = ③ `bodySizeLimit: "8MB"`（rebuild + restart）+ ④ nginx `client_max_body_size 30m`（`nginx -s reload`）。
   - ✅ **最终状态**：①(5MB) ≤ ②(6.67MB body) ≤ ③(8MB) ≤ ④(30m)，全链通；3MB 图可传、`/uploads/...` 200。提交 `8381503`（deploy README）+ `5ef2feb`（vblog_system §5.5）+ `be1fdcc`（next.config + deploy README）+ `fa60fc8`（vblog_system §5.5.1）。
   - ▶ **下一步**：V2（互动：评论/点赞/转发写路径）。
+
+- **2026-12-10（第十轮 · V2 互动，分叉 `vblog-v2`）**
+  - ✅ **分叉开工**：用户拍板「V2 开工，开个分叉，全部完成后再合并回 main」→ `git switch -c vblog-v2`（基线 c17ab5b）。
+  - ✅ **`lib/weibo/types.ts`**（新）：DAL 类型迁出（FeedPost/FeedComment/PostRow 等）；「use server」只能导出 async（TS71011），组件直接 `from "@/lib/weibo/types"`。
+  - ✅ **`dal.ts` V2**：createComment（≤1000；comment_count+1 GREATEST）/ toggleLike（uk_like toggle；ER_DUP_ENTRY 幂等；like_count ±1）/ createRepost（自引用行 repost_of_id；repost_count+1）/ getComments（id ASC）/ getReposts（id DESC；RepostsResult）/ hydratePosts（repost 原博一层卡片）+ createPost（mention/topic 落库保留）。
+  - ✅ **`actions/weibo.ts`**：toggleLikeAction / createCommentAction / createRepostAction（session 复验 + updateTag("vblog-feed")）。
+  - ✅ **`components/weibo/`**：ActionBar（"use client"；点赞乐观 toggle + 回滚；评论/转评内联框；未登录置灰）+ CommentList（RSC，id ASC）+ PostCard（转发标/时间戳 Link/RepostCard 原博摘要）+ FeedList（viewerId 透传）。
+  - ✅ **`/weibo/[id]`**（新，◐ PPR）：getPost → PostCard + CommentList + 转发行（?cursor=）；404 = 不存在/软删/私有非作者。
+  - ✅ **smoke S9**（74 ✓）：赞 ±1/toggle 回读/不存在拒；评论 ×2/超限拒；转发 repost_count/转发行自引用/getReposts；FK 级联清零。
+  - ✅ lint/tsc/build/smoke 全绿；build：/weibo、/weibo/[id] 均 ◐ PPR。
+  - ▶ **下一步**：浏览器全流程验收（登录态点赞/评论/转发 + 390/1440 vision）→ 合并回 main。
 
 ---
 

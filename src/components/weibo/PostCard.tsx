@@ -1,17 +1,30 @@
-import type { FeedPost } from "@/lib/weibo/dal";
+import Link from "next/link";
+import type { FeedPost } from "@/lib/weibo/types";
 import { PostBody } from "./PostBody";
 import { PostImages } from "./PostImages";
+import { ActionBar } from "./ActionBar";
 
 /**
- * PostCard（RSC，V1）：feed 单条微博卡片。
+ * PostCard（RSC，V1 + V2）：feed 单条微博卡片。
  *
  * - 头部：首字母圆徽（avatar 预留，extra.avatar 暂无）+ 用户名 + 时间（fmtCst）
- * - 正文：PostBody（@/# 高亮，S5）
+ * - 正文：PostBody（@/# 高亮，S5）；头部链接 → /weibo/<id>（详情页，V2）
  * - 配图：PostImages（1/2/3–4 图网格）
- * - 底栏：转发/评论/点赞计数（V1 静态展示；互动写路径 = V2）
+ * - 转发（V2，D7）：repostOfId ≠ null → 原博卡片（RepostCard，嵌套不递归）
+ * - 底栏：ActionBar（V2：点赞乐观 toggle / 评论框 / 转发框；未登录置灰）
+ *
+ * viewerId（V2）：由页面槽（weibo/page.tsx FeedSlot）从 session 下发；
+ * null = 匿名（互动钮置灰）。
  */
-export function PostCard({ post }: { post: FeedPost }) {
+export function PostCard({
+  post,
+  viewerId,
+}: {
+  post: FeedPost;
+  viewerId: number | null;
+}) {
   const initial = post.username.slice(0, 1).toUpperCase();
+  const isRepost = post.repostOfId !== null && post.repost !== null;
 
   return (
     <article className="rounded-2xl border border-line bg-surface/70 px-4 py-3.5 md:px-5 md:py-4">
@@ -22,9 +35,12 @@ export function PostCard({ post }: { post: FeedPost }) {
         </span>
         <span className="flex min-w-0 flex-col">
           <span className="flex items-center gap-1.5">
-            <span className="truncate text-sm font-medium text-ink">
+            <Link
+              href={`/weibo/${post.id}`}
+              className="truncate text-sm font-medium text-ink transition-colors hover:text-gold-soft"
+            >
               {post.username}
-            </span>
+            </Link>
             {post.visibility === "private" && (
               <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-gold/40 bg-gold/10 px-1.5 py-px text-[10px] text-gold-soft">
                 <svg
@@ -44,7 +60,34 @@ export function PostCard({ post }: { post: FeedPost }) {
               </span>
             )}
           </span>
-          <span className="text-[11px] text-ink-faint">{post.createdAt}</span>
+          <span className="flex items-center gap-1.5 text-[11px] text-ink-faint">
+            {isRepost && (
+              <span className="inline-flex items-center gap-0.5">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="h-3 w-3"
+                  aria-hidden
+                >
+                  <path d="m17 2 4 4-4 4" />
+                  <path d="M3 11v-1a4 4 0 0 1 4-4h14" />
+                  <path d="m7 22-4-4 4-4" />
+                  <path d="M21 13v1a4 4 0 0 1-4 4H3" />
+                </svg>
+                转发
+              </span>
+            )}
+            <Link
+              href={`/weibo/${post.id}`}
+              className="transition-colors hover:text-ink-dim"
+            >
+              {post.createdAtLabel}
+            </Link>
+          </span>
         </span>
       </header>
 
@@ -56,47 +99,56 @@ export function PostCard({ post }: { post: FeedPost }) {
       {/* 配图 */}
       <PostImages images={post.images} />
 
-      {/* 底栏（V1：计数静态；互动按钮 = V2） */}
-      <footer className="mt-3 flex items-center gap-5 text-[11px] text-ink-faint">
-        <span className="inline-flex items-center gap-1">
-          <IconRepost />
-          {post.counts.repost}
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <IconComment />
-          {post.counts.comment}
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <IconLike />
-          {post.counts.like}
-        </span>
-      </footer>
+      {/* 转发原博卡片（V2，D7；嵌套一层，不递归） */}
+      {isRepost && post.repost && <RepostCard repost={post.repost} />}
+
+      {/* 底栏（V2：ActionBar 互动） */}
+      <ActionBar post={post} viewerId={viewerId} />
     </article>
   );
 }
 
-/* 底栏小图标（内联，24 viewBox，stroke 1.5，与 icons.tsx 同族） */
-function IconRepost() {
+/**
+ * RepostCard（V2，D7）：转发行内嵌的原博摘要卡片。
+ * - 头部：原博作者 + 时间；正文截两行；配图缩略（≤4）
+ * - 点击 → 原博详情页 /weibo/<原博id>
+ */
+function RepostCard({ repost }: { repost: FeedPost }) {
+  const initial = repost.username.slice(0, 1).toUpperCase();
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5" aria-hidden>
-      <path d="m17 2 4 4-4 4" />
-      <path d="M3 11v-1a4 4 0 0 1 4-4h14" />
-      <path d="m7 22-4-4 4-4" />
-      <path d="M21 13v1a4 4 0 0 1-4 4H3" />
-    </svg>
-  );
-}
-function IconComment() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5" aria-hidden>
-      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-    </svg>
-  );
-}
-function IconLike() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5" aria-hidden>
-      <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.51 4.04 3 5.5l7 7Z" />
-    </svg>
+    <Link
+      href={`/weibo/${repost.id}`}
+      className="mt-2.5 block rounded-xl border border-line bg-surface-2/50 px-3 py-2.5 transition-colors hover:border-gold/30"
+    >
+      <div className="flex items-center gap-2">
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-gold/40 bg-gold/10 text-[10px] font-semibold text-gold-soft">
+          {initial}
+        </span>
+        <span className="min-w-0 truncate text-xs font-medium text-ink-dim">
+          {repost.username}
+        </span>
+        <span className="ml-auto shrink-0 text-[10px] text-ink-faint">
+          {repost.createdAtLabel}
+        </span>
+      </div>
+      <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-ink-dim">
+        {repost.content}
+      </p>
+      {repost.images.length > 0 && (
+        <div className="mt-1.5 flex gap-1.5">
+          {repost.images.slice(0, 4).map((img) => (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              key={img.url}
+              src={img.thumbUrl ?? img.url}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              className="h-12 w-12 rounded-md border border-line object-cover"
+            />
+          ))}
+        </div>
+      )}
+    </Link>
   );
 }

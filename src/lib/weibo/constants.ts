@@ -12,6 +12,9 @@ export const POST_MAX_IMAGES = 4;
 /** Feed 每页条数（Q5） */
 export const FEED_PAGE_SIZE = 20;
 
+/** 评论字数上限（vblog_comment.content varchar(1000)；V2） */
+export const COMMENT_MAX_CHARS = 1000;
+
 /** 话题词长度下限（Q4：#词# 4–32 字） */
 export const TOPIC_LEN_MIN = 4;
 

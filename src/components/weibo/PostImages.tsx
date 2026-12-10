@@ -1,4 +1,4 @@
-import type { FeedPostImage } from "@/lib/weibo/dal";
+import type { FeedPostImage } from "@/lib/weibo/types";
 
 /**
  * 配图网格（§6.1：1 图全幅；2 图并排；3–4 图 2×2）。

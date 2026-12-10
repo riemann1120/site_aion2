@@ -108,5 +108,5 @@ async function FeedSlot({
     posts: posts.length,
     nextCursor,
   });
-  return <FeedList posts={posts} nextCursor={nextCursor} />;
+  return <FeedList posts={posts} nextCursor={nextCursor} viewerId={uid || null} />;
 }
