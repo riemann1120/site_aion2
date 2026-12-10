@@ -32,3 +32,23 @@ FK：vblog_*（post/comment/like/follow/image）→ `user_info.id` CASCADE；vbl
 - `/weibo` 页（App Shell + Suspense，◐ PPR）、Composer（公开/仅自己开关）、FeedList、PostCard、Nav「微博」入口。
 - Server Action `createPostAction`（发布 + dataURL→Buffer→`public/uploads/` 落盘）。
 - ⚠️ 运行时配图目录 `public/uploads/`（.gitignore，V3 OSS 前不入库）——生产机首发帖自动建；无 OSS 依赖。
+
+## ⚠️ 配图服务坑（2026-12-10 实测）
+
+**现象**：图写进 `public/uploads/<yyyymm>/` 成功、路径对，但 `https://aion2.30cm.tech/uploads/...` 404（prerendered not-found 页）。
+
+**根因**：`next start` 在**启动那一刻**扫描 `public/` 建静态路由表；**运行期新增的文件不在表里 → 404**，重启前不生效。dev（`next dev`）热监听 `public/` 故无此问题。实测：boot 前存在的图 → 200；boot 后新写的图 → 404。
+
+**即时修复**：重启进程（pm2 restart / systemctl restart）→ 缓存重建，图即服务。
+
+**根治（推荐，免每次重启）**：nginx 直出 `/uploads`（= vblog_system.md D3「nginx 直出」本意），不走 Next：
+
+```nginx
+location ^~ /uploads/ {
+    alias /path/to/repo/public/uploads/;   # 指到 prod 仓库的 public/uploads
+    expires 30d;
+    add_header Cache-Control "public, immutable";
+}
+```
+
+`^~` 优先于 proxy_pass；上传即写即服务，与 Next 重启解耦，省 Next 静态开销。可选加固：`UPLOAD_ROOT`（`src/lib/weibo/constants.ts`）改环境变量指向仓库外固定目录，配合 nginx alias，与 git/属主解耦（V3 OSS 前本地磁盘最优形态）。
