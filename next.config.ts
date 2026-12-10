@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Turbopack dev：HMR/runtime 走 /_next/*，浏览器 origin（127.0.0.1）与监听 host 不同源时被拦
+  // → client 组件不执行（hydration 不发生、事件不绑定）。dev 本机两形态都信任。
+  allowedDevOrigins: ["127.0.0.1", "localhost"],
   // output: 'export',
   // Optional: Change links `/me` -> `/me/` and emit `/me.html` -> `/me/index.html`
   // trailingSlash: true,

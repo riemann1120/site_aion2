@@ -69,7 +69,7 @@ import type {
  * 全站 feed（V1c：可见性 = 唯一门槛）。
  * - viewer = 0（匿名）→ 只看 public；
  * - viewer > 0 → public + 自己的 private（S2：public OR own-private）；
- * - 软删过滤（S3）；游标 = id < cursor（id DESC，Q2）。
+ * - 软删过滤（S3）；游标 = id <= cursor（id DESC，Q2；cursor = 上页末条 id，含本条）。
  * - hydrate：作者 + my-interaction（likedByMe/repostedByMe/commentedByMe，§7.3）
  *   + repost 原博（V2：repostOfId 时 hydrate 原博卡片）。
  */
@@ -90,7 +90,7 @@ export async function getFeed(opts: {
       : eq(vblogPost.visibility, "public");
 
   const cursorCond =
-    opts.cursor !== undefined ? sql`${vblogPost.id} < ${opts.cursor}` : undefined;
+    opts.cursor !== undefined ? sql`${vblogPost.id} <= ${opts.cursor}` : undefined;
 
   const rows = await db
     .select()
@@ -453,7 +453,7 @@ export async function getReposts(
   const limit = Math.min(Math.max(opts?.limit ?? FEED_PAGE_SIZE, 1), 50);
 
   const cursorCond =
-    opts?.cursor !== undefined ? sql`${vblogPost.id} < ${opts.cursor}` : undefined;
+    opts?.cursor !== undefined ? sql`${vblogPost.id} <= ${opts.cursor}` : undefined;
 
   const rows = await db
     .select()
