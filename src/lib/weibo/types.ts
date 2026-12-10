@@ -54,9 +54,11 @@ export interface FeedPost {
   mentions: FeedPostMention[];
   /** V2：转发原博（hydrate；仅 repostOfId ≠ null 时非空） */
   repost?: FeedPost | null;
+  /** V2.5：最新 N 条评论预览（hydrate 时算；feed 卡片内联展示；无评论 = 空数组） */
+  latestComments?: FeedComment[];
 }
 
-/* ── FeedComment（CommentList 载荷） ───────────────────────── */
+/* ── FeedComment（CommentList / feed 预览载荷） ─────────────── */
 
 export interface FeedComment {
   id: number;

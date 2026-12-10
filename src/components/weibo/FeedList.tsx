@@ -50,10 +50,13 @@ export function FeedList({
   posts,
   nextCursor,
   viewerId,
+  viewerUsername,
 }: {
   posts: FeedPost[];
   nextCursor: number | null;
   viewerId: number | null;
+  /** V2.5：viewer 用户名（乐观评论展示；未登录/未查 → null） */
+  viewerUsername?: string | null;
 }) {
   if (posts.length === 0) {
     return (
@@ -69,7 +72,12 @@ export function FeedList({
   return (
     <div className="space-y-3">
       {posts.map((p) => (
-        <PostCard key={p.id} post={p} viewerId={viewerId} />
+        <PostCard
+          key={p.id}
+          post={p}
+          viewerId={viewerId}
+          viewerUsername={viewerUsername}
+        />
       ))}
       {nextCursor !== null && (
         <div className="pt-1 text-center">

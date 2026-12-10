@@ -7,8 +7,9 @@ import {
   createCommentAction,
   createRepostAction,
 } from "@/app/actions/weibo";
-import type { FeedPost } from "@/lib/weibo/types";
+import type { FeedComment, FeedPost } from "@/lib/weibo/types";
 import { POST_MAX_CHARS } from "@/lib/weibo/constants";
+import { fmtCst, nowCst } from "@/lib/db/time";
 import { GoldDiamond } from "../icons";
 
 /**
@@ -16,7 +17,7 @@ import { GoldDiamond } from "../icons";
  *
  * - 点赞：toggleLikeAction（乐观：先翻转 + 计数，失败回滚）。
  * - 评论：CommentBox 内联展开（textarea ≤1000，C8 无图）→ createCommentAction；
- *   成功 → router.refresh()（详情页 CommentList 重取）。
+ *   成功 → 计数本地 +1（即时可见）+ router.refresh()（详情页 CommentList 重取）。
  * - 转发：RepostBox 内联展开（转评语必填 ≤200，D7）→ createRepostAction；
  *   成功 → router.refresh()。
  * - 未登录（viewerId = null）→ 三钮置灰（title 提示；登录入口在 Nav）。
@@ -26,9 +27,16 @@ import { GoldDiamond } from "../icons";
 export function ActionBar({
   post,
   viewerId,
+  onCommented,
+  viewerUsername,
 }: {
   post: FeedPost;
   viewerId: number | null;
+  /** V2.5：评论提交成功 → PostCardFooter 本地 state 回填预览（feed 卡片即时见新评论）。
+   *  参数 = 乐观评论对象（id 负占位；用户名 = viewer 侧展示由上层定）。 */
+  onCommented?: (c: FeedComment) => void;
+  /** V2.5：viewer 用户名（乐观评论展示；未登录/未查 → null） */
+  viewerUsername?: string | null;
 }) {
   const router = useRouter();
   const [liked, setLiked] = useState(post.likedByMe);
@@ -66,7 +74,14 @@ export function ActionBar({
         disabled={viewerId === null}
         onClick={onLike}
       />
-      <CommentButton postId={post.id} viewerId={viewerId} router={router} />
+      <CommentButton
+        postId={post.id}
+        viewerId={viewerId}
+        router={router}
+        initialCount={post.counts.comment}
+        onCommented={onCommented}
+        authorUsername={viewerUsername}
+      />
       <RepostButton postId={post.id} viewerId={viewerId} router={router} />
     </footer>
   );
@@ -110,15 +125,24 @@ function CommentButton({
   postId,
   viewerId,
   router,
+  initialCount,
+  onCommented,
+  authorUsername,
 }: {
   postId: number;
   viewerId: number | null;
   router: ReturnType<typeof useRouter>;
+  initialCount: number;
+  onCommented?: (c: FeedComment) => void;
+  /** V2.5：乐观评论对象的用户名（viewer 侧展示；PostCard 传入） */
+  authorUsername?: string | null;
 }) {
   const [open, setOpen] = useState(false);
   const [content, setContent] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  /* 计数本地态：提交成功 +1，不等 router.refresh 回填（防「提交了没显示」） */
+  const [count, setCount] = useState(initialCount);
 
   async function onSubmit() {
     const text = content.trim();
@@ -134,8 +158,23 @@ function CommentButton({
     const res = await createCommentAction(fd);
     console.log("[weibo] comment result:", res);
     if (res.ok) {
+      setCount((c) => c + 1);
       setContent("");
       setOpen(false);
+      /* V2.5：乐观评论对象（id 负占位；时间 = nowCst 伪 UTC；用户名由上层定） */
+      if (onCommented) {
+        const now = nowCst();
+        onCommented({
+          id: -Date.now(),
+          postId,
+          content: text,
+          createdAt: now,
+          createdAtLabel: fmtCst(now),
+          userId: viewerId ?? 0,
+          username: authorUsername ?? "我",
+          avatar: null,
+        });
+      }
       router.refresh();
     } else {
       setErr(res.message);
@@ -154,7 +193,7 @@ function CommentButton({
         className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 transition-colors hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
       >
         <IconComment />
-        <span className="tabular-nums">{/* count 由 PostCard 静态计数展示 */}</span>
+        {count > 0 && <span className="tabular-nums">{count}</span>}
       </button>
       {open && (
         <CommentBox

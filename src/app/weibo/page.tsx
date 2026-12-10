@@ -102,11 +102,20 @@ async function FeedSlot({
     cursor,
     limit: FEED_PAGE_SIZE,
   });
+  /* V2.5：viewer 用户名（乐观评论展示；未登录 → null） */
+  const viewerRow = uid ? await getUserById(uid) : null;
   console.log("[weibo] feed:", {
     viewer: uid,
     cursor: cursor ?? null,
     posts: posts.length,
     nextCursor,
   });
-  return <FeedList posts={posts} nextCursor={nextCursor} viewerId={uid || null} />;
+  return (
+    <FeedList
+      posts={posts}
+      nextCursor={nextCursor}
+      viewerId={uid || null}
+      viewerUsername={viewerRow?.username ?? null}
+    />
+  );
 }

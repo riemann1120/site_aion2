@@ -38,7 +38,12 @@ import {
   vblogTopic,
   type PostVisibility,
 } from "../db/schema";
-import { COMMENT_MAX_CHARS, FEED_PAGE_SIZE, POST_MAX_CHARS } from "./constants";
+import {
+  COMMENT_MAX_CHARS,
+  FEED_COMMENT_PREVIEW,
+  FEED_PAGE_SIZE,
+  POST_MAX_CHARS,
+} from "./constants";
 import { parseContent, topicName, topicSlug } from "./parse";
 import type {
   AuthorRow,
@@ -104,7 +109,7 @@ export async function getFeed(opts: {
   const page = hasMore ? rows.slice(0, limit) : rows;
   const nextCursor = page.length > 0 ? page[page.length - 1].id : null;
 
-  const posts = await hydratePosts(page, viewer);
+  const posts = await hydratePosts(page, viewer, { withComments: true });
   return { posts, nextCursor };
 }
 
@@ -477,10 +482,13 @@ export async function getReposts(
  * hydratePosts：PostRow[] → FeedPost[]（作者/计数/my-interaction/repost 原博）。
  * - viewer 互动状态批量（§7.3：likedByMe / repostedByMe / commentedByMe）
  * - repostOfId ≠ null → hydrate 原博（一层；原博自身 repostOfId=null 不再递归）。
+ * - opts.withComments：hydrate 最新 FEED_COMMENT_PREVIEW 条评论（feed 卡片预览，V2.5；
+ *   详情页/转发行不传 → 空，避免重复取）。
  */
 async function hydratePosts(
   rows: PostRow[],
   viewer: number,
+  opts?: { withComments?: boolean },
 ): Promise<FeedPost[]> {
   if (rows.length === 0) return [];
 
@@ -559,6 +567,12 @@ async function hydratePosts(
       .where(inArray(vblogMention.postId, ids)),
   ]);
 
+  /* ── 最新 N 条评论预览（feed 卡片；V2.5） ── */
+  let commentMap = new Map<number, FeedComment[]>();
+  if (opts?.withComments) {
+    commentMap = await latestCommentsByPost(ids);
+  }
+
   const topicIds = [...new Set(ptRows.map((x) => x.topicId))];
   const topicRows =
     topicIds.length > 0
@@ -612,6 +626,7 @@ async function hydratePosts(
         .filter((m) => m.postId === r.id)
         .map((m) => ({ id: m.userId, username: mentionUsers.get(m.userId) ?? "?" })),
       repost,
+      latestComments: commentMap.get(r.id) ?? [],
     };
   });
 }
@@ -641,6 +656,45 @@ async function hydrateComments(
       avatar: a?.avatar ?? null,
     };
   });
+}
+
+/**
+ * 每帖最新 N 条评论（V2.5 feed 预览）。
+ * - ORDER BY post_id, id DESC（每帖内新在前）；limit = ids.length × N（全局截断）；
+ * - JS 按 postId 分桶取前 N（每帖至多 N；全局截断时部分帖可能少拿——feed 预览可接受，
+ *   热帖吃满配额时另一帖为空；MVP 规模（页 ≤50 帖）影响可忽略）；
+ * - 软删过滤（S3）；hydrate 作者（与 getComments 同）。
+ */
+async function latestCommentsByPost(
+  ids: number[],
+): Promise<Map<number, FeedComment[]>> {
+  const map = new Map<number, FeedComment[]>();
+  if (ids.length === 0) return map;
+  const rows = await db
+    .select({
+      id: vblogComment.id,
+      postId: vblogComment.postId,
+      userId: vblogComment.userId,
+      content: vblogComment.content,
+      createdAt: vblogComment.createdAt,
+    })
+    .from(vblogComment)
+    .where(
+      and(
+        inArray(vblogComment.postId, ids),
+        isNull(vblogComment.deletedAt),
+      ),
+    )
+    .orderBy(sql`${vblogComment.postId} ASC, ${vblogComment.id} DESC`)
+    .limit(ids.length * FEED_COMMENT_PREVIEW);
+  const comments = await hydrateComments(rows);
+  for (const c of comments) {
+    const bucket = map.get(c.postId);
+    if (bucket) {
+      if (bucket.length < FEED_COMMENT_PREVIEW) bucket.push(c);
+    } else map.set(c.postId, [c]);
+  }
+  return map;
 }
 
 /** 作者批量（id → { username, avatar }；avatar = extra.avatar，可空） */

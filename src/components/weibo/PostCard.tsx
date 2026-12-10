@@ -3,6 +3,7 @@ import type { FeedPost } from "@/lib/weibo/types";
 import { PostBody } from "./PostBody";
 import { PostImages } from "./PostImages";
 import { ActionBar } from "./ActionBar";
+import { PostCardFooter } from "./PostCardFooter";
 
 /**
  * PostCard（RSC，V1 + V2）：feed 单条微博卡片。
@@ -19,9 +20,12 @@ import { ActionBar } from "./ActionBar";
 export function PostCard({
   post,
   viewerId,
+  viewerUsername,
 }: {
   post: FeedPost;
   viewerId: number | null;
+  /** V2.5：viewer 用户名（乐观评论展示；未登录/未查 → null） */
+  viewerUsername?: string | null;
 }) {
   const initial = post.username.slice(0, 1).toUpperCase();
   const isRepost = post.repostOfId !== null && post.repost !== null;
@@ -104,6 +108,17 @@ export function PostCard({
 
       {/* 底栏（V2：ActionBar 互动） */}
       <ActionBar post={post} viewerId={viewerId} />
+
+      {/* 评论预览（V2.5：feed 内联最新 ≤3 条；详情页/转发行 latestComments 缺省 → null） */}
+      {post.latestComments !== undefined ? (
+        <PostCardFooter
+          post={post}
+          viewerId={viewerId}
+          viewerUsername={viewerUsername}
+        />
+      ) : (
+        <ActionBar post={post} viewerId={viewerId} />
+      )}
     </article>
   );
 }
