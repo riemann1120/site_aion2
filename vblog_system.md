@@ -724,6 +724,43 @@ SELECT post_id, 'comment' FROM vblog_comment WHERE user_id = :me AND post_id IN 
   - ✅ **讨论状态收口**：Q1–Q9 + D1–D20 全定 → 可进 V0。
   - ▶ **下一步**：启动 V0（schema.ts 追加 9 表 + drizzle-kit generate + 迁移 + dal.ts 骨架）。
 
+- **2026-12-10（第六轮 · V0 数据层落地）**
+  - ✅ **9 表**（`schema.ts` vblog_ 前缀，§4.1/4.2–4.9）：vblog_post（19 列含 visibility/like_count/repost_count/comment_count）/ vblog_post_image / vblog_post_like / vblog_comment / vblog_post_topic（UNIQUE post+topic）/ vblog_mention（UNIQUE post+mentioned）/ vblog_user_follow / vblog_user_follow_stat（follow_count/follower_count，PK=follower_id）/ vblog_topic（UNIQUE slug）。FK `ON DELETE CASCADE`；软删 `deleted_at`；`visibility` varchar(8)。
+  - ✅ **`lib/weibo/dal.ts`**：getFeed（关注 UNION 自身 + 游标 id DESC + hydrate 计数/likedByMe/repostedByMe/commentedByMe）/ getPost（单条 + viewer 互动状态）/ getUserProfile（骨架，V3）。
+  - ✅ **smoke S7**（48 ✓）：插 4 主博 → getFeed 首屏软删过滤/id DESC → nextCursor → 游标翻页空 → getPost 回读/软删不可见/私有过滤 → likedByMe（点赞后回读 true，计数不动）→ FK 级联清零。
+  - ✅ lint/tsc/build/smoke 全绿。提交 `c38dd83`。
+  - ▶ **下一步**：V1（发布 + feed 全链）。
+
+- **2026-12-10（第七轮 · V1 发布 + feed）**
+  - ✅ **`lib/weibo/constants.ts`**：常量单源（POST_MAX_CHARS=200 / POST_MAX_IMAGES=4 / FEED_PAGE_SIZE=20 / TOPIC_LEN 4–32 / IMAGE_TYPES+EXT / IMAGE_MAX_BYTES=5MB / UPLOAD_ROOT=public/uploads）。
+  - ✅ **`lib/weibo/parse.ts`**：parseContent（@提及 + #话题）+ topicName/topicSlug。坑：`\p{L}` 需双反斜杠。
+  - ✅ **`lib/weibo/upload.ts`**：Q1=A 本地磁盘（put/remove；key=`<yyyymm>/<random>.<ext>`；MIME/size 兜底）。
+  - ✅ **`dal.createPost`**：正文校验 → insert → vblog_post_image（sort_order）→ parseContent → vblog_mention（username→user_info.id）→ vblog_topic UNIQUE upsert（post_count+1）+ vblog_post_topic。hydrate 补全。
+  - ✅ **smoke S8**（56 ✓）：createPost（@提及+#话题）→ getPost topics/mentions/username 回读 → vblog_topic post_count=1 → vblog_mention 回读 → 超限拒 → FK 级联清零。
+  - ✅ **`actions/weibo.ts`**（"use server"）：createPostAction — session 复验 → FormData（content/images dataURL）→ dataURL→Buffer → upload.put → createPost → updateTag("vblog-feed")。
+  - ✅ **`/weibo` 页**（App Shell + Suspense，◐ PPR）：壳静态；登录态槽/Composer/feed 各 Suspense 流式。坑：cacheComponents 下 searchParams 移入 Suspense 内。
+  - ✅ **`components/weibo/`**：Composer / FeedList / PostCard / PostBody / PostImages。Nav「微博」入口。
+  - ✅ 验证：登录态发布文字帖 → feed 即时可见；配图链（canvas PNG → dataURL → put → DB → `/uploads/` 渲染）；smoke 56 ✓；build ◐。
+  - ✅ lint/tsc/build/smoke 全绿。提交 `208cdb0`（V1）+ `e2d77eb`（V1b）。
+  - ▶ **下一步**：V1c（可见性语义修正）→ V2（互动）。
+
+- **2026-12-10（第八轮 · V1c 可见性语义修正）**
+  - ✅ **问题（用户反馈）**：①发帖无「公开/仅自己看」选项；②feed 只有自己的帖可见——期望全员可见（除非选「仅自己」）。
+  - ✅ **根因**：getFeed 原为关注流（follow UNION self）——vblog_user_follow 零行 → 只剩自己的帖；createPostAction 硬编码 visibility:"public"。
+  - ✅ **修正（可见性 = 唯一门槛，feed = 全站 public 流；follow 留 V3）**：getFeed/getPost 改 `public OR (own private)`（viewer>0）；createPostAction 从 FormData 读 visibility；Composer 可见性开关（默认 public）；PostCard private「仅自己」徽标。
+  - ✅ **验证**：smoke 59 ✓（全站流他用户可见 public / private 新建帖他用户不可见 / getPost 私有非作者 null）；浏览器端到端——登录态切「仅自己」发帖 → DB visibility=private + 徽标；匿名 session feed 9 帖：见公开帖、不见「仅自己看」。lint/tsc/build 绿。提交 `553c156`。
+  - ▶ **下一步**：V2（互动：评论/点赞/转发写路径）。
+
+- **2026-12-10（第九轮 · prod 部署包 + 配图三坑排查）**
+  - ✅ **部署包 `scripts/deploy/2026-12-10/`**：migrate.ts（自包含、幂等：9 表 vblog_* + FK×15 + INDEX×12 内联建表；前置检查四表基线；回读核验列名清单）+ 0001_boring_chamber.sql（canonical source）+ README.md。package.json 加 `migrate:weibo` script。验证：dev 库 drop→migrate（9 表 fresh ✓）→ idempotent 重跑 ✓ → restore（10 帖/6 图/1 提及/2 关联/1 话题）→ smoke 59 ✓ → lint/tsc/build 绿。提交 `efd87bc` + `c659b7d`。
+  - ✅ **prod 部署**：用户 git pull → `npm run migrate:weibo`（读 .env.local DATABASE_URL；幂等可重跑）。
+  - ✅ **配图三坑连环排查（§5.5.1 全记录）**：
+    - **坑 ①**：图写进去、路径对，`/uploads/...` 404 → 根因 = `next start` boot 时缓存 `public/`，运行期新增文件不生效。修 = 重启（即时）/ nginx 直出 `/uploads`（根治）。
+    - **坑 ②**：nginx 直出后 403 Forbidden → 根因 = `www-data` 以 other 身份读，`/root` 0700 无 `o+x` 穿不过。修 = `chmod o+x /root`（owner/root 跑，不用切用户）。
+    - **坑 ③**：「有的图行有的不行」（未超 3M）→ 根因 = 尺寸关：③ bodySizeLimit 3MB 只容 2.25MB 原图（5MB×4/3=6.67MB body）；④ nginx client_max_body_size 默认 1m → 413。修 = ③ `bodySizeLimit: "8MB"`（rebuild + restart）+ ④ nginx `client_max_body_size 30m`（`nginx -s reload`）。
+  - ✅ **最终状态**：①(5MB) ≤ ②(6.67MB body) ≤ ③(8MB) ≤ ④(30m)，全链通；3MB 图可传、`/uploads/...` 200。提交 `8381503`（deploy README）+ `5ef2feb`（vblog_system §5.5）+ `be1fdcc`（next.config + deploy README）+ `fa60fc8`（vblog_system §5.5.1）。
+  - ▶ **下一步**：V2（互动：评论/点赞/转发写路径）。
+
 ---
 
 *与 plan.md / user_system.md 关系：plan.md = 全站 SSOT；user_system.md = 用户系统 SSOT；本文 = 微博系统 SSOT。全站里程碑记 plan.md，微博系统实施细节、决策、阶段进度记本文。*
