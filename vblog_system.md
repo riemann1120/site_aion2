@@ -705,6 +705,7 @@ SELECT post_id, 'comment' FROM vblog_comment WHERE user_id = :me AND post_id IN 
 | 2026-12-10 | **D7 改述 + D19/D20**（第五轮 · 用户拍板）：D7 = repost_of_id 同表自引用（转发行自带 content = 转评语，原博计数 +1）；D19 = V0–V2 先行、V3 前补 U3/U4；D20 = V0（数据层）先行不碰 UI，Nav 提升随 V1 | ✅ 已定；可进 V0 |
 | 2026-12-10 | **D21 = Turbopack dev 双形态信任**（V2 收尾）：`next.config.ts` `allowedDevOrigins: ["127.0.0.1", "localhost"]`——Turbopack dev 的 HMR/runtime 走 `/_next/*`，浏览器 origin（127.0.0.1）与监听 host（localhost）不同源时被拦 → client 组件不执行、hydration 不发生、事件不绑定。生产不受影响（同源） | ✅ 已定；V2 水合修复 |
 | 2026-12-10 | **D22 = feed 游标含末条**（V2 收尾）：getFeed/getReposts `id <= cursor`（原 `id < cursor` off-by-one）——nextCursor = 上页末条 id，cursor 页应含本条；丢末条 = 翻页漏帖。getComments 不受影响（id ASC，`id > cursor` 语义正确） | ✅ 已定；实测 cursor=32 → posts:1 ✓ |
+| 2026-12-11 | **D22 修订 = 游标严格小于**（V2.5b）：`<=` + 「加载更多」追加式组合在「首页全量」场景重复（page1 last=32，action 取 33 → `id<=33` → [33,32] 全重复）。修 = getFeed/getReposts 统一 `id < cursor`（cursor = 上页末条 id，天然不含本条）；nextCursor 仅 hasMore 时非空（到底 → null → 按钮消失，修「到底仍显示、点击全重复」）。getComments（`>`，ASC）不动。 | ✅ 已定；实测 22 条 seed：page1=20+按钮，点 → 21（delta+1 追加末尾）✓ |
 
 ---
 
@@ -804,6 +805,7 @@ SELECT post_id, 'comment' FROM vblog_comment WHERE user_id = :me AND post_id IN 
   - ✅ lint（仅旧临时脚本 `scripts/tmp-check-comments.js` 2 error，非本链）/ build（/weibo、/weibo/[id] ◐ PPR）绿。
   - ✅ **合并回 main**：`vblog-v2` fast-forward（V2 + V2.5 + 收尾 = `01c7d35`/`6a1fb97`/`6255859`）。main 领先 atom/main。
   - ✅ **双底栏修复（`b533048`，用户实测报）**：PostCard L110 无条件渲 `<ActionBar>` + `latestComments !== undefined` 分支再渲 PostCardFooter（内嵌 ActionBar）→ **feed 卡片两个底栏**（点赞/评论/转发重复两行）；详情页 latestComments=undefined 走 else 分支恰一个，故正常。修 = 去 L110，统一三元（feed → PostCardFooter，详情/转发 → 裸 ActionBar）。实测 13 卡 = 13 footer（perCard 全 1）✓。
+  - ✅ **「加载更多」改追加式（`0610fa8`，V2.5b，用户实测报「按了以后之前的 feed 都没了」）**：旧 = `<a href>?cursor=` 整页导航（前页被顶掉）。修 = FeedList → "use client"（posts/nextCursor 本地 state）+ `loadMoreAction(cursor)` server action（getFeed 下一页 → 追加，去重按 id）；DAL 游标统一 `id < cursor`（严格小于，D22 修订）+ nextCursor 仅 hasMore 非空（到底按钮消失）。实测 22 条 seed：page1=20+按钮 → 点 → 21（delta+1，新帖追加末尾、原 20 全在）→ 到底按钮 GONE ✓；14 条 < 20 → 无按钮 ✓。tsc/build 绿。
   - ▶ **下一步**：V3（关注 + 个人主页；proxy.ts 守卫随 U3/U4 余量）。
 
 ---
