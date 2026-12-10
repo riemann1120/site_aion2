@@ -244,3 +244,461 @@ export interface SessionUser {
   role: UserRole;
   status: UserStatus;
 }
+
+/* ══════════════════════════════════════════════════════════════
+ * 微博系统数据模型（九表，vblog_system.md §四）
+ *
+ *   vblog_post             — 微博主表（原创 + 转发，同表自引用 repost_of_id，D7）
+ *   vblog_post_image       — 微博配图（≤4，测试期上限）
+ *   vblog_comment          — 评论（一级；reply_to_id 楼中楼预留）
+ *   vblog_post_like        — 点赞（UNIQUE post_id + user_id）
+ *   vblog_user_follow      — 关注关系（UNIQUE follower_id + followee_id）
+ *   vblog_user_follow_stat — 关注计数（user_id PK；Q2 新表不动 user_info）
+ *   vblog_mention          — @提及解析（post_id / comment_id 二选一）
+ *   vblog_topic            — 话题词表（name/slug UNIQUE）
+ *   vblog_post_topic       — 微博-话题关联（N:M）
+ *
+ * 约定（同用户系统四表）：
+ *   - id = int unsigned autoincrement；时间列 = datetime(3) UTC+8 墙钟；
+ *   - FK：vblog_*（post/comment/like/follow/image）→ user_info.id CASCADE；
+ *     vblog_comment/like/image/mention → vblog_post.id CASCADE（S10）；
+ *   - 冗余计数列（repost/comment/like_count，D5）由 DAL 写路径维护；
+ *   - visibility ∈ {public, private}（Q3；MVP 全 public，列先备）；
+ *   - 软删 = deleted_at（NULL = 未删；S3 列表过滤 IS NULL）。
+ * ══════════════════════════════════════════════════════════════ */
+
+import { text, tinyint, unique } from "drizzle-orm/mysql-core";
+
+/** 帖子可见性（Q3；MVP 全 public，列先备） */
+export const POST_VISIBILITIES = ["public", "private"] as const;
+export type PostVisibility = (typeof POST_VISIBILITIES)[number];
+
+/**
+ * 微博主表（核心）。原创 + 转发同表（D7：repost_of_id 自引用指向原博）。
+ * content ≤200 字（应用层校验，POST_MAX_CHARS）；image_count 0–4（避免 join）；
+ * deleted_at 软删（S3）；三冗余计数（D5，DAL 写路径维护）。
+ */
+export const vblogPost = mysqlTable(
+  "vblog_post",
+  {
+    /** 内部主键 */
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+
+    /** 作者 → user_info.id（级联删除，S10） */
+    userId: int("user_id", { unsigned: true }).notNull(),
+
+    /** 正文（≤200，POST_MAX_CHARS；前端按上限截断/计数） */
+    content: text("content").notNull(),
+
+    /** 可见性（Q3：public/private；MVP 全 public，列先备） */
+    visibility: varchar("visibility", { length: 16 })
+      .default("public")
+      .notNull(),
+
+    /** 转发目标 → vblog_post.id（自引用；NULL = 原创，D7） */
+    repostOfId: int("repost_of_id", { unsigned: true }),
+
+    /* ── 冗余计数（D5；DAL 写路径维护，S8） ── */
+    repostCount: int("repost_count", { unsigned: true }).default(0).notNull(),
+    commentCount: int("comment_count", { unsigned: true }).default(0).notNull(),
+    likeCount: int("like_count", { unsigned: true }).default(0).notNull(),
+
+    /** 配图数（0–4，测试期上限；快速判断有无图，避免 join） */
+    imageCount: tinyint("image_count", { unsigned: true }).default(0).notNull(),
+
+    /** 软删时间（NULL = 未删；S3 列表过滤 deleted_at IS NULL；F11） */
+    deletedAt: datetime("deleted_at", { fsp: 3 }),
+
+    /** 发帖时间（UTC+8 墙钟；动态默认） */
+    createdAt: datetime("created_at", { fsp: 3 })
+      .default(sql`CURRENT_TIMESTAMP(3)`)
+      .notNull(),
+
+    /** 更新时间（UTC+8 墙钟；动态默认） */
+    updatedAt: datetime("updated_at", { fsp: 3 })
+      .default(sql`CURRENT_TIMESTAMP(3)`)
+      .notNull(),
+  },
+  (t) => [
+    /** 个人主页 / feed（user_id + 时间） */
+    index("idx_post_user_created").on(t.userId, t.createdAt),
+    /** 全局 feed（热门/最新；id 单调 ≈ created_at 单调，Q2 游标可走此索引） */
+    index("idx_post_created").on(t.createdAt),
+    /** 转发列表（转发某原博的转发行） */
+    index("idx_post_repost_of").on(t.repostOfId),
+    /** 外键：作者 */
+    foreignKey({
+      name: "fk_post_user",
+      columns: [t.userId],
+      foreignColumns: [userInfo.id],
+    }).onDelete("cascade"),
+    /** 外键：转发目标（自引用，D7） */
+    foreignKey({
+      name: "fk_post_repost_of",
+      columns: [t.repostOfId],
+      foreignColumns: [t.id],
+    }).onDelete("cascade"),
+  ],
+);
+
+/**
+ * 微博配图（≤4，测试期上限；sort_order 0–3）。
+ */
+export const vblogPostImage = mysqlTable(
+  "vblog_post_image",
+  {
+    /** 内部主键 */
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+
+    /** 主博 → vblog_post.id（级联删除，S10） */
+    postId: int("post_id", { unsigned: true }).notNull(),
+
+    /** 图片 URL（本地路径或 OSS URL） */
+    url: varchar("url", { length: 512 }).notNull(),
+
+    /** 缩略图 URL（可选；MVP = url） */
+    thumbUrl: varchar("thumb_url", { length: 512 }),
+
+    /** 排序（0–3，测试期 4 图上限） */
+    sortOrder: tinyint("sort_order", { unsigned: true }).default(0).notNull(),
+
+    /** 原图宽（可选） */
+    width: int("width", { unsigned: true }),
+
+    /** 原图高（可选） */
+    height: int("height", { unsigned: true }),
+
+    /** 上传时间（UTC+8 墙钟；动态默认） */
+    createdAt: datetime("created_at", { fsp: 3 })
+      .default(sql`CURRENT_TIMESTAMP(3)`)
+      .notNull(),
+  },
+  (t) => [
+    /** 某主博的配图 */
+    index("idx_image_post").on(t.postId, t.sortOrder),
+    /** 外键：主博 */
+    foreignKey({
+      name: "fk_image_post",
+      columns: [t.postId],
+      foreignColumns: [vblogPost.id],
+    }).onDelete("cascade"),
+  ],
+);
+
+/**
+ * 评论（一级，D6；reply_to_id 楼中楼预留，MVP NULL）。
+ * content ≤1000 字（varchar(1000)）；like_count 冗余；deleted_at 软删。
+ */
+export const vblogComment = mysqlTable(
+  "vblog_comment",
+  {
+    /** 内部主键 */
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+
+    /** 主博 → vblog_post.id（级联删除，S10） */
+    postId: int("post_id", { unsigned: true }).notNull(),
+
+    /** 评论者 → user_info.id（级联删除，S10） */
+    userId: int("user_id", { unsigned: true }).notNull(),
+
+    /** 正文（≤1000，varchar） */
+    content: varchar("content", { length: 1000 }).notNull(),
+
+    /** 楼中楼预留 → vblog_comment.id（MVP NULL；自引用） */
+    replyToId: int("reply_to_id", { unsigned: true }),
+
+    /** 点赞数（冗余计数，D5） */
+    likeCount: int("like_count", { unsigned: true }).default(0).notNull(),
+
+    /** 软删时间（NULL = 未删；S3） */
+    deletedAt: datetime("deleted_at", { fsp: 3 }),
+
+    /** 评论时间（UTC+8 墙钟；动态默认） */
+    createdAt: datetime("created_at", { fsp: 3 })
+      .default(sql`CURRENT_TIMESTAMP(3)`)
+      .notNull(),
+  },
+  (t) => [
+    /** 某主博的评论（feed 详情页） */
+    index("idx_comment_post_created").on(t.postId, t.createdAt),
+    /** 某用户的评论史 */
+    index("idx_comment_user").on(t.userId, t.createdAt),
+    /** 外键：主博 */
+    foreignKey({
+      name: "fk_comment_post",
+      columns: [t.postId],
+      foreignColumns: [vblogPost.id],
+    }).onDelete("cascade"),
+    /** 外键：评论者 */
+    foreignKey({
+      name: "fk_comment_user",
+      columns: [t.userId],
+      foreignColumns: [userInfo.id],
+    }).onDelete("cascade"),
+  ],
+);
+
+/**
+ * 点赞（post_id + user_id；UNIQUE uk_like 去重）。
+ */
+export const vblogPostLike = mysqlTable(
+  "vblog_post_like",
+  {
+    /** 内部主键 */
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+
+    /** 主博 → vblog_post.id（级联删除，S10） */
+    postId: int("post_id", { unsigned: true }).notNull(),
+
+    /** 点赞者 → user_info.id（级联删除，S10） */
+    userId: int("user_id", { unsigned: true }).notNull(),
+
+    /** 点赞时间（UTC+8 墙钟；动态默认） */
+    createdAt: datetime("created_at", { fsp: 3 })
+      .default(sql`CURRENT_TIMESTAMP(3)`)
+      .notNull(),
+  },
+  (t) => [
+    /** 防重复点赞 */
+    unique("uk_like").on(t.postId, t.userId),
+    /** 「我赞过的」 */
+    index("idx_like_user").on(t.userId, t.createdAt),
+    /** 外键：主博 */
+    foreignKey({
+      name: "fk_like_post",
+      columns: [t.postId],
+      foreignColumns: [vblogPost.id],
+    }).onDelete("cascade"),
+    /** 外键：点赞者 */
+    foreignKey({
+      name: "fk_like_user",
+      columns: [t.userId],
+      foreignColumns: [userInfo.id],
+    }).onDelete("cascade"),
+  ],
+);
+
+/**
+ * 关注关系（单向；UNIQUE uk_follow 去重）。
+ */
+export const vblogUserFollow = mysqlTable(
+  "vblog_user_follow",
+  {
+    /** 内部主键 */
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+
+    /** 关注者 → user_info.id（级联删除，S10） */
+    followerId: int("follower_id", { unsigned: true }).notNull(),
+
+    /** 被关注者 → user_info.id（级联删除，S10） */
+    followeeId: int("followee_id", { unsigned: true }).notNull(),
+
+    /** 关注时间（UTC+8 墙钟；动态默认） */
+    createdAt: datetime("created_at", { fsp: 3 })
+      .default(sql`CURRENT_TIMESTAMP(3)`)
+      .notNull(),
+  },
+  (t) => [
+    /** 防重复关注 */
+    unique("uk_follow").on(t.followerId, t.followeeId),
+    /** 粉丝列表 */
+    index("idx_follow_followee").on(t.followeeId, t.createdAt),
+    /** 关注列表 */
+    index("idx_follow_follower").on(t.followerId, t.createdAt),
+    /** 外键：关注者 */
+    foreignKey({
+      name: "fk_follow_follower",
+      columns: [t.followerId],
+      foreignColumns: [userInfo.id],
+    }).onDelete("cascade"),
+    /** 外键：被关注者 */
+    foreignKey({
+      name: "fk_follow_followee",
+      columns: [t.followeeId],
+      foreignColumns: [userInfo.id],
+    }).onDelete("cascade"),
+  ],
+);
+
+/**
+ * 关注计数（Q2：新表，不动 user_info）。
+ * user_id = PK（1:1）；DAL toggleFollow 事务内 INSERT ... ON DUPLICATE KEY UPDATE。
+ */
+export const vblogUserFollowStat = mysqlTable(
+  "vblog_user_follow_stat",
+  {
+    /** 用户 → user_info.id（PK，1:1；级联删除，S10） */
+    userId: int("user_id", { unsigned: true }).primaryKey(),
+
+    /** 关注数（我关注的人） */
+    followCount: int("follow_count", { unsigned: true }).default(0).notNull(),
+
+    /** 粉丝数（关注我的人） */
+    followerCount: int("follower_count", { unsigned: true })
+      .default(0)
+      .notNull(),
+
+    /** 更新时间（UTC+8 墙钟；动态默认） */
+    updatedAt: datetime("updated_at", { fsp: 3 })
+      .default(sql`CURRENT_TIMESTAMP(3)`)
+      .notNull(),
+  },
+  (t) => [
+    /** 外键：用户 */
+    foreignKey({
+      name: "fk_follow_stat_user",
+      columns: [t.userId],
+      foreignColumns: [userInfo.id],
+    }).onDelete("cascade"),
+  ],
+);
+
+/**
+ * @提及（D8：存储时解析；post_id / comment_id 二选一）。
+ * user_id = 被提及者；兼做 V3 通知源。
+ */
+export const vblogMention = mysqlTable(
+  "vblog_mention",
+  {
+    /** 内部主键 */
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+
+    /** 提及所在主博 → vblog_post.id（级联删除，S10；评论提及时 NULL） */
+    postId: int("post_id", { unsigned: true }),
+
+    /** 提及所在评论 → vblog_comment.id（级联删除，S10；MVP 可选） */
+    commentId: int("comment_id", { unsigned: true }),
+
+    /** 被提及者 → user_info.id（级联删除，S10） */
+    userId: int("user_id", { unsigned: true }).notNull(),
+
+    /** 提及时间（UTC+8 墙钟；动态默认） */
+    createdAt: datetime("created_at", { fsp: 3 })
+      .default(sql`CURRENT_TIMESTAMP(3)`)
+      .notNull(),
+  },
+  (t) => [
+    /** 「我的提及」（V3 通知） */
+    index("idx_mention_user").on(t.userId, t.createdAt),
+    /** 某主博的提及 */
+    index("idx_mention_post").on(t.postId),
+    /** 外键：主博 */
+    foreignKey({
+      name: "fk_mention_post",
+      columns: [t.postId],
+      foreignColumns: [vblogPost.id],
+    }).onDelete("cascade"),
+    /** 外键：评论 */
+    foreignKey({
+      name: "fk_mention_comment",
+      columns: [t.commentId],
+      foreignColumns: [vblogComment.id],
+    }).onDelete("cascade"),
+    /** 外键：被提及者 */
+    foreignKey({
+      name: "fk_mention_user",
+      columns: [t.userId],
+      foreignColumns: [userInfo.id],
+    }).onDelete("cascade"),
+  ],
+);
+
+/**
+ * 话题词表（F10；name '#词'（含两侧 #）UNIQUE；slug = encodeURIComponent(name) UNIQUE）。
+ */
+export const vblogTopic = mysqlTable(
+  "vblog_topic",
+  {
+    /** 内部主键 */
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+
+    /** '#词'（含两侧 #；UNIQUE） */
+    name: varchar("name", { length: 64 }).notNull(),
+
+    /** encodeURIComponent(name)（UNIQUE） */
+    slug: varchar("slug", { length: 128 }).notNull(),
+
+    /** 话题帖数（冗余计数，D5；DAL 写路径维护） */
+    postCount: int("post_count", { unsigned: true }).default(0).notNull(),
+
+    /** 创建时间（UTC+8 墙钟；动态默认） */
+    createdAt: datetime("created_at", { fsp: 3 })
+      .default(sql`CURRENT_TIMESTAMP(3)`)
+      .notNull(),
+  },
+  (t) => [
+    /** name 唯一 */
+    unique("uk_topic_name").on(t.name),
+    /** slug 唯一 */
+    unique("uk_topic_slug").on(t.slug),
+  ],
+);
+
+/**
+ * 微博-话题关联（N:M；UNIQUE uk_post_topic 去重）。
+ */
+export const vblogPostTopic = mysqlTable(
+  "vblog_post_topic",
+  {
+    /** 内部主键 */
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+
+    /** 帖子 → vblog_post.id（级联删除，S10） */
+    postId: int("post_id", { unsigned: true }).notNull(),
+
+    /** 话题 → vblog_topic.id（级联删除，S10） */
+    topicId: int("topic_id", { unsigned: true }).notNull(),
+
+    /** 关联时间（UTC+8 墙钟；动态默认） */
+    createdAt: datetime("created_at", { fsp: 3 })
+      .default(sql`CURRENT_TIMESTAMP(3)`)
+      .notNull(),
+  },
+  (t) => [
+    /** 防重复关联 */
+    unique("uk_post_topic").on(t.postId, t.topicId),
+    /** 某话题的帖子列表 */
+    index("idx_pt_topic").on(t.topicId, t.createdAt),
+    /** 外键：帖子 */
+    foreignKey({
+      name: "fk_post_topic_post",
+      columns: [t.postId],
+      foreignColumns: [vblogPost.id],
+    }).onDelete("cascade"),
+    /** 外键：话题 */
+    foreignKey({
+      name: "fk_post_topic_topic",
+      columns: [t.topicId],
+      foreignColumns: [vblogTopic.id],
+    }).onDelete("cascade"),
+  ],
+);
+
+/* ── 微博系统类型导出 ─────────────────────────────────────── */
+
+export type DbVblogPost = typeof vblogPost.$inferSelect;
+export type NewDbVblogPost = typeof vblogPost.$inferInsert;
+
+export type DbVblogPostImage = typeof vblogPostImage.$inferSelect;
+export type NewDbVblogPostImage = typeof vblogPostImage.$inferInsert;
+
+export type DbVblogComment = typeof vblogComment.$inferSelect;
+export type NewDbVblogComment = typeof vblogComment.$inferInsert;
+
+export type DbVblogPostLike = typeof vblogPostLike.$inferSelect;
+export type NewDbVblogPostLike = typeof vblogPostLike.$inferInsert;
+
+export type DbVblogUserFollow = typeof vblogUserFollow.$inferSelect;
+export type NewDbVblogUserFollow = typeof vblogUserFollow.$inferInsert;
+
+export type DbVblogUserFollowStat = typeof vblogUserFollowStat.$inferSelect;
+export type NewDbVblogUserFollowStat = typeof vblogUserFollowStat.$inferInsert;
+
+export type DbVblogMention = typeof vblogMention.$inferSelect;
+export type NewDbVblogMention = typeof vblogMention.$inferInsert;
+
+export type DbVblogTopic = typeof vblogTopic.$inferSelect;
+export type NewDbVblogTopic = typeof vblogTopic.$inferInsert;
+
+export type DbVblogPostTopic = typeof vblogPostTopic.$inferSelect;
+export type NewDbVblogPostTopic = typeof vblogPostTopic.$inferInsert;

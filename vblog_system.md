@@ -559,6 +559,14 @@ SELECT post_id, 'comment' FROM vblog_comment WHERE user_id = :me AND post_id IN 
 - 浏览器全流程（登录态；390 + 1440 双视口截图 vision 复核）
 - console `[weibo]` payload/result 输出（规则 6）
 
+### 8.2 V0 交付记录（2026-12-10）
+
+- **9 表**（`schema.ts` vblog_ 前缀）：vblog_post（19 列含 visibility/like_count/repost_count/comment_count）/ vblog_post_image / vblog_post_like（自增 PK）/ vblog_comment（自增 PK）/ vblog_post_topic（UNIQUE post+topic，无自增 id）/ vblog_mention（UNIQUE post+mentioned）/ vblog_user_follow（自增 PK）/ vblog_user_follow_stat（`follow_count`/`follower_count`，PK=follower_id）/ vblog_topic（UNIQUE slug）。FK `ON DELETE CASCADE`；软删 `deleted_at`；`visibility` varchar(8)（`public`/`private`，V1/V3 才用）。
+- **`lib/weibo/dal.ts`**：`getFeed`（关注 UNION 自身，Q2 游标 id DESC，S2/S3 过滤，hydrate：计数 + likedByMe/repostedByMe/commentedByMe）/ `getPost`（单条 + viewer 互动状态）/ `getUserProfile`（骨架，V3）。写路径 V1/V2。
+- **smoke S7**（48 ✓）：插 4 主博（3 可见 + 1 软删）→ getFeed 首屏软删过滤/id DESC → nextCursor（= 最旧可见行 id）→ 游标翻页空 → getPost 回读/软删不可见/私有过滤 → likedByMe（点赞后回读 true，计数不动 = my-interaction 分离）→ FK 级联清零。
+- 坑位：①`$returningId` 顺序按插入序，但 getFeed rows DESC → nextCursor = s7Visible[0]（最旧可见）非 [2]；②"use server" 文件只能导出 async 函数（值导出/再导出会违规，常量改内联）；③S2 可见性过滤测试后记得还原 visibility（否则后续 feed 断言丢行）。
+- lint/tsc/build/smoke 全绿。
+
 ---
 
 ## 九、安全与质量清单

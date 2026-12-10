@@ -12,6 +12,7 @@
  *   S4 登录路径  — 查凭据 → 验密码 → status 门 → 会话摘要
  *   S5 OTP mock  — 邮箱/手机 发+验 / 错码拒 / TTL
  *   S6 登录登出日志（U2f） — recordLoginSuccess/recordLogout 回读 + UTC+8 漂移 + 级联
+ *   S7 微博系统 V0（vblog_system.md §八） — getFeed/getPost：软删过滤、Q2 游标、S2 可见性、likedByMe、FK 级联
  *   清理         — 删所建行（FK 级联零残留，含日志表）/ del Redis 键 / 关闭连接池
  *
  * 退出码：0 = 全绿；1 = 任一 check 红。
@@ -26,8 +27,10 @@ import {
   userLoginLog,
   userLogoutLog,
   userInfo,
+  vblogPost,
+  vblogPostLike,
 } from "../src/lib/db/schema";
-import { CST_OFFSET_MS } from "../src/lib/db/time";
+import { CST_OFFSET_MS, nowCst } from "../src/lib/db/time";
 import { hashPassword, verifyPassword } from "../src/lib/auth/password";
 import {
   createUserRecord,
@@ -39,6 +42,7 @@ import {
   recordLogout,
 } from "../src/lib/auth/dal";
 import { MOCK_CODE, sendOtp, verifyOtp } from "../src/lib/auth/otp";
+import { getFeed, getPost } from "../src/lib/weibo/dal";
 import {
   usernameFromEmail,
   usernameFromPhone,
@@ -376,6 +380,98 @@ async function main(): Promise<void> {
       logoutLogs.length === 2 &&
         logoutLogs.some((o) => o.sessionKey === null),
     );
+
+    /* ── S7 微博系统 V0（vblog_system.md §八） ───────────── */
+    header("S7 微博系统 V0 — feed/游标/互动状态");
+    const s7UserIds = [userId, phone.userId];
+
+    // 直接插 3 条主博（S2 用户）+ 1 条软删（同用户）
+    const s7Posts = await db
+      .insert(vblogPost)
+      .values([
+        { userId, content: "s7 post A", visibility: "public" },
+        { userId, content: "s7 post B", visibility: "public" },
+        { userId, content: "s7 post C", visibility: "public" },
+        { userId, content: "s7 post D", visibility: "public", deletedAt: nowCst() },
+      ])
+      .$returningId();
+    const s7PostIds = s7Posts.map((r) => r.id);
+    const [idA, , idC] = s7PostIds.slice(0, 3);
+    const idD = s7PostIds[3];
+    check("插入 4 条主博（3 可见 + 1 软删）", s7PostIds.length === 4);
+
+    // getFeed：S3 软删过滤（D 不在）+ Q2 游标（id DESC）
+    const feed1 = await getFeed({ userId, limit: 3 });
+    check(
+      "getFeed 首屏（软删过滤，id DESC）",
+      feed1.posts.length === 3 &&
+        feed1.posts[0].content === "s7 post C" &&
+        feed1.posts[2].content === "s7 post A",
+      `order=${feed1.posts.map((p) => p.content).join(">")}`,
+    );
+    check("getFeed 首屏 nextCursor", feed1.nextCursor === idA);
+
+    const feed2 = await getFeed({
+      userId,
+      cursor: feed1.nextCursor ?? undefined,
+      limit: 3,
+    });
+    check(
+      "getFeed 游标翻页（cursor < 见更旧）",
+      feed2.posts.length === 0 && feed2.nextCursor === null,
+      `got=${feed2.posts.length}`,
+    );
+
+    // getPost：单条回读 + my-interaction 状态（无互动 → false）
+    const postA = await getPost(idA, userId);
+    check(
+      "getPost 回读（public + 未删）",
+      postA !== null &&
+        postA.content === "s7 post A" &&
+        postA.counts.like === 0 &&
+        postA.likedByMe === false,
+      postA ? `like=${postA.counts.like}` : "null",
+    );
+
+    // getPost：软删不可见
+    const postD = await getPost(idD, userId);
+    check("getPost 软删不可见", postD === null);
+
+    // getPost：私有可见性过滤（S2）
+    await db
+      .update(vblogPost)
+      .set({ visibility: "private" })
+      .where(eq(vblogPost.id, idC));
+    const postPriv = await getPost(idC, userId);
+    check("getPost 私有过滤（S2）", postPriv === null);
+
+    // 还原 C 为 public（后续 likedByMe 用）
+    await db
+      .update(vblogPost)
+      .set({ visibility: "public" })
+      .where(eq(vblogPost.id, idC));
+
+    // 互动状态：给 C 点赞（vblog_post_like）→ likedByMe=true
+    await db
+      .insert(vblogPostLike)
+      .values({ postId: idC, userId });
+    const feed3 = await getFeed({ userId, limit: 3 });
+    const postC = feed3.posts.find((p) => p.content === "s7 post C");
+    check(
+      "getFeed likedByMe 回读",
+      postC?.likedByMe === true && postC?.counts.like === 0,
+      postC ? `liked=${postC.likedByMe}` : "missing",
+    );
+
+    // 清理：S7 行（FK 级联零残留）
+    await db
+      .delete(vblogPost)
+      .where(inArray(vblogPost.id, s7PostIds));
+    const leftPosts = await db
+      .select({ n: count() })
+      .from(vblogPost)
+      .where(inArray(vblogPost.userId, s7UserIds));
+    check("S7 微博行清零（FK 级联）", Number(leftPosts[0]?.n ?? -1) === 0);
 
     /* ── 清理 · 零残留 ───────────────────────────────────── */
     header("清理 — 零残留");
