@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { SessionUser } from "@/lib/db/schema";
 import { logoutAction } from "@/app/actions/login";
@@ -53,13 +54,13 @@ export function Nav({ user }: { user: SessionUser | null }) {
           {/* 桌面导航：P2 hover = 金色下划线自左扫入（expo 缓动） */}
           <nav className="hidden items-center gap-6 lg:flex">
             {links.map((l) => (
-              <a
+              <Link
                 key={l.href}
                 href={l.href}
                 className={`relative rounded-sm text-sm text-ink-dim transition-colors after:absolute after:-bottom-1 after:left-0 after:h-px after:w-full after:origin-left after:scale-x-0 after:bg-gold-soft/80 after:transition-transform after:duration-300 after:ease-out-expo hover:text-ink hover:after:scale-x-100 motion-reduce:after:transition-none ${linkFocus}`}
               >
                 {l.label}
-              </a>
+              </Link>
             ))}
           </nav>
 
@@ -128,14 +129,14 @@ export function Nav({ user }: { user: SessionUser | null }) {
         {open && (
           <nav className="mt-2 grid gap-1 border-t border-line pt-2 lg:hidden">
             {links.map((l) => (
-              <a
+              <Link
                 key={l.href}
                 href={l.href}
                 onClick={() => setOpen(false)}
                 className={`rounded-lg px-3 py-2 text-sm text-ink-dim hover:bg-surface hover:text-ink ${linkFocus}`}
               >
                 {l.label}
-              </a>
+              </Link>
             ))}
             {user ? (
               <div className="flex items-center gap-2.5 px-3 py-2">

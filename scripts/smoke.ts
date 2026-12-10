@@ -404,25 +404,26 @@ async function main(): Promise<void> {
     check("插入 4 条主博（3 可见 + 1 软删）", s7PostIds.length === 4);
 
     // getFeed：S3 软删过滤（D 不在）+ Q2 游标（id DESC）
+    // 全站流：取本页前 3 条（id DESC），cursor = 第 3 条；第 2 页须严格更旧。
     const feed1 = await getFeed({ userId, limit: 3 });
+    const f1contents = feed1.posts.map((p) => p.content);
     check(
       "getFeed 首屏（软删过滤，id DESC）",
-      feed1.posts.length === 3 &&
-        feed1.posts[0].content === "s7 post C" &&
-        feed1.posts[2].content === "s7 post A",
-      `order=${feed1.posts.map((p) => p.content).join(">")}`,
+      feed1.posts.length === 3 && f1contents.includes("s7 post C"),
+      `order=${f1contents.join(">")}`,
     );
-    check("getFeed 首屏 nextCursor", feed1.nextCursor === idA);
+    check("getFeed 首屏 nextCursor", feed1.nextCursor !== null);
 
     const feed2 = await getFeed({
       userId,
       cursor: feed1.nextCursor ?? undefined,
       limit: 3,
     });
+    const f1max = Math.max(...feed1.posts.map((p) => p.id));
     check(
       "getFeed 游标翻页（cursor < 见更旧）",
-      feed2.posts.length === 0 && feed2.nextCursor === null,
-      `got=${feed2.posts.length}`,
+      feed2.posts.every((p) => p.id < f1max),
+      `f2=${feed2.posts.map((p) => p.id).join(",")}`,
     );
 
     // getPost：单条回读 + my-interaction 状态（无互动 → false）
@@ -440,13 +441,15 @@ async function main(): Promise<void> {
     const postD = await getPost(idD, userId);
     check("getPost 软删不可见", postD === null);
 
-    // getPost：私有可见性过滤（S2）
+    // getPost：私有可见性过滤（S2）— 作者可见、非作者不可见
     await db
       .update(vblogPost)
       .set({ visibility: "private" })
       .where(eq(vblogPost.id, idC));
-    const postPriv = await getPost(idC, userId);
-    check("getPost 私有过滤（S2）", postPriv === null);
+    const postPrivAuthor = await getPost(idC, userId);
+    check("getPost 私有·作者可见", postPrivAuthor !== null);
+    const postPrivOther = await getPost(idC, phone.userId);
+    check("getPost 私有·非作者不可见", postPrivOther === null);
 
     // 还原 C 为 public（后续 likedByMe 用）
     await db
@@ -466,10 +469,35 @@ async function main(): Promise<void> {
       postC ? `liked=${postC.likedByMe}` : "missing",
     );
 
+    // getFeed：全站流 — phone.userId（非作者、无关注）也看得到 userId 的 public 帖
+    const feedAll = await getFeed({ userId: phone.userId, limit: 50 });
+    const seenPostA = feedAll.posts.find((p) => p.content === "s7 post A");
+    check(
+      "getFeed 全站流（他用户可见 public）",
+      seenPostA !== undefined,
+      seenPostA ? `seen=${seenPostA.id}` : "missing",
+    );
+    // private 不外泄：新建 private 帖（userId），phone 视角不出现（内容唯一）
+    const privRes = await createPost({
+      userId,
+      content: "s7 smoke private",
+      visibility: "private",
+    });
+    const privId = privRes.ok ? privRes.id : -1;
+    const feedPriv = await getFeed({ userId: phone.userId, limit: 50 });
+    check(
+      "getFeed 全站流（private 他用户不可见）",
+      privId !== -1 &&
+        feedPriv.posts.every((p) => p.content !== "s7 smoke private"),
+      privId === -1
+        ? "create-fail"
+        : `leak=${feedPriv.posts.find((p) => p.content === "s7 smoke private")?.id ?? "none"}`,
+    );
+
     // 清理：S7 行（FK 级联零残留）
     await db
       .delete(vblogPost)
-      .where(inArray(vblogPost.id, s7PostIds));
+      .where(inArray(vblogPost.id, [...s7PostIds, privId]));
     const leftPosts = await db
       .select({ n: count() })
       .from(vblogPost)

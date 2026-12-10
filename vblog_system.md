@@ -586,6 +586,18 @@ SELECT post_id, 'comment' FROM vblog_comment WHERE user_id = :me AND post_id IN 
 - **坑（harness）**：headless 后台标签 rAF 饥饿 → Suspense `$RC` 不跑（双 header/骨架不消失假象）；修 = `Page.enable` + `addScriptToEvaluateOnNewDocument`（rAF→setTimeout）+ reload，或手动 `$RV($RB)` 补完成。探针先建 shim 再导航。
 - ▶ **V1b = 未提交，等用户指示**；V2（互动：评论/点赞/转发写路径）待。
 
+#### V1c 可见性语义修正（同日，用户反馈：feed 全员可见 + 发帖选可见性）
+
+- **问题（用户反馈）**：①发帖无「公开/仅自己看」选项，默认值不明；②feed 只有自己的帖可见——期望「别人（登录与否）都能看到 Feed，除非发帖时选『只能自己看』」。
+- **根因**：`getFeed` 原为**关注流**（follow UNION self）——`vblog_user_follow` 零行 → 每个 viewer 只剩自己的帖；匿名 viewerId=0 → 空。`createPostAction` 硬编码 `visibility:"public"`（列早已存在，Q3「MVP 全 public，列先备」，现激活）。
+- **修正（可见性 = 唯一门槛，feed = 全站 public 流；follow 留 V3）**：
+  - `dal.getFeed`：`isNull(deletedAt)` + `(visibility='public' OR (userId=viewer AND visibility='private'))`（viewer>0；匿名只 public）+ 游标 `id<cursor`，id DESC。`userId?` 可选。
+  - `dal.getPost`：同规则门（public OR own-private；viewerId ?? 0）。
+  - `actions/weibo.ts`：`visibility` 从 FormData 读（raw==="private" ? private : public，默认 public）→ createPost。
+  - `Composer.tsx`：可见性开关（默认 public；点击切换；globe/lock 内联图标；状态入 FormData + console payload）。
+  - `PostCard.tsx`：private 帖显「仅自己」徽标（锁形小图标；仅作者可见该帖，故徽标只有作者看得到）。
+- **验证**：smoke 59 ✓（全站流他用户可见 public / private 新建帖他用户不可见 / getPost 私有非作者 null）；lint/tsc/build 绿；浏览器端到端——登录态切「仅自己」发帖 → DB visibility=private + 徽标；匿名 session（viewer 0）feed 9 帖：见「可见性验证：公开帖 ✓」、不见「仅自己看 ✓」。
+
 ---
 
 ## 九、安全与质量清单

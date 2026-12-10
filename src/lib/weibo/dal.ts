@@ -1,7 +1,7 @@
 /**
  * 微博系统 DAL — 九表操作（vblog_system.md §五 V0/V1）。
  *
- *   getFeed       — 首页 feed（关注 UNION 自身；S2 可见性过滤；S3 软删过滤）
+ *   getFeed       — 全站 public 流（S2 可见性 + S3 软删；Q2 游标；private 仅作者）
  *   getPost       — 单条详情（正文 + 互动计数 + 原博摘要）
  *   createPost    — 发布（V1：正文 + 图片 + @提及/#话题解析落库）
  *   getUserProfile— 个人主页（user + 计数；follow/follower 走 vblog_user_follow_stat）
@@ -25,7 +25,6 @@ import {
   vblogPostLike,
   vblogPostTopic,
   vblogTopic,
-  vblogUserFollow,
   type DbVblogPost,
   type PostVisibility,
 } from "../db/schema";
@@ -98,38 +97,32 @@ export interface UserProfile {
   stats: { postCount: number; followCount: number; followerCount: number };
 }
 
-/* ── Feed（§7.1：关注列表 UNION 自身；S2/S3 过滤；Q2 游标） ── */
+/* ── Feed（§7.1：全站 public 流；S2 可见性 + S3 软删；Q2 游标） ── */
 
 /**
- * 首页 feed：当前用户关注的人 + 自己发的微博。
- * 过滤：visibility='public'（S2；MVP 全 public，照写）、deleted_at IS NULL（S3）。
+ * getFeed：全站 public 流（id DESC，新→旧）。
+ * 可见性 = 唯一门槛：visibility='public'（S2）+ deleted_at IS NULL（S3）；
+ * public 帖对所有人可见（登录与否、是否关注）；private = 仅作者。
+ * viewerId 可选：登录 → 自己的 private 帖也进流；未登录（0）→ 只看 public。
  * 游标（Q2）：cursor = lastSeenPostId，p.id < cursor 取更早。
  */
 export async function getFeed(opts: {
-  userId: number;
+  userId?: number;
   cursor?: number;
   limit?: number;
 }): Promise<FeedResult> {
   const limit = opts.limit ?? FEED_PAGE_SIZE;
+  const viewerId = opts.userId ?? 0;
 
-  // 关注列表（自 join：followee_id）
-  const followRows = await db
-    .select({ followeeId: vblogUserFollow.followeeId })
-    .from(vblogUserFollow)
-    .where(eq(vblogUserFollow.followerId, opts.userId));
-  const followIds = followRows.map((r) => r.followeeId);
-
-  // 查询主体：user_id IN (关注 ∪ 自身)
-  const userIds =
-    followIds.length > 0
-      ? [...new Set([opts.userId, ...followIds])]
-      : [opts.userId];
-
-  const conds = [
-    inArray(vblogPost.userId, userIds),
-    eq(vblogPost.visibility, "public"),
-    isNull(vblogPost.deletedAt),
-  ];
+  // 可见性门槛：public 全员可见；private 仅作者（viewerId = 作者时并入）
+  const conds = [isNull(vblogPost.deletedAt)];
+  if (viewerId > 0) {
+    conds.push(
+      sql`(${vblogPost.visibility} = 'public' OR (${vblogPost.userId} = ${viewerId} AND ${vblogPost.visibility} = 'private'))`,
+    );
+  } else {
+    conds.push(eq(vblogPost.visibility, "public"));
+  }
   if (opts.cursor !== undefined && opts.cursor !== null) {
     conds.push(sql`${vblogPost.id} < ${opts.cursor}`);
   }
@@ -141,7 +134,7 @@ export async function getFeed(opts: {
     .orderBy(desc(vblogPost.id))
     .limit(limit);
 
-  const posts = await hydratePosts(rows, opts.userId);
+  const posts = await hydratePosts(rows, viewerId);
   const nextCursor = rows.length === limit ? rows[rows.length - 1].id : null;
 
   return { posts, nextCursor };
@@ -149,25 +142,28 @@ export async function getFeed(opts: {
 
 /**
  * 单条详情（正文 + 计数 + 原博摘要 + 我的互动状态）。
+ * 可见性（S2）：public 全员可见；private 仅作者（viewerId === userId）。
  */
 export async function getPost(
   id: number,
   viewerId?: number,
 ): Promise<FeedPost | null> {
+  const conds = [isNull(vblogPost.deletedAt)];
+  if (viewerId) {
+    conds.push(
+      sql`(${vblogPost.visibility} = 'public' OR (${vblogPost.userId} = ${viewerId} AND ${vblogPost.visibility} = 'private'))`,
+    );
+  } else {
+    conds.push(eq(vblogPost.visibility, "public"));
+  }
   const rows = await db
     .select()
     .from(vblogPost)
-    .where(
-      and(
-        eq(vblogPost.id, id),
-        eq(vblogPost.visibility, "public"),
-        isNull(vblogPost.deletedAt),
-      ),
-    )
+    .where(and(eq(vblogPost.id, id), and(...conds)))
     .limit(1);
 
   if (!rows[0]) return null;
-  const posts = await hydratePosts(rows, viewerId);
+  const posts = await hydratePosts(rows, viewerId ?? 0);
   return posts[0] ?? null;
 }
 

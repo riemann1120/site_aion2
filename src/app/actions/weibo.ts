@@ -18,6 +18,7 @@ import {
   POST_MAX_IMAGES,
   type ImageType,
 } from "@/lib/weibo/constants";
+import type { PostVisibility } from "@/lib/db/schema";
 import { createPost } from "@/lib/weibo/dal";
 import { isImageSize, isImageType, makeKey, put } from "@/lib/weibo/upload";
 
@@ -56,6 +57,11 @@ export async function createPostAction(
     return { ok: false, message: `正文最多 ${POST_MAX_CHARS} 字` };
   }
 
+  // 可见性（默认 public；仅认 "public"/"private"，其余兜底 public）
+  const rawVis = String(formData.get("visibility") ?? "public");
+  const visibility: PostVisibility =
+    rawVis === "private" ? "private" : "public";
+
   // 图片：≤4；每图 dataURL → Buffer → upload.put
   const entries = formData
     .getAll("images")
@@ -78,7 +84,7 @@ export async function createPostAction(
   const res = await createPost({
     userId,
     content,
-    visibility: "public",
+    visibility,
     images,
   });
   if (!res.ok) return res;

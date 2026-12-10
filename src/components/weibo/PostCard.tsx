@@ -21,8 +21,28 @@ export function PostCard({ post }: { post: FeedPost }) {
           {initial}
         </span>
         <span className="flex min-w-0 flex-col">
-          <span className="truncate text-sm font-medium text-ink">
-            {post.username}
+          <span className="flex items-center gap-1.5">
+            <span className="truncate text-sm font-medium text-ink">
+              {post.username}
+            </span>
+            {post.visibility === "private" && (
+              <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-gold/40 bg-gold/10 px-1.5 py-px text-[10px] text-gold-soft">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="h-2.5 w-2.5"
+                  aria-hidden
+                >
+                  <rect x="5" y="11" width="14" height="9" rx="2" />
+                  <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                </svg>
+                仅自己
+              </span>
+            )}
           </span>
           <span className="text-[11px] text-ink-faint">{post.createdAt}</span>
         </span>

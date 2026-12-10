@@ -2,6 +2,7 @@
 
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { createPostAction, type CreatePostResult } from "@/app/actions/weibo";
+import type { PostVisibility } from "@/lib/db/schema";
 import {
   POST_MAX_CHARS,
   POST_MAX_IMAGES,
@@ -21,6 +22,7 @@ import { GoldDiamond } from "../icons";
 export function Composer() {
   const [content, setContent] = useState("");
   const [images, setImages] = useState<string[]>([]); // dataURL
+  const [visibility, setVisibility] = useState<PostVisibility>("public");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<CreatePostResult | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -59,11 +61,13 @@ export function Composer() {
 
     const fd = new FormData();
     fd.set("content", content);
+    fd.set("visibility", visibility);
     for (const img of images) fd.append("images", img);
 
     console.log("[weibo] payload:", {
       chars: content.length,
       images: images.length,
+      visibility,
     });
     const res = await createPostAction(fd);
     console.log("[weibo] result:", res);
@@ -132,6 +136,26 @@ export function Composer() {
           >
             图片 {images.length}/{POST_MAX_IMAGES}
           </button>
+          {/* 可见性开关（默认 public；private = 仅自己） */}
+          <button
+            type="button"
+            onClick={() =>
+              setVisibility((v) => (v === "public" ? "private" : "public"))
+            }
+            title="切换可见性"
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition-colors ${
+              visibility === "public"
+                ? "border-line text-ink-dim hover:border-gold/40 hover:text-ink"
+                : "border-gold/50 bg-gold/10 text-gold-soft"
+            }`}
+          >
+            <IconGlobe
+              className="h-3.5 w-3.5"
+              aria-hidden={visibility === "public"}
+            />
+            <IconLock className="h-3.5 w-3.5" aria-hidden={visibility === "private"} />
+            {visibility === "public" ? "公开" : "仅自己"}
+          </button>
           {result && !result.ok && (
             <span className="text-xs text-ember">{result.message}</span>
           )}
@@ -153,5 +177,42 @@ export function Composer() {
         </div>
       </div>
     </form>
+  );
+}
+
+/* 可见性小图标（内联，24 viewBox，stroke 1.5，与底栏图标同族） */
+function IconGlobe({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden
+    >
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18" />
+      <path d="M12 3c2.5 2.6 3.8 5.7 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.7-3.8-9s1.3-6.4 3.8-9Z" />
+    </svg>
+  );
+}
+function IconLock({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden
+    >
+      <rect x="5" y="11" width="14" height="9" rx="2" />
+      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+    </svg>
   );
 }
