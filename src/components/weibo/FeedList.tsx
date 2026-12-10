@@ -1,3 +1,7 @@
+"use client";
+
+import { useState } from "react";
+import { loadMoreAction } from "@/app/actions/weibo";
 import type { FeedPost } from "@/lib/weibo/types";
 import { PostCard } from "./PostCard";
 
@@ -41,24 +45,50 @@ export function FeedSkeleton() {
 }
 
 /**
- * FeedList（RSC，V1）：微博列表。
- * - posts = getFeed 产出（App Shell + Suspense 流式，R4）
- * - 空态：第一条微博都没发时的引导文案
- * - 游标翻页按钮：V1 简化 = 底部「加载更多」链接（?cursor=；V2 改无限滚动）
+ * FeedList（RSC，V1；V2.5b 起为「use client」——加载更多改追加式）。
+ * - posts = getFeed 产出（App Shell + Suspense 流式，R4）。
+ * - 空态：第一条微博都没发时的引导文案。
+ * - 「加载更多」（V2.5b）：loadMoreAction(cursor) → 追加到现有 feed 后面
+ *   （不再整页导航 ?cursor=；旧行为会把前页顶掉，用户见「之前的 feed 都没了」）。
+ *   cursor = 已加载末条 id；action 内 cursor+1 取严格下一页（D22 语义：
+ *   getFeed 的 cursor 含末条本条，故 +1 不重复）。
  */
 export function FeedList({
-  posts,
-  nextCursor,
+  posts: initialPosts,
+  initialNextCursor,
   viewerId,
   viewerUsername,
 }: {
   posts: FeedPost[];
-  nextCursor: number | null;
+  initialNextCursor: number | null;
   viewerId: number | null;
   /** V2.5：viewer 用户名（乐观评论展示；未登录/未查 → null） */
   viewerUsername?: string | null;
 }) {
-  if (posts.length === 0) {
+  const [posts, setPosts] = useState<FeedPost[]>(initialPosts);
+  const [nextCursor, setNextCursor] = useState<number | null>(initialNextCursor);
+  const [loading, setLoading] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  async function onLoadMore() {
+    if (nextCursor === null || loading) return;
+    setLoading(true);
+    setErr(null);
+    const res = await loadMoreAction(nextCursor);
+    console.log("[weibo] load-more:", { cursor: nextCursor, res });
+    if (res.ok) {
+      /* 去重：action cursor+1 严格小于末条，理论上不重复；防御性按 id 过滤 */
+      const have = new Set(posts.map((p) => p.id));
+      const fresh = res.posts.filter((p) => !have.has(p.id));
+      setPosts((prev) => [...prev, ...fresh]);
+      setNextCursor(res.nextCursor);
+    } else {
+      setErr(res.message);
+    }
+    setLoading(false);
+  }
+
+  if (initialPosts.length === 0 && posts.length === 0) {
     return (
       <div className="rounded-2xl border border-line bg-surface/70 px-6 py-14 text-center">
         <p className="text-sm text-ink-dim">还没有微博</p>
@@ -81,12 +111,15 @@ export function FeedList({
       ))}
       {nextCursor !== null && (
         <div className="pt-1 text-center">
-          <a
-            href={`/weibo?cursor=${nextCursor}`}
-            className="inline-block rounded-full border border-line bg-surface/70 px-5 py-2 text-xs text-ink-dim transition-colors hover:border-gold/40 hover:text-ink"
+          <button
+            type="button"
+            onClick={onLoadMore}
+            disabled={loading}
+            className="inline-block rounded-full border border-line bg-surface/70 px-5 py-2 text-xs text-ink-dim transition-colors hover:border-gold/40 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
           >
-            加载更多
-          </a>
+            {loading ? "加载中…" : "加载更多"}
+          </button>
+          {err && <p className="mt-1.5 text-xs text-ember">{err}</p>}
         </div>
       )}
     </div>

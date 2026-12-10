@@ -161,7 +161,7 @@ async function PostDetail({
         ) : (
           <FeedList
             posts={repostsRes.posts}
-            nextCursor={repostsRes.nextCursor}
+            initialNextCursor={repostsRes.nextCursor}
             viewerId={uid || null}
           />
         )}

@@ -90,7 +90,7 @@ export async function getFeed(opts: {
       : eq(vblogPost.visibility, "public");
 
   const cursorCond =
-    opts.cursor !== undefined ? sql`${vblogPost.id} <= ${opts.cursor}` : undefined;
+    opts.cursor !== undefined ? sql`${vblogPost.id} < ${opts.cursor}` : undefined;
 
   const rows = await db
     .select()
@@ -107,7 +107,7 @@ export async function getFeed(opts: {
 
   const hasMore = rows.length > limit;
   const page = hasMore ? rows.slice(0, limit) : rows;
-  const nextCursor = page.length > 0 ? page[page.length - 1].id : null;
+  const nextCursor = hasMore && page.length > 0 ? page[page.length - 1].id : null;
 
   const posts = await hydratePosts(page, viewer, { withComments: true });
   return { posts, nextCursor };
@@ -453,7 +453,7 @@ export async function getReposts(
   const limit = Math.min(Math.max(opts?.limit ?? FEED_PAGE_SIZE, 1), 50);
 
   const cursorCond =
-    opts?.cursor !== undefined ? sql`${vblogPost.id} <= ${opts.cursor}` : undefined;
+    opts?.cursor !== undefined ? sql`${vblogPost.id} < ${opts.cursor}` : undefined;
 
   const rows = await db
     .select()
@@ -470,7 +470,7 @@ export async function getReposts(
 
   const hasMore = rows.length > limit;
   const page = hasMore ? rows.slice(0, limit) : rows;
-  const nextCursor = page.length > 0 ? page[page.length - 1].id : null;
+  const nextCursor = hasMore && page.length > 0 ? page[page.length - 1].id : null;
 
   const posts = await hydratePosts(page, viewer ?? 0);
   return { posts, nextCursor };

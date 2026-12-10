@@ -18,6 +18,8 @@
 
 import { updateTag } from "next/cache";
 import { getSessionUserId } from "@/lib/auth/session";
+import { getUserById } from "@/lib/auth/dal";
+import { getFeed } from "@/lib/weibo/dal";
 import {
   COMMENT_MAX_CHARS,
   POST_MAX_CHARS,
@@ -34,8 +36,10 @@ import {
 import type {
   CreateCommentResult,
   CreateRepostResult,
+  FeedPost,
   ToggleLikeResult,
 } from "@/lib/weibo/types";
+import { FEED_PAGE_SIZE } from "@/lib/weibo/constants";
 import { isImageSize, isImageType, makeKey, put } from "@/lib/weibo/upload";
 
 export type CreatePostResult =
@@ -178,4 +182,35 @@ export async function createRepostAction(
   const res = await createRepost({ postId, userId, content });
   if (res.ok) updateTag("vblog-feed");
   return res;
+}
+
+/* ── V2.5b：feed 追加式「加载更多」 ───────────────────────── */
+
+export type LoadMoreResult =
+  | { ok: true; posts: FeedPost[]; nextCursor: number | null; viewerUsername: string | null }
+  | { ok: false; message: string };
+
+/**
+ * 「加载更多」（V2.5b，追加式）：cursor = 当前已加载末条 id → getFeed(cursor)
+ * 取下一页（id < cursor，严格小于，不重复）→ 客户端追加到现有 feed 后面。
+ *
+ * getFeed/getReposts 游标语义 = id < cursor（严格小于；cursor = 上页末条 id，
+ * 天然不含本条）。nextCursor 仅在 hasMore 时非空（到底 → null → 按钮消失）。
+ */
+export async function loadMoreAction(
+  cursor: number,
+): Promise<LoadMoreResult> {
+  const userId = (await getSessionUserId()) ?? 0;
+  const { posts, nextCursor } = await getFeed({
+    userId,
+    cursor,
+    limit: FEED_PAGE_SIZE,
+  });
+  const viewerRow = userId ? await getUserById(userId) : null;
+  return {
+    ok: true,
+    posts,
+    nextCursor,
+    viewerUsername: viewerRow?.username ?? null,
+  };
 }

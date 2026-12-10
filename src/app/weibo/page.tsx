@@ -113,7 +113,7 @@ async function FeedSlot({
   return (
     <FeedList
       posts={posts}
-      nextCursor={nextCursor}
+      initialNextCursor={nextCursor}
       viewerId={uid || null}
       viewerUsername={viewerRow?.username ?? null}
     />
