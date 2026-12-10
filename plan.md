@@ -311,6 +311,13 @@
 - **2026-12-10（第二十九轮补记 · Q1–Q5 拍板 + vblog_ 前缀）**：Q1–Q5 全部拍板（Q1=A 本地磁盘+抽象层适配 A/B；Q2=新建计数表 `vblog_user_follow_stat`，原则 = vblog 一律新表不动 user_info；Q3=200 字/4 图，constants.ts 单源；Q4=按推荐；Q5=20 条/页）；第三轮追加 **D16 = vblog_ 表名前缀**（9 表全改 vblog_ 前缀，user 四表不动）→ 数据模型 8→9 表。详见 `vblog_system.md` §3.1/§十二/§十三。讨论状态：尚需再深入讨论几轮才开工。
 - **2026-12-10（第三十轮 · 底层与集成 + 决策快照 PDF）**：D17 = MySQL 存储选型（vs MongoDB 六维对比，五胜一平，万级规模分片优势用不到）；D12 复核 = MVP 不上 Redis 缓冲（写敏感 + 游标分页 = feed 缓存反模式，DAL 留 cached() 抽象点）；D18 = Q6–Q9 集成拍板（Q6 `/u/<username>` 归 vblog；Q7 Nav+UserMenu 两处都加；Q8 Nav 提升到 layout；Q9 复用站点视觉系统）。决策快照：`info/vblog系统问题讨论.pdf`（HTML→PDF，白纸底+金色点缀打印友好，7 section）。
 - **2026-12-10（第三十一轮 · 阶段编号重排）**：分阶段编号 V1a–V1e → **V0–V4**（V0=数据层 / V1=发布+feed / V2=互动 / V3=关注+主页 / V4=话题+搜索打磨）；独立「V1」MVP 引用 → 「V0–V4」；范围引用（通知/OSS/大V/全文索引等）整体 +1（V2→V3、V3→V4）；小写字母编号保留为实施期细化手段（V1a、V1b…）。`vblog_system.md` §一/§二/§三/§六/§八/§九/§十/§十一/§十三 + 本文件同步。
+- **2026-12-10（第三十二轮 · 微博 V0 数据层 + V1b 发布/feed UI 全链）**：
+  - **V0（`c38dd83`）**：schema.ts 追加 9 表（vblog_ 前缀；FK CASCADE；软删；计数列）+ drizzle 迁移；`lib/weibo/dal.ts` 骨架（getFeed/getPost：Q2 游标、S2/S3 过滤、hydrate my-interaction）+ smoke S7（48 ✓）。
+  - **V1a（`208cdb0`）**：constants/parse/upload 单源 + DAL createPost（@提及→user_info 解析、#话题 UNIQUE upsert post_count+1、N:M）+ smoke S8（56 ✓）。
+  - **V1b（未提交，等指示）**：发布 Server Action（createPostAction：session 复验 → FormData → dataURL→Buffer → put → createPost → updateTag("vblog-feed")；bodySizeLimit 3MB）+ `/weibo` 页（App Shell + Suspense；searchParams 入 Suspense 内 FeedSlot；◐ PPR）+ Composer/FeedList/PostCard/PostBody/PostImages + Nav「微博」入口（首页锚点 `#top`→`/#top`）。
+  - **验收**：登录态发布文字帖 → feed 即时可见；配图链（canvas PNG → dataURL → public/uploads → DB → `/uploads/` 渲染）；DAL createPost/getFeed（id=34）；smoke 56 ✓；tsc/lint/build 绿（`/weibo` ◐）。
+  - **坑**：cacheComponents × `dynamic="force-dynamic"`/壳层 searchParams → blocking-prerender-runtime（searchParams 须 Suspense 内消费）；headless rAF 饥饿 → Suspense $RC 不跑（shim 或 $RV($RB)）。
+  - ▶ **V1b 待提交**；V2（互动写路径）待。详见 `vblog_system.md` §8.3。
 
 ## 七、阶段交接总结（2026-12-08 收尾 · 新会话从这里读起）
 

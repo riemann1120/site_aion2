@@ -18,6 +18,8 @@ const nextConfig: NextConfig = {
   experimental: {
     serverActions: {
       allowedOrigins: ["aion2.30cm.tech", "*.30cm.tech"],
+      // 微博图片 base64 进 FormData（×1.37 膨胀；见 lib/weibo/constants.ts）
+      bodySizeLimit: "3MB",
     },
   },
   turbopack: {

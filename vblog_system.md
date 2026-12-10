@@ -576,6 +576,16 @@ SELECT post_id, 'comment' FROM vblog_comment WHERE user_id = :me AND post_id IN 
 - **smoke S8**（56 ✓）：createPost（@提及+#话题）→ getPost topics/mentions/username 回读 → vblog_topic post_count=1 → vblog_mention 回读 → 超限拒（201 字）→ FK 级联清零。
 - lint/tsc/build/smoke 全绿（56 ✓ / 0 ✗）。
 
+#### V1b UI 层（同日，发布 + feed 全链）
+
+- **`actions/weibo.ts`（"use server"）**：createPostAction — session 复验（无 session → 拒「请先登录」）→ FormData（content ≤200 / images dataURL ≤4）→ dataURL→Buffer（MIME/size 兜底）→ upload.put → createPost → `updateTag("vblog-feed")`（read-your-own-writes，同响应重渲染）。bodySizeLimit=3MB（next.config experimental.serverActions；base64 ×1.37，2MB×1.37≈2.7MB > 默认 1MB）。
+- **`/weibo` 页（App Shell + Suspense，R4/D19）**：壳静态；登录态槽（Nav）/Composer/feed 各 Suspense 流式。**坑**：cacheComponents 下 `export const dynamic="force-dynamic"` 与 `searchParams` 在壳层 await 均报错（blocking-prerender-runtime）→ searchParams 移入 Suspense 内 FeedSlot 消费；壳不阻塞。产出 ◐ PPR。
+- **`components/weibo/`**：Composer（"use client"；textarea+实时计数、FileReader→dataURL、图片缩略可删、错误内联提示、console `[weibo]` payload/result；成功清空 + refresh）、FeedList（空态 + 「加载更多」?cursor=，V2 改无限滚动）、PostCard（首字母圆徽 + fmtCst + PostBody + PostImages + 底栏计数）、PostBody（@/# 金色高亮 `<a>`，S5）、PostImages（1 图 aspect-4/3、2–4 图网格；S5 URL 校验）。
+- **Nav**：links 加「微博」/weibo（首页 href `#top`→`/#top` 修跨页锚点）。
+- **验证（headless harness + 真浏览器语义）**：登录态（Redis mint session）→ Composer 出现；发布文字帖 → feed 即时可见（refresh）；配图链（canvas PNG → dataURL → put → DB → `/uploads/` 服务渲染）；DAL 侧 createPost/getFeed（id=34 链）；smoke 56 ✓；build ◐。
+- **坑（harness）**：headless 后台标签 rAF 饥饿 → Suspense `$RC` 不跑（双 header/骨架不消失假象）；修 = `Page.enable` + `addScriptToEvaluateOnNewDocument`（rAF→setTimeout）+ reload，或手动 `$RV($RB)` 补完成。探针先建 shim 再导航。
+- ▶ **V1b = 未提交，等用户指示**；V2（互动：评论/点赞/转发写路径）待。
+
 ---
 
 ## 九、安全与质量清单

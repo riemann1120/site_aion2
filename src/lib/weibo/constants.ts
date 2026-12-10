@@ -38,3 +38,9 @@ export const UPLOAD_ROOT = "public/uploads";
 
 /** URL 前缀（浏览器访问路径） */
 export const UPLOAD_URL_PREFIX = "/uploads";
+
+/**
+ * Server Action bodySizeLimit（next.config experimental.serverActions.bodySizeLimit）。
+ * 图片以 base64 进 FormData → ×1.37 膨胀；2MB × 1.37 ≈ 2.7MB，默认 1MB 会炸。
+ */
+export const SERVER_ACTION_BODY_LIMIT = "3MB";

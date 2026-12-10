@@ -13,7 +13,7 @@
 
 "use server";
 
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "../db";
 import { fmtCst, nowCst } from "../db/time";
 import {
@@ -367,7 +367,13 @@ async function hydratePosts(
     })
     .from(vblogMention)
     .innerJoin(userInfo, eq(vblogMention.userId, userInfo.id))
-    .where(inArray(vblogMention.postId, postIds));
+    .where(
+      and(
+        inArray(vblogMention.postId, postIds),
+        // MVP 只有主博提及（V2 评论提及时 postId 非空；防御性过滤）
+        isNotNull(vblogMention.postId),
+      ),
+    );
   const mentionMap = new Map<number, FeedPostMentionRef[]>();
   for (const m of mentionRows) {
     if (m.postId === null) continue; // 评论提及（V2）；MVP 只有主博提及

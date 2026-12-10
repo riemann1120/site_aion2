@@ -9,12 +9,13 @@ import { LoginModal } from "./auth/LoginModal";
 import { RegisterModal } from "./auth/RegisterModal";
 
 const links = [
-  { label: "首页", href: "#top" },
+  { label: "首页", href: "/#top" },
   { label: "数据库", href: "#database" },
   { label: "职业", href: "#classes" },
   { label: "装备", href: "#gear" },
   { label: "工具", href: "#tools" },
   { label: "赛季", href: "#season" },
+  { label: "微博", href: "/weibo" },
 ];
 
 /** P2 统一交互语言：文本链接 = 金色下划线扫入 + 键盘焦点金环 */
