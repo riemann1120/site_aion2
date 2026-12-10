@@ -48,3 +48,7 @@ cicd.md
 # 微博配图（运行时上传，Q1=A 本地磁盘；V3 OSS 后移除）
 /public/uploads/
 
+# 临时探针/核对脚本（agent 调试用，不入库；_probe_* = DB 探查，tmp-* = 一次性核对）
+/scripts/_probe_*.mjs
+/scripts/tmp-*
+

@@ -802,7 +802,7 @@ SELECT post_id, 'comment' FROM vblog_comment WHERE user_id = :me AND post_id IN 
   - ✅ **分页 off-by-one（D22）**：`cursor=32`（首页末条 id）页 posts:0——`id < cursor` 丢末条。修 = getFeed/getReposts `id <= cursor`（cursor = 上页末条 id，含本条）；实测 cursor=32 → posts:1（id32「服务器测试」）✓。getComments 不受影响（id ASC）。
   - ✅ **浏览器全流程验收（harness，viewer=18 reeman）**：点赞 toggle（title/aria-pressed/计数，刷新持久）✓；评论（计数+1、入列、持久）✓；转发（新转发行在顶、RepostCard 原博卡片、持久）✓；发帖（Composer、14 卡在顶、持久）✓；分页「加载更多」→ `?cursor=32` → page2 正确（1 卡）✓；登录态全程保持 ✓。
   - ✅ **V2.5 feed 内联评论预览**（同分支，提交 `6a1fb97`）：hydratePosts withComments + CommentPreview（最新 3 条，共 N 条跳详情，查看全部展开）+ PostCardFooter（乐观回填桥）。
-  - ✅ lint（仅旧临时脚本 `scripts/tmp-check-comments.js` 2 error，非本链）/ build（/weibo、/weibo/[id] ◐ PPR）绿。
+  - ✅ lint（仅旧临时脚本 2 error，非本链；该脚本已删，见 .gitignore `/scripts/tmp-*`）/ build（/weibo、/weibo/[id] ◐ PPR）绿。
   - ✅ **合并回 main**：`vblog-v2` fast-forward（V2 + V2.5 + 收尾 = `01c7d35`/`6a1fb97`/`6255859`）。main 领先 atom/main。
   - ✅ **双底栏修复（`b533048`，用户实测报）**：PostCard L110 无条件渲 `<ActionBar>` + `latestComments !== undefined` 分支再渲 PostCardFooter（内嵌 ActionBar）→ **feed 卡片两个底栏**（点赞/评论/转发重复两行）；详情页 latestComments=undefined 走 else 分支恰一个，故正常。修 = 去 L110，统一三元（feed → PostCardFooter，详情/转发 → 裸 ActionBar）。实测 13 卡 = 13 footer（perCard 全 1）✓。
   - ✅ **「加载更多」改追加式（`0610fa8`，V2.5b，用户实测报「按了以后之前的 feed 都没了」）**：旧 = `<a href>?cursor=` 整页导航（前页被顶掉）。修 = FeedList → "use client"（posts/nextCursor 本地 state）+ `loadMoreAction(cursor)` server action（getFeed 下一页 → 追加，去重按 id）；DAL 游标统一 `id < cursor`（严格小于，D22 修订）+ nextCursor 仅 hasMore 非空（到底按钮消失）。实测 22 条 seed：page1=20+按钮 → 点 → 21（delta+1，新帖追加末尾、原 20 全在）→ 到底按钮 GONE ✓；14 条 < 20 → 无按钮 ✓。tsc/build 绿。
