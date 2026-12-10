@@ -413,6 +413,34 @@ Q1 方案 B（OSS）草拟：`ali-oss` SDK + STS 临时凭证（前端直传）�
 
 > **⚠️ 生产配图服务坑（2026-12-10 实测）**：`next start` 启动时扫描 `public/` 建静态路由表，**运行期新增文件不生效（404）直到重启**；`next dev` 热监听无此问题。即时修 = 重启进程；根治 = **nginx 直出 `/uploads`**（`location ^~ /uploads/ { alias …/public/uploads/; }`，D3「nginx 直出」本意），与 Next 重启解耦。详见 `scripts/deploy/2026-12-10/README.md`。
 
+#### 5.5.1 生产配图排查全记录（2026-12-10，三个坑连环）
+
+微博配图上线 prod（aion2.30cm.tech，nginx/1.24 Ubuntu + next start）后连环踩三坑，逐一排查定案：
+
+**坑 ①：图写进去、路径对，但 `/uploads/...` 404**
+- 根因：`next start` **启动那一刻**扫描 `public/` 建静态路由表；运行期新增文件不在表里 → 404（prerendered not-found 页，`x-nextjs-prerender: HIT`）。dev（`next dev`）热监听 `public/` 故无此问题。
+- 实测坐实：boot 前存在的图 → 200；boot 后新写的图 → 404（删前也 404）。
+- 修：即时 = 重启进程；根治 = **nginx 直出 `/uploads`**（`location ^~ /uploads/ { alias …/public/uploads/; }`，两边尾斜杠都要有），与 Next 重启解耦。
+
+**坑 ②：nginx 直出配好后 `/uploads/...` 403 Forbidden**
+- 根因：nginx worker（`www-data`）以 **other** 身份读文件，需路径**每一级父目录都有 `o+x`**（execute/traverse = 能穿过，非列表）+ 文件 `o+r`。`namei -l <file>` 逐级摆 owner/mode，找 other 位缺 `x` 的那级。
+- 实测断点：`/root`（`drwx------` 0700，other 全空）→ `www-data` 穿不过。
+- 修：`chmod o+x /root`（owner/root 跑，**不用切用户**；`www-data` 只管读不管改；只补 `x` 不补 `r`，保持能穿不能列）。验证 `sudo -u www-data cat <file> > /dev/null && echo READABLE`。
+
+**坑 ③：「有的图行有的不行」（未超 3M）**
+- 根因：上传链**三道尺寸关**，最紧的一道是瓶颈——
+  | 关 | 值 | 位置 |
+  |---|---|---|
+  | ① 单图上限 | 5MB | `constants.ts` `IMAGE_MAX_BYTES` |
+  | ② base64 膨胀 | ×4/3 | dataURL 编码（5MB 图 → 6.67MB body） |
+  | ③ Server Action body | ~~3MB~~ → **8MB** | `next.config.ts` `serverActions.bodySizeLimit` |
+  | ④ nginx client_max_body_size | ~~默认 1m~~ → **30m** | nginx（proxy） |
+- 旧值 ③=3MB → 能过的单图原始尺寸 = `3MB ÷ (4/3)` = **2.25MB**；2.25–5MB 的图被拒 = 「有的行有的不行」。④ 默认 1m 另卡一道（**413 Request Entity Too Large**，nginx 错误页非 Next）。
+- 修：③ `bodySizeLimit: "8MB"`（**需 rebuild + restart**，next.config 构建期读）；④ nginx `server` 块 `client_max_body_size 30m`（≥ 4 图全载 body 4×6.67=26.7MB + 余量）+ `nginx -s reload`。
+- 诊断口诀：nginx 413 错误页 = ④；action `{ok:false}`/「图片格式或大小不合法」= ③ 或 MIME；Composer 添加无反应 = ①（>5MB 本地滤）。
+
+**最终状态**：①(5MB) ≤ ②(6.67MB body) ≤ ③(8MB) ≤ ④(30m)，全链通；3MB 图可传、`/uploads/...` 200。提交链 `be1fdcc`（next.config + deploy README）。
+
 ---
 
 ## 六、页面与交互设计
