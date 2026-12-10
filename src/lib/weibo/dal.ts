@@ -1,12 +1,12 @@
 /**
- * 微博系统 DAL — 九表操作骨架（vblog_system.md §五 V0）。
+ * 微博系统 DAL — 九表操作（vblog_system.md §五 V0/V1）。
  *
  *   getFeed       — 首页 feed（关注 UNION 自身；S2 可见性过滤；S3 软删过滤）
  *   getPost       — 单条详情（正文 + 互动计数 + 原博摘要）
+ *   createPost    — 发布（V1：正文 + 图片 + @提及/#话题解析落库）
  *   getUserProfile— 个人主页（user + 计数；follow/follower 走 vblog_user_follow_stat）
  *
- * V0 范围 = 查询骨架可跑（smoke S7 验证：feed 查询 + 游标分页 + 互动状态回读）。
- * 写路径（createPost/toggleLike/…）V1/V2 接入；本文件先立类型与读路径。
+ * V0 = 查询骨架；V1 = createPost 写路径 + hydrate 补全（图/话题/提及/用户名）。
  *
  * 时间约定：datetime 字面量 = UTC+8 墙钟（见 ../db/time.ts）。
  */
@@ -15,20 +15,22 @@
 
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "../db";
-import { fmtCst } from "../db/time";
+import { fmtCst, nowCst } from "../db/time";
 import {
+  userInfo,
   vblogComment,
+  vblogMention,
   vblogPost,
+  vblogPostImage,
   vblogPostLike,
+  vblogPostTopic,
+  vblogTopic,
   vblogUserFollow,
   type DbVblogPost,
   type PostVisibility,
 } from "../db/schema";
-
-/* ── 常量（V0：与 constants.ts 对齐，文件后建） ─────────────── */
-
-/** feed 页大小（§5.1 constants.ts 单源；V0 先内联） */
-const FEED_PAGE_SIZE = 20;
+import { FEED_PAGE_SIZE, POST_MAX_CHARS, POST_MAX_IMAGES } from "./constants";
+import { parseContent, topicName, topicSlug } from "./parse";
 
 /* ── 类型（§5.3 FeedPost，查询结果扁平化） ─────────────────── */
 
@@ -186,7 +188,113 @@ export async function getUserProfile(
   return null;
 }
 
-/* ── hydrate（V0：计数 + 我的互动状态；图/话题/提及 V1+） ──── */
+/* ── 发布（V1：createPost + @提及/#话题解析落库） ──────────── */
+
+/**
+ * 发布微博（§5.2 createPost）。
+ *
+ * 流程：正文校验（≤200）→ insert vblog_post → 图片（vblog_post_image，sort_order 0–3）
+ * → parseContent 解析 @提及/#话题 → mentions 落 vblog_mention（按 username 查 user_info.id）
+ * → topics 落 vblog_topic（UNIQUE upsert：name/slug/post_count+1）+ vblog_post_topic。
+ *
+ * images = URL 列表（先 upload.put 后传 URL；upload.ts 抽象层）。
+ */
+export async function createPost(p: {
+  userId: number;
+  content: string;
+  visibility: PostVisibility;
+  images?: string[];
+}): Promise<{ ok: true; id: number } | { ok: false; message: string }> {
+  const content = p.content.trim();
+  if (!content) return { ok: false, message: "正文不能为空" };
+  if (content.length > POST_MAX_CHARS) {
+    return { ok: false, message: `正文最多 ${POST_MAX_CHARS} 字` };
+  }
+  const images = p.images ?? [];
+  if (images.length > POST_MAX_IMAGES) {
+    return { ok: false, message: `图片最多 ${POST_MAX_IMAGES} 张` };
+  }
+
+  // 1. 主行
+  const inserted = await db
+    .insert(vblogPost)
+    .values({
+      userId: p.userId,
+      content,
+      visibility: p.visibility,
+      imageCount: images.length,
+      createdAt: nowCst(),
+      updatedAt: nowCst(),
+    })
+    .$returningId();
+  const postId = inserted[0]?.id;
+  if (!postId) return { ok: false, message: "插入失败" };
+
+  // 2. 配图（sort_order = 下标；thumb_url = url，MVP）
+  if (images.length > 0) {
+    await db.insert(vblogPostImage).values(
+      images.map((url, i) => ({
+        postId,
+        url,
+        thumbUrl: url,
+        sortOrder: i,
+      })),
+    );
+  }
+
+  // 3. @提及 / #话题解析落库
+  const parsed = parseContent(content);
+
+  // mentions：按 username 查 user_info.id（查不到的跳过，不阻断发布）
+  if (parsed.mentions.length > 0) {
+    const userRows = await db
+      .select({ id: userInfo.id, username: userInfo.username })
+      .from(userInfo)
+      .where(inArray(userInfo.username, parsed.mentions));
+    const idByName = new Map(userRows.map((u) => [u.username, u.id]));
+    const mentionRows = parsed.mentions
+      .map((name) => ({ postId, userId: idByName.get(name) ?? null }))
+      .filter((m): m is { postId: number; userId: number } => m.userId !== null);
+    if (mentionRows.length > 0) {
+      await db.insert(vblogMention).values(mentionRows);
+    }
+  }
+
+  // topics：vblog_topic UNIQUE(name) upsert（post_count +1）+ vblog_post_topic 关联
+  for (const word of parsed.topics) {
+    const name = topicName(word);
+    const slug = topicSlug(word);
+    const existing = await db
+      .select({ id: vblogTopic.id })
+      .from(vblogTopic)
+      .where(eq(vblogTopic.name, name))
+      .limit(1);
+    let topicId: number;
+    if (existing[0]) {
+      topicId = existing[0].id;
+      await db
+        .update(vblogTopic)
+        .set({ postCount: sql`${vblogTopic.postCount} + 1` })
+        .where(eq(vblogTopic.id, topicId));
+    } else {
+      const ins = await db
+        .insert(vblogTopic)
+        .values({ name, slug, postCount: 1 })
+        .$returningId();
+      topicId = ins[0]?.id ?? 0;
+    }
+    if (topicId) {
+      await db
+        .insert(vblogPostTopic)
+        .values({ postId, topicId })
+        .onDuplicateKeyUpdate({ set: { postId: sql`VALUES(${vblogPostTopic.postId})` } });
+    }
+  }
+
+  return { ok: true, id: postId };
+}
+
+/* ── hydrate（V1：计数 + 我的互动状态 + 图/话题/提及/用户名） ── */
 
 async function hydratePosts(
   rows: DbVblogPost[],
@@ -195,6 +303,78 @@ async function hydratePosts(
   if (rows.length === 0) return [];
 
   const postIds = rows.map((r) => r.id);
+  const userIds = [...new Set(rows.map((r) => r.userId))];
+
+  // 作者信息（username/avatar；extra.avatar 由 auth DAL ensureDefaultUser 写入）
+  const userRows = await db
+    .select({
+      id: userInfo.id,
+      username: userInfo.username,
+      extra: userInfo.extra,
+    })
+    .from(userInfo)
+    .where(inArray(userInfo.id, userIds));
+  const userMap = new Map(
+    userRows.map((u) => [
+      u.id,
+      {
+        username: u.username,
+        avatar:
+          (u.extra as { avatar?: string | null } | null)?.avatar ?? null,
+      },
+    ]),
+  );
+
+  // 配图（sort_order 升序）
+  const imageRows = await db
+    .select({
+      postId: vblogPostImage.postId,
+      url: vblogPostImage.url,
+      thumbUrl: vblogPostImage.thumbUrl,
+    })
+    .from(vblogPostImage)
+    .where(inArray(vblogPostImage.postId, postIds))
+    .orderBy(vblogPostImage.sortOrder);
+  const imageMap = new Map<number, FeedPostImage[]>();
+  for (const img of imageRows) {
+    const arr = imageMap.get(img.postId) ?? [];
+    arr.push({ url: img.url, thumbUrl: img.thumbUrl ?? null });
+    imageMap.set(img.postId, arr);
+  }
+
+  // 话题（vblog_post_topic × vblog_topic）
+  const topicRows = await db
+    .select({
+      postId: vblogPostTopic.postId,
+      name: vblogTopic.name,
+      slug: vblogTopic.slug,
+    })
+    .from(vblogPostTopic)
+    .innerJoin(vblogTopic, eq(vblogPostTopic.topicId, vblogTopic.id))
+    .where(inArray(vblogPostTopic.postId, postIds));
+  const topicMap = new Map<number, FeedPostTopicRef[]>();
+  for (const t of topicRows) {
+    const arr = topicMap.get(t.postId) ?? [];
+    arr.push({ name: t.name, slug: t.slug });
+    topicMap.set(t.postId, arr);
+  }
+
+  // 提及（vblog_mention × user_info.username；查不到的跳过）
+  const mentionRows = await db
+    .select({
+      postId: vblogMention.postId,
+      username: userInfo.username,
+    })
+    .from(vblogMention)
+    .innerJoin(userInfo, eq(vblogMention.userId, userInfo.id))
+    .where(inArray(vblogMention.postId, postIds));
+  const mentionMap = new Map<number, FeedPostMentionRef[]>();
+  for (const m of mentionRows) {
+    if (m.postId === null) continue; // 评论提及（V2）；MVP 只有主博提及
+    const arr = mentionMap.get(m.postId) ?? [];
+    arr.push({ username: m.username });
+    mentionMap.set(m.postId, arr);
+  }
 
   // 我的互动状态（逐条；V2 优化批量 §7.3）
   const likedRows = viewerId
@@ -236,27 +416,30 @@ async function hydratePosts(
     : [];
   const repostedSet = new Set(repostRows.map((r) => r.repostOfId ?? -1));
 
-  return rows.map((r) => ({
-    id: r.id,
-    userId: r.userId,
-    username: "", // TODO(V1+)：user_info.username
-    avatar: null,
-    content: r.content,
-    visibility: r.visibility as PostVisibility,
-    images: [], // TODO(V1+)：vblog_post_image
-    repostOf: null, // TODO(V1+)：原博摘要
-    topics: [], // TODO(V1+)：vblog_post_topic × vblog_topic
-    mentions: [], // TODO(V1+)：vblog_mention
-    counts: {
-      repost: r.repostCount,
-      comment: r.commentCount,
-      like: r.likeCount,
-    },
-    likedByMe: likedSet.has(r.id),
-    repostedByMe: repostedSet.has(r.id),
-    commentedByMe: commentedSet.has(r.id),
-    createdAt: fmtCst(r.createdAt),
-    isDeleted: r.deletedAt !== null,
-  }));
+  return rows.map((r) => {
+    const author = userMap.get(r.userId);
+    return {
+      id: r.id,
+      userId: r.userId,
+      username: author?.username ?? "",
+      avatar: author?.avatar ?? null,
+      content: r.content,
+      visibility: r.visibility as PostVisibility,
+      images: imageMap.get(r.id) ?? [],
+      repostOf: null, // TODO(V2)：原博摘要（转发）
+      topics: topicMap.get(r.id) ?? [],
+      mentions: mentionMap.get(r.id) ?? [],
+      counts: {
+        repost: r.repostCount,
+        comment: r.commentCount,
+        like: r.likeCount,
+      },
+      likedByMe: likedSet.has(r.id),
+      repostedByMe: repostedSet.has(r.id),
+      commentedByMe: commentedSet.has(r.id),
+      createdAt: fmtCst(r.createdAt),
+      isDeleted: r.deletedAt !== null,
+    };
+  });
 }
 

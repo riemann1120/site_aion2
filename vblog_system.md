@@ -567,6 +567,15 @@ SELECT post_id, 'comment' FROM vblog_comment WHERE user_id = :me AND post_id IN 
 - 坑位：①`$returningId` 顺序按插入序，但 getFeed rows DESC → nextCursor = s7Visible[0]（最旧可见）非 [2]；②"use server" 文件只能导出 async 函数（值导出/再导出会违规，常量改内联）；③S2 可见性过滤测试后记得还原 visibility（否则后续 feed 断言丢行）。
 - lint/tsc/build/smoke 全绿。
 
+### 8.3 V1 交付记录（2026-12-10）
+
+- **`lib/weibo/constants.ts`**：常量单源（POST_MAX_CHARS=200 / POST_MAX_IMAGES=4 / FEED_PAGE_SIZE=20 / TOPIC_LEN 4–32 / IMAGE_TYPES+EXT / IMAGE_MAX_BYTES=5MB / UPLOAD_ROOT=public/uploads）。
+- **`lib/weibo/parse.ts`**：`parseContent`（@提及 USERNAME_RE 中文/字母/数字/_/-；#话题 4–32 字，`#{词}#`）+ `topicName`/`topicSlug`（encodeURIComponent）。坑：字符串内 `\p{L}` 需双反斜杠（`"[\\p{L}..."`）——单被 JS 串吞成 `[p{L}]` 字符类，@提及全空。
+- **`lib/weibo/upload.ts`**：Q1=A 本地磁盘（put/remove；key=`<yyyymm>/<random>.<ext>`；MIME/size 白名单兜底）；V3 换 OSS 只动本文件。
+- **`dal.ts` createPost**：正文校验（≤200/≤4 图）→ insert → vblog_post_image（sort_order）→ parseContent → vblog_mention（username→user_info.id，查不到跳过）→ vblog_topic UNIQUE upsert（post_count+1）+ vblog_post_topic。hydrate 补全：username/avatar（extra.avatar）/images/topics/mentions。
+- **smoke S8**（56 ✓）：createPost（@提及+#话题）→ getPost topics/mentions/username 回读 → vblog_topic post_count=1 → vblog_mention 回读 → 超限拒（201 字）→ FK 级联清零。
+- lint/tsc/build/smoke 全绿（56 ✓ / 0 ✗）。
+
 ---
 
 ## 九、安全与质量清单

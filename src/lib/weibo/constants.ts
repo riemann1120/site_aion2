@@ -1,0 +1,40 @@
+/**
+ * 微博系统常量单源（vblog_system.md §五.1 Q3/Q5）——
+ * Composer / DAL / actions / FEED 共用；改这里即全站生效。
+ */
+
+/** 单条微博正文字数上限（Q3） */
+export const POST_MAX_CHARS = 200;
+
+/** 单条微博配图上限（Q3） */
+export const POST_MAX_IMAGES = 4;
+
+/** Feed 每页条数（Q5） */
+export const FEED_PAGE_SIZE = 20;
+
+/** 话题词长度下限（Q4：#词# 4–32 字） */
+export const TOPIC_LEN_MIN = 4;
+
+/** 话题词长度上限（Q4） */
+export const TOPIC_LEN_MAX = 32;
+
+/** 图片类型白名单（upload.ts MIME → ext） */
+export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
+export type ImageType = (typeof IMAGE_TYPES)[number];
+
+/** MIME → 扩展名（带点） */
+export const IMAGE_EXT: Record<ImageType, string> = {
+  "image/jpeg": ".jpg",
+  "image/png": ".png",
+  "image/webp": ".webp",
+  "image/gif": ".gif",
+};
+
+/** 单图大小上限（字节） */
+export const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+
+/** 图片存储根目录（public/uploads，Q1=A 本地磁盘起步） */
+export const UPLOAD_ROOT = "public/uploads";
+
+/** URL 前缀（浏览器访问路径） */
+export const UPLOAD_URL_PREFIX = "/uploads";

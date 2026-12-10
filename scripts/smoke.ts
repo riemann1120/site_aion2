@@ -13,6 +13,7 @@
  *   S5 OTP mock  — 邮箱/手机 发+验 / 错码拒 / TTL
  *   S6 登录登出日志（U2f） — recordLoginSuccess/recordLogout 回读 + UTC+8 漂移 + 级联
  *   S7 微博系统 V0（vblog_system.md §八） — getFeed/getPost：软删过滤、Q2 游标、S2 可见性、likedByMe、FK 级联
+ *   S8 微博 V1（vblog_system.md §八） — createPost：@提及/#话题解析落库、topic post_count、超限拒、FK 级联
  *   清理         — 删所建行（FK 级联零残留，含日志表）/ del Redis 键 / 关闭连接池
  *
  * 退出码：0 = 全绿；1 = 任一 check 红。
@@ -27,8 +28,10 @@ import {
   userLoginLog,
   userLogoutLog,
   userInfo,
+  vblogMention,
   vblogPost,
   vblogPostLike,
+  vblogTopic,
 } from "../src/lib/db/schema";
 import { CST_OFFSET_MS, nowCst } from "../src/lib/db/time";
 import { hashPassword, verifyPassword } from "../src/lib/auth/password";
@@ -42,7 +45,7 @@ import {
   recordLogout,
 } from "../src/lib/auth/dal";
 import { MOCK_CODE, sendOtp, verifyOtp } from "../src/lib/auth/otp";
-import { getFeed, getPost } from "../src/lib/weibo/dal";
+import { createPost, getFeed, getPost } from "../src/lib/weibo/dal";
 import {
   usernameFromEmail,
   usernameFromPhone,
@@ -472,6 +475,83 @@ async function main(): Promise<void> {
       .from(vblogPost)
       .where(inArray(vblogPost.userId, s7UserIds));
     check("S7 微博行清零（FK 级联）", Number(leftPosts[0]?.n ?? -1) === 0);
+
+    /* ── S8 微博 V1（vblog_system.md §八） — createPost/图/话题/提及 ── */
+    header("S8 微博 V1 — 发布/图/话题/提及回读");
+    {
+      // 发布：正文含 @提及 + #话题（4–32 字）
+      const s8Content =
+        `s8 smoke @${USERNAME_E} #永恒之塔2攻略# 测试发布`;
+      const res = await createPost({
+        userId,
+        content: s8Content,
+        visibility: "public",
+      });
+      check("createPost ok", res.ok === true, res.ok ? `id=${res.id}` : res.message);
+      const s8Id = res.ok ? res.id : -1;
+
+      // getPost 回读：topics/mentions 解析
+      const post = await getPost(s8Id, userId);
+      check(
+        "getPost topics 回读",
+        post?.topics.length === 1 && post.topics[0]?.name === "#永恒之塔2攻略#",
+        post ? `topics=${post.topics.map((t) => t.name).join(",")}` : "missing",
+      );
+      check(
+        "getPost mentions 回读",
+        post?.mentions.length === 1 && post.mentions[0]?.username === USERNAME_E,
+        post ? `mentions=${post.mentions.map((m) => m.username).join(",")}` : "missing",
+      );
+      check("getPost username 回读", post?.username === USERNAME_E, post?.username ?? "missing");
+
+      // vblog_topic post_count 回读（#永恒之塔2攻略# = 1）
+      const topicRows = await db
+        .select({ name: vblogTopic.name, postCount: vblogTopic.postCount })
+        .from(vblogTopic)
+        .where(eq(vblogTopic.name, "#永恒之塔2攻略#"));
+      check(
+        "vblog_topic post_count",
+        topicRows[0]?.postCount === 1,
+        `count=${topicRows[0]?.postCount ?? "missing"}`,
+      );
+
+      // vblog_mention 回读
+      const mentionRows = await db
+        .select({ userId: vblogMention.userId })
+        .from(vblogMention)
+        .where(eq(vblogMention.postId, s8Id));
+      check(
+        "vblog_mention 回读",
+        mentionRows.length === 1 && mentionRows[0]?.userId === userId,
+        `n=${mentionRows.length}`,
+      );
+
+      // 正文超限拒（201 字）
+      const longRes = await createPost({
+        userId,
+        content: "长".repeat(201),
+        visibility: "public",
+      });
+      check("createPost 超限拒", longRes.ok === false, longRes.ok ? "ok" : longRes.message);
+
+      // 清理：S8 行（post + topic + mention；FK 级联）
+      await db.delete(vblogPost).where(eq(vblogPost.id, s8Id));
+      // topic post_count 回退（S8 唯一贡献者 = 1 → 0 → 删行）
+      const topicLeft = await db
+        .select({ n: count() })
+        .from(vblogTopic)
+        .where(eq(vblogTopic.name, "#永恒之塔2攻略#"));
+      if (Number(topicLeft[0]?.n ?? 0) === 1) {
+        await db
+          .delete(vblogTopic)
+          .where(eq(vblogTopic.name, "#永恒之塔2攻略#"));
+      }
+      const s8Left = await db
+        .select({ n: count() })
+        .from(vblogPost)
+        .where(eq(vblogPost.id, s8Id));
+      check("S8 微博行清零", Number(s8Left[0]?.n ?? -1) === 0);
+    }
 
     /* ── 清理 · 零残留 ───────────────────────────────────── */
     header("清理 — 零残留");
