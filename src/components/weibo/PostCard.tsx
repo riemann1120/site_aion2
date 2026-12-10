@@ -106,10 +106,9 @@ export function PostCard({
       {/* 转发原博卡片（V2，D7；嵌套一层，不递归） */}
       {isRepost && post.repost && <RepostCard repost={post.repost} />}
 
-      {/* 底栏（V2：ActionBar 互动） */}
-      <ActionBar post={post} viewerId={viewerId} />
-
-      {/* 评论预览（V2.5：feed 内联最新 ≤3 条；详情页/转发行 latestComments 缺省 → null） */}
+      {/* 底栏（V2：ActionBar 互动；V2.5：feed 卡片经 PostCardFooter 桥接评论预览，
+          详情页/转发行 latestComments 缺省 → 裸 ActionBar。勿在上方再渲一个 ActionBar，
+          否则 feed 卡片出现双底栏——点赞/评论/转发重复两行） */}
       {post.latestComments !== undefined ? (
         <PostCardFooter
           post={post}
