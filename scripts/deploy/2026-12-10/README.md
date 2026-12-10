@@ -52,3 +52,43 @@ location ^~ /uploads/ {
 ```
 
 `^~` 优先于 proxy_pass；上传即写即服务，与 Next 重启解耦，省 Next 静态开销。可选加固：`UPLOAD_ROOT`（`src/lib/weibo/constants.ts`）改环境变量指向仓库外固定目录，配合 nginx alias，与 git/属主解耦（V3 OSS 前本地磁盘最优形态）。
+
+## ⚠️ nginx 目录权限（403，2026-12-10 实测）
+
+**现象**：nginx `alias` 配好 + 文件在，但 `/uploads/...` 403 Forbidden（nginx 错误页，非 Next）。
+
+**根因**：nginx worker（`www-data`）以 **other** 身份读文件，需要**路径每一级父目录都有 `o+x`**（execute/traverse = 能穿过，非列表）+ 文件 `o+r`。`namei -l <file>` 逐级摆出 owner/mode，找 other 位缺 `x` 的那级。实测断点 = `/root`（`drwx------` 0700，other 全空）→ `www-data` 穿不过。
+
+**修复**（owner/root 跑 chmod，不用切用户；`www-data` 只管读）：
+
+```bash
+chmod o+x /root          # 断点那级补 other-execute（只补 x，不补 r，保持能穿不能列）
+# namei 报哪级缺就补哪级；文件本身 0644（o+r）已够
+```
+
+验证：`sudo -u www-data cat <file> > /dev/null && echo READABLE` → READABLE + curl 200 = 通。
+
+## ⚠️ 上传尺寸关（「有的图行有的不行」，2026-12-10 实测）
+
+图片上传链上**三道尺寸关**，最紧的一道是瓶颈：
+
+| 关 | 值 | 位置 | 作用 |
+|---|---|---|---|
+| ① 单图上限 | 5MB | `constants.ts` `IMAGE_MAX_BYTES` | Composer 本地滤 + 服务端兜底 |
+| ② base64 膨胀 | ×4/3 | dataURL 编码 | 5MB 图 → 6.67MB body |
+| ③ Server Action body | ~~3MB~~ → **8MB** | `next.config.ts` `serverActions.bodySizeLimit` | 超了 action 拒（「图片格式或大小不合法」） |
+| ④ nginx client_max_body_size | **默认 1m** | nginx（proxy） | 超了 **413** |
+
+**根因**：旧值 ③=3MB → 能过的单图原始尺寸 = `3MB ÷ (4/3)` = **2.25MB**；2.25–5MB 的图被拒 → 「有的行有的不行」。nginx ④ 默认 1m 另卡一道（413）。
+
+**修复**：
+- ③ `next.config.ts` `bodySizeLimit: "8MB"`（单图 5MB 够；**需 prod rebuild + restart**，next.config 构建期读）。
+- ④ nginx（`server` 块或上传 location）：
+
+```nginx
+client_max_body_size 30m;   # ≥ 4 图全载 body（4×6.67=26.7MB）+ 余量；改完 nginx -s reload
+```
+
+- 一致性：③(8MB) ≤ 单图 body(6.67MB)×1 + 余量；④(30m) ≥ 4 图全载(27MB)。或限制单帖图片总大小（如 4 图合计 ≤8MB），③/④ 都不用调大。
+
+**诊断**（看报错定关）：nginx 413 错误页 = ④；action 返回 `{ok:false}`/「图片格式或大小不合法」= ③ 或 MIME；Composer 添加无反应 = ①（5MB 本地滤）。

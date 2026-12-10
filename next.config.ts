@@ -18,8 +18,11 @@ const nextConfig: NextConfig = {
   experimental: {
     serverActions: {
       allowedOrigins: ["aion2.30cm.tech", "*.30cm.tech"],
-      // 微博图片 base64 进 FormData（×1.37 膨胀；见 lib/weibo/constants.ts）
-      bodySizeLimit: "3MB",
+      // 微博图片 base64 进 FormData（×4/3 膨胀；见 lib/weibo/constants.ts）。
+      // 单图上限 5MB（IMAGE_MAX_BYTES）→ base64 后 6.67MB；4 图全载 = 26.7MB。
+      // 8MB = 单图 5MB 够（≤2.25MB 原图过 3MB 旧值 → 「有的行有的不行」根因）；
+      // 4 图全载需配合 nginx client_max_body_size ≥27m（见 deploy README）。
+      bodySizeLimit: "8MB",
     },
   },
   turbopack: {
