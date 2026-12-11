@@ -160,7 +160,7 @@ async function PostDetail({
           </div>
         ) : (
           <FeedList
-            posts={repostsRes.posts}
+            initialPosts={repostsRes.posts}
             initialNextCursor={repostsRes.nextCursor}
             viewerId={uid || null}
           />

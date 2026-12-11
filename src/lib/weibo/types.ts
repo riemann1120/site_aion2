@@ -129,7 +129,7 @@ export interface CreatePostInput {
 }
 
 export type CreatePostResult =
-  | { ok: true; id: number }
+  | { ok: true; id: number; post?: FeedPost }
   | { ok: false; message: string };
 
 export interface CreateCommentInput {

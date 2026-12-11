@@ -35,16 +35,13 @@ import {
 } from "@/lib/weibo/dal";
 import type {
   CreateCommentResult,
+  CreatePostResult,
   CreateRepostResult,
   FeedPost,
   ToggleLikeResult,
 } from "@/lib/weibo/types";
 import { FEED_PAGE_SIZE } from "@/lib/weibo/constants";
 import { isImageSize, isImageType, makeKey, put } from "@/lib/weibo/upload";
-
-export type CreatePostResult =
-  | { ok: true; id: number }
-  | { ok: false; message: string };
 
 /** dataURL → { mime, buf }（客户端 FileReader 产出；base64 段）。 */
 function dataUrlToParts(
@@ -111,7 +108,12 @@ export async function createPostAction(
 
   // read-your-own-writes：updateTag（Server Action 专用；同响应重渲染）
   updateTag("vblog-feed");
-  return { ok: true, id: res.id };
+  /* V2.5c：取完整原创行回客户端 → feed 顶部乐观插入，免整页 refresh
+     （FeedList 为 "use client"，posts 在本地 state，router.refresh/updateTag
+     不回填 → 旧行为「发帖后不更新，要刷新页面」）。新帖无评论 → latestComments
+     undefined → 裸 ActionBar（合理）。 */
+  const post = (await getPost(res.id, userId)) ?? undefined;
+  return { ok: true, id: res.id, post };
 }
 
 /* ── V2：点赞 / 评论 / 转发 ───────────────────────────────── */

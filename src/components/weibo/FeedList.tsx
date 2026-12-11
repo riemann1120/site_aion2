@@ -1,6 +1,19 @@
 "use client";
 
-import { useState } from "react";
+/**
+ * FeedList（RSC，V1；V2.5b 起为「use client」——加载更多改追加式）。
+ * - posts = getFeed 产出（App Shell + Suspense 流式，R4）。
+ * - 空态：第一条微博都没发时的引导文案。
+ * - 「加载更多」（V2.5b）：loadMoreAction(cursor) → 追加到现有 feed 后面
+ *   （不再整页导航 ?cursor=；旧行为会把前页顶掉，用户见「之前的 feed 都没了」）。
+ *   cursor = 已加载末条 id；action 内 cursor+1 取严格下一页（D22 语义：
+ *   getFeed 的 cursor 含末条本条，故 +1 不重复）。
+ * - V2.5c：posts 内部 state（非受控）+ `prepend` prop（可选）——父（WeiboBoard）
+ *   在 Composer 发帖成功时 setPrepend(完整原创行) → useEffect 插到顶部（去重按 id），
+ *   免整页 refresh。与转发 onReposted 同根因：FeedList posts 在本地 useState，
+ *   router.refresh()/updateTag 不回填。详情页转发行不传 prepend → 纯自管。
+ */
+import { forwardRef, useImperativeHandle, useState, type Ref } from "react";
 import { loadMoreAction } from "@/app/actions/weibo";
 import type { FeedPost } from "@/lib/weibo/types";
 import { PostCard } from "./PostCard";
@@ -44,31 +57,38 @@ export function FeedSkeleton() {
   );
 }
 
-/**
- * FeedList（RSC，V1；V2.5b 起为「use client」——加载更多改追加式）。
- * - posts = getFeed 产出（App Shell + Suspense 流式，R4）。
- * - 空态：第一条微博都没发时的引导文案。
- * - 「加载更多」（V2.5b）：loadMoreAction(cursor) → 追加到现有 feed 后面
- *   （不再整页导航 ?cursor=；旧行为会把前页顶掉，用户见「之前的 feed 都没了」）。
- *   cursor = 已加载末条 id；action 内 cursor+1 取严格下一页（D22 语义：
- *   getFeed 的 cursor 含末条本条，故 +1 不重复）。
- */
-export function FeedList({
-  posts: initialPosts,
-  initialNextCursor,
-  viewerId,
-  viewerUsername,
-}: {
-  posts: FeedPost[];
-  initialNextCursor: number | null;
-  viewerId: number | null;
-  /** V2.5：viewer 用户名（乐观评论展示；未登录/未查 → null） */
-  viewerUsername?: string | null;
-}) {
+export interface FeedListHandle {
+  /** V2.5c：父（WeiboBoard）调——把新帖插到 feed 顶部（去重按 id）。 */
+  prepend: (p: FeedPost) => void;
+}
+
+export const FeedList = forwardRef(function FeedList(
+  {
+    initialPosts,
+    initialNextCursor,
+    viewerId,
+    viewerUsername,
+  }: {
+    initialPosts: FeedPost[];
+    initialNextCursor: number | null;
+    viewerId: number | null;
+    /** V2.5：viewer 用户名（乐观评论展示；未登录/未查 → null） */
+    viewerUsername?: string | null;
+  },
+  ref: Ref<FeedListHandle>
+) {
   const [posts, setPosts] = useState<FeedPost[]>(initialPosts);
   const [nextCursor, setNextCursor] = useState<number | null>(initialNextCursor);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+
+  /** V2.5c：imperative handle——Composer 发帖成功 → WeiboBoard 调 prepend 插顶
+   *  （去重按 id；免整页 refresh）。用 ref 而非 prop+useEffect 避开
+   *  react-hooks/set-state-in-effect（effect 内直接 setState）。 */
+  useImperativeHandle(ref, () => ({
+    prepend: (p: FeedPost) =>
+      setPosts((prev) => (prev.some((x) => x.id === p.id) ? prev : [p, ...prev])),
+  }));
 
   async function onLoadMore() {
     if (nextCursor === null || loading) return;
@@ -143,4 +163,4 @@ export function FeedList({
       )}
     </div>
   );
-}
+});

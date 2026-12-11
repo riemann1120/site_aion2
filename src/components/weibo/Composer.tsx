@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { createPostAction, type CreatePostResult } from "@/app/actions/weibo";
+import { createPostAction } from "@/app/actions/weibo";
+import type { CreatePostResult, FeedPost } from "@/lib/weibo/types";
 import type { PostVisibility } from "@/lib/db/schema";
 import {
   POST_MAX_CHARS,
@@ -17,9 +18,10 @@ import { GoldDiamond } from "../icons";
  * - 图片：FileReader → dataURL（≤POST_MAX_IMAGES；MIME/size 预检，服务端兜底）
  * - 提交：FormData(content, images×N) → createPostAction（use server）
  * - 规则 6：console [weibo] payload/result
- * - 成功 → 清空 + router.refresh()（updateTag 同响应重渲染兜底）
+ * - 成功 → 清空 + onCreated（V2.5c：上抛完整 FeedPost → WeiboBoard 插 feed 顶部，
+ *   免整页 refresh；updateTag 同响应重渲染兜底）。
  */
-export function Composer() {
+export function Composer({ onCreated }: { onCreated?: (p: FeedPost) => void }) {
   const [content, setContent] = useState("");
   const [images, setImages] = useState<string[]>([]); // dataURL
   const [visibility, setVisibility] = useState<PostVisibility>("public");
@@ -76,6 +78,9 @@ export function Composer() {
     if (res.ok) {
       setContent("");
       setImages([]);
+      /* V2.5c：乐观插入——action 已返回完整原创行 → 上抛 WeiboBoard 插 feed 顶部，
+         即时可见（免整页 refresh；同转发 onReposted 根因）。 */
+      if (onCreated && res.post) onCreated(res.post);
     }
     setBusy(false);
   }

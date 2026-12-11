@@ -6,8 +6,8 @@ import { getFeed } from "@/lib/weibo/dal";
 import { FEED_PAGE_SIZE } from "@/lib/weibo/constants";
 import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
-import { Composer } from "@/components/weibo/Composer";
-import { FeedList, FeedSkeleton } from "@/components/weibo/FeedList";
+import { WeiboBoard } from "@/components/weibo/WeiboBoard";
+import { FeedSkeleton } from "@/components/weibo/FeedList";
 
 /**
  * /weibo（V1：发布 + feed；vblog_system.md §八）。
@@ -45,15 +45,11 @@ export default async function WeiboPage({
           </span>
         </div>
 
-        {/* Composer（登录态槽内；未登录 → null） */}
-        <Suspense fallback={null}>
-          <ComposerSlot />
-        </Suspense>
-
-        {/* Feed（Suspense：骨架 ×3，R7；searchParams 在内部消费，壳不阻塞） */}
+        {/* Composer + feed（V2.5c：WeiboBoard 客户端桥持 posts state——发帖/转发/加载更多
+            同走本地 state，乐观更新免整页 refresh；未登录仍可读 feed，Composer 隐藏） */}
         <div className="mt-4">
           <Suspense fallback={<FeedSkeleton />}>
-            <FeedSlot searchParams={searchParams} />
+            <BoardSlot searchParams={searchParams} />
           </Suspense>
         </div>
       </main>
@@ -77,19 +73,12 @@ async function WeiboNav() {
   return <Nav user={user} />;
 }
 
-/** Composer 槽：登录态才渲染（未登录 → null，登录入口在 Nav） */
-async function ComposerSlot() {
-  const uid = await getSessionUserId();
-  if (uid === null) return null;
-  return (
-    <div className="mt-4">
-      <Composer />
-    </div>
-  );
-}
-
-/** Feed 槽：searchParams 在此消费（Suspense 内 → 壳可预渲染）；未登录 viewerId=0 → 空态 */
-async function FeedSlot({
+/**
+ * Board 槽（V2.5c）：searchParams 在此消费（Suspense 内 → 壳可预渲染）；
+ * session + getFeed + viewerUsername 一次取齐 → WeiboBoard（客户端桥持 posts state）。
+ * 未登录：viewerId=null → WeiboBoard 隐藏 Composer（feed 仍可读，viewerId=0 空态语义）。
+ */
+async function BoardSlot({
   searchParams,
 }: {
   searchParams: Promise<{ cursor?: string | string[] }>;
@@ -111,11 +100,12 @@ async function FeedSlot({
     nextCursor,
   });
   return (
-    <FeedList
-      posts={posts}
+    <WeiboBoard
+      initialPosts={posts}
       initialNextCursor={nextCursor}
       viewerId={uid || null}
       viewerUsername={viewerRow?.username ?? null}
+      showComposer={uid !== null && uid !== 0}
     />
   );
 }
