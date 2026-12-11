@@ -16,6 +16,8 @@
 import { forwardRef, useImperativeHandle, useState, type Ref } from "react";
 import {
   loadMoreAction,
+  loadMoreTopicPostsAction,
+  loadMoreUserPostsAction,
   type LoadMoreResult,
 } from "@/app/actions/weibo";
 import type { FeedPost } from "@/lib/weibo/types";
@@ -71,17 +73,19 @@ export const FeedList = forwardRef(function FeedList(
     initialNextCursor,
     viewerId,
     viewerUsername,
-    loadMore,
+    loadMoreUserId,
+    loadMoreTopicId,
   }: {
     initialPosts: FeedPost[];
     initialNextCursor: number | null;
     viewerId: number | null;
     /** V2.5：viewer 用户名（乐观评论展示；未登录/未查 → null） */
     viewerUsername?: string | null;
-    /** V3：「加载更多」action（默认 loadMoreAction = 全站 feed；
-     *  个人主页传 loadMoreUserPostsAction(targetUserId, cursor)——同语义，
-     *  userId 过滤。cursor 语义：严格小于末条 id，Q2/D22）。 */
-    loadMore?: (cursor: number) => Promise<LoadMoreResult>;
+    /** V3：个人主页「加载更多」target userId（→ loadMoreUserPostsAction；
+     *  cursor 语义：严格小于末条 id，Q2/D22）。 */
+    loadMoreUserId?: number;
+    /** V3：话题页「加载更多」topicId（→ loadMoreTopicPostsAction；同 cursor 语义）。 */
+    loadMoreTopicId?: number;
   },
   ref: Ref<FeedListHandle>
 ) {
@@ -102,7 +106,14 @@ export const FeedList = forwardRef(function FeedList(
     if (nextCursor === null || loading) return;
     setLoading(true);
     setErr(null);
-    const res = await (loadMore ?? loadMoreAction)(nextCursor);
+    /* V3：按数据 prop 选 action（闭包不可序列化 → 传 id，client 内调）；
+     *  优先级：topicId > userId > 默认全站 feed。 */
+    const res: LoadMoreResult =
+      loadMoreTopicId !== undefined
+        ? await loadMoreTopicPostsAction(loadMoreTopicId, nextCursor)
+        : loadMoreUserId !== undefined
+          ? await loadMoreUserPostsAction(loadMoreUserId, nextCursor)
+          : await loadMoreAction(nextCursor);
     console.log("[weibo] load-more:", { cursor: nextCursor, res });
     if (res.ok) {
       /* 去重：action cursor+1 严格小于末条，理论上不重复；防御性按 id 过滤 */

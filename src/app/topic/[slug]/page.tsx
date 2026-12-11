@@ -4,7 +4,6 @@ import { notFound } from "next/navigation";
 import { getUserById } from "@/lib/auth/dal";
 import { getSessionUserId } from "@/lib/auth/session";
 import { getTopicBySlug, getTopicPosts } from "@/lib/weibo/dal";
-import { loadMoreTopicPostsAction } from "@/app/actions/weibo";
 import { FEED_PAGE_SIZE } from "@/lib/weibo/constants";
 import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
@@ -70,10 +69,11 @@ async function ContentSlot({
 
   return (
     <div className="space-y-3">
-      {/* 标题区（同 /weibo；shell 不 await params → 移入内容槽） */}
+      {/* 标题区（同 /weibo；shell 不 await params → 移入内容槽）；
+          标题 = topic.name（已含两侧 #；slug = encodeURIComponent(name) 不再包 #） */}
       <div className="mb-4 flex items-end justify-between">
         <h1 className="text-h3 font-semibold tracking-wide text-ink">
-          #{decodeURIComponent(slug)}#
+          {topic.name}
         </h1>
         <Link
           href="/weibo"
@@ -88,7 +88,7 @@ async function ContentSlot({
         initialNextCursor={feed.nextCursor}
         viewerId={viewerId ?? null}
         viewerUsername={viewerRow?.username ?? null}
-        loadMore={(c) => loadMoreTopicPostsAction(topic.id, c)}
+        loadMoreTopicId={topic.id}
       />
 
       {feed.posts.length === 0 && (

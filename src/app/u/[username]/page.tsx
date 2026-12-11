@@ -4,7 +4,6 @@ import { notFound } from "next/navigation";
 import { getUserById } from "@/lib/auth/dal";
 import { getSessionUserId } from "@/lib/auth/session";
 import { getUserProfile, getUserPosts } from "@/lib/weibo/dal";
-import { loadMoreUserPostsAction } from "@/app/actions/weibo";
 import { FEED_PAGE_SIZE } from "@/lib/weibo/constants";
 import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
@@ -98,9 +97,7 @@ async function ContentSlot({
         initialNextCursor={feed.nextCursor}
         viewerId={viewerId ?? null}
         viewerUsername={viewerRow?.username ?? null}
-        loadMore={(cursor) =>
-          loadMoreUserPostsAction(profile.user.id, cursor)
-        }
+        loadMoreUserId={profile.user.id}
       />
 
       {feed.posts.length === 0 && (
