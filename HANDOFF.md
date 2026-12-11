@@ -1,6 +1,6 @@
 # 交接文档 — site_aion2（微博系统 V3 + D24 → V4）
 
-> **日期**：2026-12-12 · **分支**：`main`（领先 `atom/main`，待用户 push）· **HEAD**：（代码 HEAD = `53815a5`；本文档提交见 `git log`）
+> **日期**：2026-12-13 · **分支**：`main`（领先 `atom/main`，待用户 push）· **HEAD**：`77b3bdf`（V4）→ 部署包提交见 `git log`
 > **受众**：新会话编码 agent / 接手开发者。技术记录（md）。
 > **SSOT**：全站 = `plan.md` · 用户系统 = `user_system.md` · 微博系统 = `vblog_system.md`（本文不重复其细节，只给锚点与现状）。
 
@@ -8,11 +8,11 @@
 
 ## 一、当前状态（一句话）
 
-微博系统 **V0–V3 完成 + D24（vblog_id 路由标识）**，**生产已部署**（aion2.30cm.tech，含 schema 变更 0002）。
-`main` = `53815a5`（代码 HEAD）。**V3+D24 暂告一段落，生产在跑；V4（搜索+软删）已实现且绿、未提交（工作树改动）——待视觉/a11y + 提交；其后 U3/U4 余量。**
+微博系统 **V0–V4 完成（搜索 /search + 软删 deletePostAction）**，**生产待部署**（V4 合入 main；V3+D24 已生产）。
+`main` = `77b3bdf`（V4）。**V4 部署包 = `scripts/deploy/2026-12-13/`（零 schema：git pull + verify + rebuild + restart）；其后 U3/U4 余量。**
 
 - `origin/main`（GitHub）落后 atom —— 用户主推 atom（`https://atomgit.com/Think4Nothing/site_aion2`），origin 备用；**push 由用户自执行**。
-- 生产 = `aion2.30cm.tech`（nginx/1.24 Ubuntu，`next start`，DB `db_aion2_prod`）；生产基线 = `efd87bc`（九表迁移）。最近生产部署包 = `scripts/deploy/2026-12-12/`（V2→V3/D24，**含 schema 变更 0002_vblog_id**）。
+- 生产 = `aion2.30cm.tech`（nginx/1.24 Ubuntu，`next start`，DB `db_aion2_prod`）；生产基线 = `efd87bc`（九表迁移）。最近生产部署包 = `scripts/deploy/2026-12-13/`（V4，零 schema）；上次 = `scripts/deploy/2026-12-12/`（V2→V3/D24，含 schema 0002_vblog_id）。
 - **dev DB** = `db_aion2_platform`（`.env.local`，`db_aion2_user`，空 pepper）；live 微博基线 = 19（用户真实测试帖，勿清）。`user_info.vblog_id` NOT NULL UNIQUE，6 用户已回填（dev + prod）。
 
 ---
@@ -34,7 +34,10 @@ b533048  V2.5 修复：feed 卡片双底栏（去 PostCard L110 重复 ActionBar
 fdeacb6  D24 vblog_id：/u/<vblogId> 路由标识（user_info.vblog_id NOT NULL UNIQUE + 迁移 0002；DAL/链接全切）
 dbfa4d0  部署包 scripts/deploy/2026-12-12（V2→V3/D24 生产升级，含 schema 0002）
 53815a5  部署包修复：verify-prod.ts 自加载 .env.local（裸 npx tsx 可跑）
-doc：交接文档（本文，V3+D24 收尾 → V4 起点）← HEAD（最新提交）
+597b4ed  doc：交接文档（V3+D24 收尾 → V4 起点）
+8ca5601  doc：交接文档（V4 现状同步：搜索+软删已实现未提交，smoke 107✓）
+77b3bdf  微博 V4：搜索（/search?q= LIKE）+ 软删（deletePostAction）；V4.1 instant=false 首访修复 + SearchClient key；smoke S11（107✓）
+（部署包 scripts/deploy/2026-12-13：V4 生产升级，零 schema）← HEAD（最新提交）
 ```
 
 分叉分支 `vblog-v2`（`6255859`）、`feat/weibo-v3`（`fdeacb6`）均已 fast-forward 合回 main，可留作参考或删除。
@@ -59,12 +62,14 @@ doc：交接文档（本文，V3+D24 收尾 → V4 起点）← HEAD（最新提
 `getFeed`（全站 public 流，`id<cursor`，hydrate）· `getPost(id, viewer)` · `getUserProfile(vblogId, viewer)`（**完整版**：isFollowing + stats{postCount,followCount,followerCount}）·
 `toggleFollow(followerId, followeeId)`（uk_follow toggle；ER_DUP_ENTRY 幂等；follow_count/follower_count GREATEST）·
 `getFollowList` / `getFollowerList`（游标 id<cursor，每页 20，hydrate 头像/用户名/简介/isFollowing）·
-`createPost` · `createComment` · `toggleLike` · `createRepost` · `getComments` · `getReposts` · `getTopicPosts`（话题页）。
+`createPost` · `createComment` · `toggleLike` · `createRepost` · `getComments` · `getReposts` · `getTopicPosts`（话题页）·
+`searchPosts`（LIKE，S2 可见性门）· `searchUsers`（username LIKE）· `deletePost`（软删，author-only，原博转发数回补）。
 
 ### Server Actions（`src/app/actions/weibo.ts`，`"use server"`）
 
 `createPostAction` · `toggleLikeAction` · `createCommentAction` · `createRepostAction` · `loadMoreAction` ·
-`toggleFollowAction` · `loadMoreFollowAction` · `loadMoreUserPostsAction` · `loadMoreTopicPostsAction`。
+`toggleFollowAction` · `loadMoreFollowAction` · `loadMoreUserPostsAction` · `loadMoreTopicPostsAction` ·
+`deletePostAction` · `searchPostsAction` · `loadMoreSearchAction` · `searchUsersAction` · `loadMoreSearchUsersAction`。
 
 ### 类型（`src/lib/weibo/types.ts`）
 
@@ -139,12 +144,13 @@ feed/列表游标 = **严格小于 `id < cursor`**（cursor = 上页末条 id，
 
 | 任务 | 说明 | 状态 |
 |---|---|---|
-| `/search?q=` | 搜索页（MVP LIKE）：`searchPosts`（content LIKE，S2 可见性门 + S3 软删过滤）/ `searchUsers`（username LIKE，游标 id DESC，Q2）；`tab=post\|user`；SearchClient URL 驱动。 | ◐ **已建（未提交）** |
-| `deletePostAction` | 软删（`deleted_at`）：author-only（DAL `deletePost` 复验 userId）；D7 软删防级联（计数列保留）；S3 软删过滤。 | ◐ **已建（未提交）** |
-| smoke S11 | deletePost（软删/幂等/计数保留/not-author）+ searchPosts/searchUsers（LIKE/S2/S3/Q2 游标）回读。 | ◐ **已建（107✓）** |
+| `/search?q=` | 搜索页（MVP LIKE）：`searchPosts`（content LIKE，S2 可见性门 + S3 软删过滤）/ `searchUsers`（username LIKE，游标 id DESC，Q2）；`tab=post\|user`；SearchClient URL 驱动。 | ✓ **V4（77b3bdf）** |
+| `deletePostAction` | 软删（`deleted_at`）：author-only（DAL `deletePost` 复验 userId）；D7 软删防级联（计数列保留）；S3 软删过滤。 | ✓ **V4（77b3bdf）** |
+| smoke S11 | deletePost（软删/幂等/计数保留/not-author）+ searchPosts/searchUsers（LIKE/S2/S3/Q2 游标）回读。 | ✓ **107✓** |
+| V4.1 首访修复 | `/search` `instant=false` + searchParams 顶层 await（脱离 PPR 流式槽，首访完整 HTML）；SearchClient `key={q\|tab}`（push 重挂载）。 | ✓ **V4（77b3bdf）** |
 | 视觉 / a11y 收尾 | 390/360/1440 视觉；`docs/` 截图基线；a11y（焦点/对比度/aria）。 | ○ 待 |
 
-> `/topic/<slug>` 已随 V3 提前建（`getTopicPosts`）。**V4 搜索/软删/smoke S11 已实现且绿（smoke 107✓ / tsc 0 / lint 0e / build 绿 `/search` ◐ PPR），但尚未提交**——工作树有未提交改动（`src/app/search/`、`SearchClient.tsx`、`DeleteButton.tsx`、dal/actions/types/constants/Nav/icons/FeedList/PostCard/smoke）。剩：视觉/a11y + 提交。
+> `/topic/<slug>` 已随 V3 提前建（`getTopicPosts`）。**V4 搜索/软删/smoke S11 已交付并合入 main（`77b3bdf`）；smoke 107✓ / tsc 0 / lint 0e / build 绿（`/search` = `ƒ` 动态，V4.1 instant=false）。剩：视觉/a11y（390/360/1440 + `docs/` 基线）+ U3/U4。**
 
 ### 5.2 U3/U4/Q8 余量（D19/D20，非阻塞）
 
@@ -155,8 +161,8 @@ feed/列表游标 = **严格小于 `id < cursor`**（cursor = 上页末条 id，
 
 ### 5.3 V4 状态与剩余
 
-**已实现（未提交，绿）**：`deletePostAction`（软删）+ `/search?q=`（searchPosts/searchUsers，tab=post/user，SearchClient）+ smoke S11 → smoke **107✓** / tsc 0 / lint 0e（1 warning：`no-location-assign`）/ build 绿（`/search` ◐ PPR）。
-**剩余**：视觉/a11y（390/360/1440 + `docs/` 基线）→ 提交 →（可选）U3 proxy.ts 守卫（页级守卫升级为 proxy 乐观守卫）。
+**已交付（main = `77b3bdf`，绿）**：`deletePostAction`（软删）+ `/search?q=`（searchPosts/searchUsers，tab=post/user，SearchClient，V4.1 instant=false 首访修复）+ smoke S11 → smoke **107✓** / tsc 0 / lint 0e / build 绿（`/search` = `ƒ` 动态）。部署包 = `scripts/deploy/2026-12-13/`（零 schema）。
+**剩余**：视觉/a11y（390/360/1440 + `docs/` 基线）→（可选）U3 proxy.ts 守卫（页级守卫升级为 proxy 乐观守卫）。
 
 **验收门**（§8.1）：lint 0/0 · tsc 0 · build 绿（`/weibo` ◐ PPR）· smoke（S7–S10 扩展：搜索/软删回读）· 浏览器全流程（390+1440）· console `[weibo]` payload/result。
 
@@ -192,12 +198,12 @@ git rev-list --count atom/main..main            # = 0 即已 push
 
 ## 八、交接清单（接手者核对）
 
-- [ ] `main` = 代码 HEAD `53815a5`（+ 文档提交），领先 `atom/main`（用户自 push）；**工作树有未提交 V4（search/deletePost/smoke S11，绿）待提交**
-- [ ] `npx tsc --noEmit` / `npm run lint`（0e，1 warning `no-location-assign`）/ `npm run build` 绿（`/weibo`、`/u/[vblogId]`、`/topic/[slug]`、`/search` ◐ PPR）
+- [ ] `main` = `77b3bdf`（V4）+ 部署包提交（`scripts/deploy/2026-12-13/`），领先 `atom/main`（用户自 push）
+- [ ] `npx tsc --noEmit` / `npm run lint`（0e）/ `npm run build` 绿（`/weibo`、`/u/[vblogId]`、`/topic/[slug]`、`/search` = `ƒ` 动态）
 - [ ] `npm run smoke` = 107 ✓（S7–S11；S10 关注/主页/话题 + S11 软删/搜索）
-- [ ] 9 表 vblog_*（dev `db_aion2_platform` + prod `db_aion2_prod`）均已迁移；**+ `user_info.vblog_id` NOT NULL UNIQUE（dev+prod，6 用户回填）**
+- [ ] 9 表 vblog_*（dev `db_aion2_platform` + prod `db_aion2_prod`）均已迁移；**+ `user_info.vblog_id` NOT NULL UNIQUE（dev+prod，16 用户回填）**
 - [ ] dev live 微博 = 19（用户真实帖，勿清探针）
-- [ ] 生产已部署（aion2.30cm.tech，含 0002）；部署包 = `scripts/deploy/2026-12-12/`
+- [ ] 生产已部署（aion2.30cm.tech，含 0002）；**V4 部署包 = `scripts/deploy/2026-12-13/`（零 schema：git pull + verify-prod + rebuild + restart）待用户执行**
 - [ ] 读 `vblog_system.md` §三（决策）/§八（分阶段）/§十二（D21–D24）/§十三（进度）
-- [ ] V4 起点：`/search?q=`（LIKE）+ `deletePostAction`（软删）+ 视觉/a11y；U3 proxy.ts / U4 UserProvider / Q8 Nav-in-layout 余量
+- [ ] V4 余量：视觉/a11y（390/360/1440 + `docs/` 基线）；U3 proxy.ts / U4 UserProvider / Q8 Nav-in-layout
 - [ ] 路由标识 = `/u/<vblogId>`（D24，vblog_id 不透明随机串，永久不可变；username 纯显示，数字 id 内部主键）
