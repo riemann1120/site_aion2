@@ -108,6 +108,12 @@ export const userInfo = mysqlTable(
     /** vblog 路由标识（不透明随机串，base64url 8 字节；注册生成，永久不可变；D24） */
     vblogId: varchar("vblog_id", { length: 16 }).notNull(),
 
+    /** U6：安全邮箱（账号找回；可空；varchar(320) = 邮箱 RFC 上限） */
+    securityEmail: varchar("security_email", { length: 320 }),
+
+    /** U6：头像 dataURL（extra.avatar 同源；weibo hydrate 读 extra.avatar） */
+    avatarKey: varchar("avatar_key", { length: 255 }),
+
     /** 状态：active / banned（站内行为封禁，不影响登录） */
     status: varchar("status", { length: 16 })
       .default("active")
@@ -251,6 +257,10 @@ export interface SessionUser {
   vblogId: string;
   role: UserRole;
   status: UserStatus;
+  /** U6：头像 dataURL（extra.avatar；null = 首字母圆徽兜底）。 */
+  avatar: string | null;
+  /** U6：安全邮箱（账号找回；可空）。 */
+  securityEmail: string | null;
 }
 
 /* ══════════════════════════════════════════════════════════════

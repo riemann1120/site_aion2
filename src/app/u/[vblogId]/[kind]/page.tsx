@@ -5,6 +5,8 @@ import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { userInfo } from "@/lib/db/schema";
 import { getUserById } from "@/lib/auth/dal";
+import { extraAvatar } from "@/lib/auth/extra";
+import type { UserInfoExtra } from "@/lib/auth/extra";
 import { getSessionUserId } from "@/lib/auth/session";
 import { getFollowList, getFollowerList } from "@/lib/weibo/dal";
 import { FEED_PAGE_SIZE } from "@/lib/weibo/constants";
@@ -128,6 +130,8 @@ async function ListNav() {
         vblogId: row.vblogId,
         role: row.role as "user" | "admin",
         status: row.status as "active" | "banned",
+        avatar: extraAvatar(row.extra as UserInfoExtra | null | undefined),
+        securityEmail: row.securityEmail ?? null,
       }
     : null;
   return <Nav user={user} />;

@@ -1,5 +1,7 @@
 import { Suspense } from "react";
 import { getUserById } from "@/lib/auth/dal";
+import { extraAvatar } from "@/lib/auth/extra";
+import type { UserInfoExtra } from "@/lib/auth/extra";
 import { getSessionUserId } from "@/lib/auth/session";
 import type { SessionUser } from "@/lib/db/schema";
 import { Nav } from "@/components/Nav";
@@ -32,6 +34,8 @@ async function HomeNav() {
         vblogId: row.vblogId,
         role: row.role as SessionUser["role"],
         status: row.status as SessionUser["status"],
+        avatar: extraAvatar(row.extra as UserInfoExtra | null | undefined),
+        securityEmail: row.securityEmail ?? null,
       }
     : null;
   return <Nav user={user} />;

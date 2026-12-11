@@ -2,6 +2,8 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getUserById } from "@/lib/auth/dal";
+import { extraAvatar } from "@/lib/auth/extra";
+import type { UserInfoExtra } from "@/lib/auth/extra";
 import { getSessionUserId } from "@/lib/auth/session";
 import { getTopicBySlug, getTopicPosts } from "@/lib/weibo/dal";
 import { FEED_PAGE_SIZE } from "@/lib/weibo/constants";
@@ -38,6 +40,8 @@ async function TopicNav() {
         vblogId: row.vblogId,
         role: row.role as "user" | "admin",
         status: row.status as "active" | "banned",
+        avatar: extraAvatar(row.extra as UserInfoExtra | null | undefined),
+        securityEmail: row.securityEmail ?? null,
       }
     : null;
   return <Nav user={user} />;

@@ -8,6 +8,7 @@ import { logoutAction } from "@/app/actions/login";
 import { GoldDiamond, Icon } from "./icons";
 import { LoginModal } from "./auth/LoginModal";
 import { RegisterModal } from "./auth/RegisterModal";
+import { AccountClient } from "./account/AccountClient";
 
 const links = [
   { label: "首页", href: "/#top" },
@@ -29,6 +30,7 @@ export function Nav({ user }: { user: SessionUser | null }) {
   const [open, setOpen] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
   const [regOpen, setRegOpen] = useState(false);
+  const [acctOpen, setAcctOpen] = useState(false);
   const router = useRouter();
 
   return (
@@ -94,7 +96,7 @@ export function Nav({ user }: { user: SessionUser | null }) {
             </Link>
             {user ? (
               <div className="hidden md:block">
-                <UserMenu user={user} />
+                <UserMenu user={user} onAccount={() => setAcctOpen(true)} />
               </div>
             ) : (
               <button
@@ -149,25 +151,38 @@ export function Nav({ user }: { user: SessionUser | null }) {
               </Link>
             ))}
             {user ? (
-              <div className="flex items-center gap-2.5 px-3 py-2">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-gold/50 bg-gold/15 text-gold-soft">
-                  <Icon name="user" className="h-4 w-4" />
-                </span>
-                <span className="flex-1 truncate text-sm text-ink">
-                  {user.username}
-                </span>
+              <>
+                <div className="flex items-center gap-2.5 px-3 py-2">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-gold/50 bg-gold/15 text-gold-soft">
+                    <Icon name="user" className="h-4 w-4" />
+                  </span>
+                  <span className="flex-1 truncate text-sm text-ink">
+                    {user.username}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await logoutAction();
+                      setOpen(false);
+                      router.refresh();
+                    }}
+                    className={`rounded-full border border-line px-3.5 py-1.5 text-xs text-ink-dim transition-colors hover:border-ember/50 hover:text-ember ${btnFocus}`}
+                  >
+                    退出登录
+                  </button>
+                </div>
+                {/* U6：用户中心（弹出层） */}
                 <button
                   type="button"
-                  onClick={async () => {
-                    await logoutAction();
+                  onClick={() => {
                     setOpen(false);
-                    router.refresh();
+                    setAcctOpen(true);
                   }}
-                  className={`rounded-full border border-line px-3.5 py-1.5 text-xs text-ink-dim transition-colors hover:border-ember/50 hover:text-ember ${btnFocus}`}
+                  className={`rounded-lg px-3 py-2 text-left text-sm text-ink-dim hover:bg-surface hover:text-ink ${btnFocus}`}
                 >
-                  退出登录
+                  用户中心
                 </button>
-              </div>
+              </>
             ) : (
               <div className="flex gap-2 px-3 py-2">
                 <button
@@ -205,12 +220,25 @@ export function Nav({ user }: { user: SessionUser | null }) {
         }}
       />
       <RegisterModal open={regOpen} onClose={() => setRegOpen(false)} />
+      {user && (
+        <AccountClient
+          user={user}
+          open={acctOpen}
+          onClose={() => setAcctOpen(false)}
+        />
+      )}
     </header>
   );
 }
 
 /** 登录态头像（U2c）：首字母圆徽 + 浮层（用户名 / 退出登录）；点击外部关闭。 */
-function UserMenu({ user }: { user: SessionUser }) {
+function UserMenu({
+  user,
+  onAccount,
+}: {
+  user: SessionUser;
+  onAccount: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const router = useRouter();
@@ -233,9 +261,18 @@ function UserMenu({ user }: { user: SessionUser }) {
         aria-label="用户菜单"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className={`flex h-8 w-8 items-center justify-center rounded-full border border-gold/50 bg-gold/15 text-gold-soft transition-colors hover:border-gold hover:bg-gold/25 ${btnFocus}`}
+        className={`flex h-8 w-8 items-center justify-center overflow-hidden rounded-full border border-gold/50 bg-gold/15 text-gold-soft transition-colors hover:border-gold hover:bg-gold/25 ${btnFocus}`}
       >
-        <Icon name="user" className="h-4 w-4" />
+        {user.avatar ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={user.avatar}
+            alt=""
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          <Icon name="user" className="h-4 w-4" />
+        )}
       </button>
       {open && (
         <div className="absolute right-0 top-10 z-50 w-48 rounded-xl border border-line bg-surface-2 p-2 shadow-[0_16px_40px_rgba(4,7,15,0.6)]">
@@ -250,6 +287,17 @@ function UserMenu({ user }: { user: SessionUser }) {
           >
             我的主页
           </Link>
+          {/* U6：用户中心（弹出层；头像/用户名/密码重设/安全邮箱） */}
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              onAccount();
+            }}
+            className={`w-full rounded-lg px-2 py-1.5 text-left text-xs text-ink-dim transition-colors hover:bg-surface hover:text-ink ${btnFocus}`}
+          >
+            用户中心
+          </button>
           {/* V3：我的粉丝（/u/<vblogId>/follower） */}
           <Link
             href={`/u/${user.vblogId}/follower`}

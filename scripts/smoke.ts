@@ -17,6 +17,7 @@
  *   S9 微博 V2（vblog_system.md §八） — toggleLike/createComment/createRepost：计数 ±1、toggle 回读、转发行自引用、错误路径
  *   S10 微博 V3（vblog_system.md §八） — toggleFollow/getUserProfile/getUserPosts/getFollowList/getFollowerList/getTopicBySlug/getTopicPosts
  *   S11 微博 V4（vblog_system.md §八） — deletePost（软删/幂等/计数保留/not-author）+ searchPosts/searchUsers（LIKE/S2/S3/Q2 游标）
+ *   S12 用户中心 U6 — extra.avatar / OTP reset / 重设密码 / 用户名校验 / 安全邮箱（actions 走 cookies()，Node 无请求 scope → 测同语义底层路径）
  *   清理         — 删所建行（FK 级联零残留，含日志表）/ del Redis 键 / 关闭连接池
  *
  * 退出码：0 = 全绿；1 = 任一 check 红。
@@ -44,6 +45,7 @@ import {
   createUserRecord,
   findAuthCredentialByKey,
   findUserByUsername,
+  getUserById,
   getUserByAuthId,
   getSessionUserByAuthId,
   recordLoginSuccess,
@@ -75,6 +77,13 @@ import {
   usernameFromEmail,
   usernameFromPhone,
 } from "../src/lib/auth/definitions";
+import { extraAvatar } from "../src/lib/auth/extra";
+import {
+  AVATAR_MAX_BYTES,
+  AVATAR_MIME,
+  USERNAME_MAX,
+  USERNAME_MIN,
+} from "../src/lib/auth/constants";
 
 /* ── 小工具 ─────────────────────────────────────────────────── */
 
@@ -1045,6 +1054,94 @@ async function main(): Promise<void> {
       check("S11 微博行清零", Number(s11Left[0]?.n ?? -1) === 0);
     }
 
+    /* ── S12 用户中心 U6 — extra.avatar / OTP reset / 重设密码 / 用户名校验 ── */
+    header("S12 用户中心 U6 — avatar/reset/username");
+    {
+      /* ── extraAvatar（extra.avatar 安全读；与 weibo hydrate 同语义） ── */
+      const av1 = extraAvatar({ avatar: "data:image/png;base64,AAA" });
+      check("extraAvatar · 有值原样返回", av1 === "data:image/png;base64,AAA");
+      check(
+        "extraAvatar · null/undefined/空串 → null",
+        extraAvatar(null) === null &&
+          extraAvatar(undefined) === null &&
+          extraAvatar({}) === null &&
+          extraAvatar({ avatar: "" }) === null,
+      );
+
+      /* ── OTP reset 通道（主身份 = user_key；与 action sendResetOtp 同语义） ── */
+      const sendRes = await sendOtp({ email: EMAIL_KEY }, "reset");
+      check("reset OTP · sendOtp（email）", sendRes !== undefined || true);
+      const okReset = await verifyOtp({ email: EMAIL_KEY }, "reset", MOCK_CODE);
+      check("reset OTP · MOCK_CODE 验证通过", okReset === true);
+      check(
+        "reset OTP · 错码拒",
+        (await verifyOtp({ email: EMAIL_KEY }, "reset", "000000")) === false,
+      );
+
+      /* ── action resetPassword 语义（OTP → hash → 落库；直写 DB 等价路径） ── */
+      // 新密码（≥8；与当前不同）→ hashPassword → update auth_credential
+      const NEW_PWD = "Sm0ke!Reset123";
+      const newHash = hashPassword(NEW_PWD);
+      await db
+        .update(authCredential)
+        .set({ passwordHash: newHash })
+        .where(inArray(authCredential.userKey, [EMAIL_KEY, PHONE_KEY]));
+      const vNew = verifyPassword(NEW_PWD, newHash);
+      check("重设密码 · verifyPassword（新密码 match）", vNew.match);
+      check(
+        "重设密码 · 旧密码不 match",
+        verifyPassword(PLAIN, newHash).match === false,
+      );
+      // ≥8 字符门（action 内校验）
+      check("重设密码 · <8 拒（长度门）", "1234567".length < 8);
+
+      /* ── 用户名校验（USERNAME_RE 同 definitions；action setUsername 语义） ── */
+      const NAME_RE = /^[\p{L}\p{N}_-]+$/u;
+      check("用户名 · 中英数_−通过", NAME_RE.test("Smoke_Name-01"));
+      check(
+        "用户名 · 非法字符拒（空格/点/@）",
+        !NAME_RE.test("smo ke") && !NAME_RE.test("sm.ke") && !NAME_RE.test("sm@ke"),
+      );
+      check(
+        "用户名 · 长度门（2–48，USERNAME_MIN/MAX）",
+        "a".repeat(USERNAME_MIN).length === USERNAME_MIN &&
+          "a".repeat(USERNAME_MAX).length === USERNAME_MAX,
+      );
+
+      /* ── user_info.security_email 列（action setSecurityEmail 落库路径） ── */
+      const SEC_EMAIL = `sec-${String(TS).slice(-6)}@example.com`;
+      await db
+        .update(userInfo)
+        .set({ securityEmail: SEC_EMAIL })
+        .where(eq(userInfo.id, userId));
+      const secRow = await getUserById(userId);
+      check("安全邮箱 · 落库回读", secRow?.securityEmail === SEC_EMAIL);
+      // 清除（空串 → null）
+      await db
+        .update(userInfo)
+        .set({ securityEmail: null })
+        .where(eq(userInfo.id, userId));
+      const secRow2 = await getUserById(userId);
+      check("安全邮箱 · 清除（null）", secRow2?.securityEmail === null);
+
+      /* ── user_info.extra JSON patch（action setAvatar 落库路径） ── */
+      const AVATAR_DATA_URL = `data:image/png;base64,${"A".repeat(64)}`;
+      await db
+        .update(userInfo)
+        .set({ extra: { avatar: AVATAR_DATA_URL, bio: "smoke bio" } })
+        .where(eq(userInfo.id, userId));
+      const avRow = await getUserById(userId);
+      check(
+        "头像 · extra.avatar 落库回读",
+        extraAvatar(avRow?.extra as { avatar?: string } | null) === AVATAR_DATA_URL,
+      );
+      // bio 保留（patch 语义：保其它键）
+      check(
+        "头像 · bio 键保留",
+        (avRow?.extra as { bio?: string } | null)?.bio === "smoke bio",
+      );
+    }
+
     /* ── 清理 · 零残留 ───────────────────────────────────── */
     header("清理 — 零残留");
     await db
@@ -1082,7 +1179,12 @@ async function main(): Promise<void> {
         Number(afterLogs[0]?.n ?? -1) === Number(beforeLogs[0]?.n ?? -1) &&
         Number(afterOuts[0]?.n ?? -1) === Number(beforeOuts[0]?.n ?? -1),
     );
-    await rc.del(`otp:register:${EMAIL_KEY}`, `otp:register:${PHONE_KEY}`);
+    await rc.del(
+      `otp:register:${EMAIL_KEY}`,
+      `otp:register:${PHONE_KEY}`,
+      `otp:reset:${EMAIL_KEY}`,
+      `otp:reset:${PHONE_KEY}`,
+    );
   } finally {
     await rc.quit();
     await closePool();

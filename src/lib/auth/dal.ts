@@ -16,6 +16,8 @@ import { eq, sql } from "drizzle-orm";
 import { db } from "../db";
 import { nowCst } from "../db/time";
 import { generateVblogId } from "./vblog-id";
+import { extraAvatar } from "./extra";
+import type { UserInfoExtra } from "./extra";
 import {
   authCredential,
   userLoginLog,
@@ -96,6 +98,7 @@ export async function findUserByUsername(
 
 /**
  * 从 auth_id 获取会话用户（最小身份摘要）。
+ * U6：含 avatar（extra.avatar dataURL）与 securityEmail。
  */
 export async function getSessionUserByAuthId(
   authId: number,
@@ -107,6 +110,8 @@ export async function getSessionUserByAuthId(
       vblogId: userInfo.vblogId,
       role: userInfo.role,
       status: userInfo.status,
+      securityEmail: userInfo.securityEmail,
+      extra: userInfo.extra,
     })
     .from(userInfo)
     .where(eq(userInfo.authId, authId))
@@ -114,12 +119,15 @@ export async function getSessionUserByAuthId(
 
   if (!result[0]) return null;
 
+  const row = result[0];
   return {
-    id: result[0].id,
-    username: result[0].username,
-    vblogId: result[0].vblogId,
-    role: result[0].role as SessionUser["role"],
-    status: result[0].status as SessionUser["status"],
+    id: row.id,
+    username: row.username,
+    vblogId: row.vblogId,
+    role: row.role as SessionUser["role"],
+    status: row.status as SessionUser["status"],
+    securityEmail: row.securityEmail ?? null,
+    avatar: extraAvatar(row.extra as UserInfoExtra | null | undefined),
   };
 }
 
