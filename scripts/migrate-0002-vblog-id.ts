@@ -22,6 +22,7 @@ async function main(): Promise<void> {
     user: u.username,
     password: decodeURIComponent(u.password),
     database: u.pathname.slice(1),
+    allowPublicKeyRetrieval: true,
   });
   await c.query("SET time_zone = '+08:00'");
 

@@ -11,7 +11,8 @@
     "migrate": "node --env-file=.env.local --import tsx scripts/migrate.ts",
     "migrate:prod": "node --env-file=.env.local --import tsx scripts/migrate-prod.ts",
     "migrate:weibo": "node --env-file=.env.local --import tsx scripts/deploy/2026-12-10/migrate.ts",
-    "migrate:0002": "node --env-file=.env.local --import tsx scripts/migrate-0002-vblog-id.ts"
+    "migrate:0002": "node --env-file=.env.local --import tsx scripts/migrate-0002-vblog-id.ts",
+    "migrate:0003": "node --env-file=.env.local --import tsx scripts/migrate-0003-u6.ts"
   },
   "dependencies": {
     "drizzle-kit": "^0.31.11",
