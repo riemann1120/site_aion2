@@ -58,6 +58,33 @@ async function ContentSlot({
   const ownerRowId = await getOwnerRowId(username);
   if (ownerRowId === null) notFound();
 
+  /* D15 登录守卫（页面级）：关注/粉丝列表含他人信息 → 未登录不取列表，
+     渲染「登录后可见」提示卡（信息泄漏防线；proxy.ts 守卫随 U3 余量根治）。 */
+  const viewerId = await getSessionUserId();
+  if (viewerId === null) {
+    return (
+      <div className="space-y-3">
+        <div className="mb-4 flex items-end justify-between">
+          <h1 className="text-h3 font-semibold tracking-wide text-ink">
+            {username} 的{title}
+          </h1>
+          <Link
+            href={`/u/${username}`}
+            className="text-[11px] uppercase tracking-[0.28em] text-gold-soft/70 transition-colors hover:text-gold-soft"
+          >
+            ← 主页
+          </Link>
+        </div>
+        <div className="rounded-2xl border border-line bg-surface/70 px-4 py-10 text-center md:px-5">
+          <p className="text-sm text-ink-dim">登录后可见</p>
+          <p className="mt-1.5 text-xs text-ink-faint">
+            {username} 的{title}列表需要登录微博后查看。
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   const list =
     kind === "follow"
       ? await getFollowList(ownerRowId, { limit: FEED_PAGE_SIZE })
