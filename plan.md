@@ -335,6 +335,14 @@
   - **合并回 main**：`vblog-v2` fast-forward（`01c7d35`/`6a1fb97`/`6255859`）。main 领先 atom/main（用户自 push）。
   - ▶ **V3（关注 + 个人主页；proxy.ts 守卫随 U3/U4 余量）**。详见 `vblog_system.md` §8.3/§十三。
 
+- **2026-12-11（第三十五轮 · 微博 V3 关注 + 个人主页 + 话题页；D24 vblog_id；合并回 main）**
+  - **V3（`34eecff`，分叉 `feat/weibo-v3`）**：关注闭环 + 个人主页 + 话题页——dal `toggleFollow`（uk follow/ER_DUP_ENTRY 幂等/计数 GREATEST）/`getFollowList`/`getFollowerList`/`getUserProfile` 完整版（isFollowing+stats）+ `toggleFollowAction` + `FollowButton`/`FollowListClient`/`UserProfileCard` + `/u/[username]`、`/u/[username]/follow`、`/u/[username]/[kind]`（登录守卫「登录后可见」）+ `/topic/[slug]`（`getTopicPosts`，随 V3 提前建）+ Nav/UserMenu「我的主页/我的粉丝」+ smoke S10（92 ✓）。
+  - **V3 修复**：`9dcf871`（FeedList 加载更多闭包序列化 + 话题页标题双井号）；`2711311`（**退出登录回退微博主页** `/weibo`，个人页不残留 + **关注/粉丝列表登录守卫**防信息泄漏——用户实测报严重 bug）。
+  - **D24 vblog_id（`fdeacb6`，方案 A）**：`user_info.vblog_id VARCHAR(16) NOT NULL UNIQUE`（`uk_vblog_id`）= `randomBytes(8).base64url`（11 字符，永久不可变）；路由 `/u/<vblogId>`（段名 `[username]`→`[vblogId]`）；数字 id 内部主键、username 纯显示；@提及 href=`/u/<vblogId>`（未解析回退纯文本）；迁移 `0002_vblog_id`（`npm run migrate:0002`，幂等：ADD→回填存量→NOT NULL→UNIQUE）。**顾虑背景**：username 定位显示名（唯一约束防误解、作路由不可控）；数字 id 暴露可枚举；vblog_id 兼得保护 + 路径稳定。
+  - **合并回 main**：`feat/weibo-v3` fast-forward（`34eecff`/`9dcf871`/`2711311`/`fdeacb6`）。
+  - **生产部署包 `scripts/deploy/2026-12-12/`**（`dbfa4d0`+`53815a5`）：V2→V3/D24 升级，**含 schema 变更 0002**（与 2026-12-11 零 schema 不同）——README + `verify-prod.ts`（只读核验，自加载 `.env.local`，裸 `npx tsx` 可跑，坑 = 须在仓库根）。生产机：git pull → `npm run migrate:0002` → build → restart。**生产部署完成**（用户执行）。
+  - ▶ **V4（`/search?q=` LIKE + `deletePostAction` 软删 + 视觉/a11y）；U3 proxy.ts 守卫 / U4 UserProvider / Q8 Nav-in-layout 余量**。详见 `vblog_system.md` §八/§十二 D24/§十三。
+
 ## 七、阶段交接总结（2026-12-08 收尾 · 新会话从这里读起）
 
 > 本阶段（2026-12-05 立项 → 12-08 词条详情页升级与 console 清理）暂告段落。以下为交接摘要，供新会话快速恢复上下文。

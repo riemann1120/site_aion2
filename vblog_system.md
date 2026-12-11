@@ -575,8 +575,8 @@ SELECT post_id, 'comment' FROM vblog_comment WHERE user_id = :me AND post_id IN 
 | **V0 数据层** | `schema.ts` 追加 9 表（vblog_ 前缀）；`drizzle-kit generate`；迁移执行；`lib/weibo/dal.ts` 骨架（getFeed / getPost / getUserProfile） | 9 表就绪 + DAL 查询可跑 | tsc / lint / build 绿；smoke 扩展（S7：feed 查询 + 游标分页 + 互动状态） |
 | **V1 发布 + feed** | `Composer`（文字 + 图片上传 Q1）；`createPostAction`；`parse.ts`（@/# 解析）；`/weibo` 页（FeedList + PostCard，◐ PPR） | 发布 → feed 可见全链 | 浏览器全流程：发文字微博 → feed 出现 → 刷新持久；390/1440 vision；console `[weibo]` payload/result |
 | **V2 互动** | `toggleLikeAction` / `createCommentAction` / `repostAction`；`ActionBar`（optimistic）；`CommentList`；`/weibo/<id>` 详情页 | 转评赞闭环 + 详情页 | 点赞 toggle 计数即时；评论出现在详情页；转发显示原博卡片；390/1440 vision |
-| **V3 关注 + 个人主页** | `toggleFollowAction`；`/u/<username>` 页；`/u/<username>/follow` & `/follower`；`UserProfileCard` | 关注闭环 + 主页 | 关注 → feed 出现其微博；粉丝列表正确；主页计数准确；登录守卫（proxy.ts matcher） |
-| **V4 话题 + 搜索 + 打磨** | `vblog_topic` / `vblog_post_topic`；`/topic/<slug>`；`/search?q=`（LIKE）；`deletePostAction`（软删）；视觉/a11y 收尾 | V0–V4 收口 | lint/tsc/build；390/360/1440；`docs/` 截图基线；smoke S7 全绿 |
+| **V3 关注 + 个人主页** ✅ | `toggleFollowAction`；`/u/<vblogId>` 页（D24）；`/u/<vblogId>/follow` & `/follower`；`UserProfileCard`；DAL `toggleFollow`/`getFollowList`/`getFollowerList`/`getUserProfile` 完整版 | 关注闭环 + 主页 | 关注 → feed 出现其微博；粉丝列表正确；主页计数准确；登录守卫（页级「登录后可见」，proxy.ts U3 余量） |
+| **V4 话题 + 搜索 + 打磨** ◐ | `vblog_topic`/`vblog_post_topic`；`/topic/<slug>`（**已建，随 V3**）；`/search?q=`（LIKE，待）；`deletePostAction`（软删，待）；视觉/a11y 收尾（待） | V0–V4 收口 | lint/tsc/build；390/360/1440；`docs/` 截图基线；smoke 全绿 |
 
 > 依赖链：V0 → {V1, V2} → V3 → V4。每阶段收口提交。实施中如需细化，用小写字母编号（V1a、V1b…）。
 
@@ -811,6 +811,32 @@ SELECT post_id, 'comment' FROM vblog_comment WHERE user_id = :me AND post_id IN 
   - ✅ **转发即时更新 feed（V2.5c，D23，用户实测报「转发后没有立即更新 feed，要刷新页面才行」）**：根因 = FeedList "use client" 本地 useState 孤岛，`router.refresh()` 不回填。修 = `createRepostAction` 成功 → `getPost(res.id,userId)` 取完整转发行（含原博摘要 `repost`）随 `{ok,id,post}` 回客户端（types `CreateRepostResult.post?`）→ ActionBar/PostCardFooter/PostCard `onReposted` 上抛 → FeedList 插 posts 顶部（按 id 去重 + feed 内原博 `counts.repost` +1）。附带 RepostButton 补转发计数显示（对称 CommentButton，本地态 +1）。实测转发 99 → 新转发行 113 立即插顶（16→17…逐条 +1，原卡全在）+ 原博计数 2→3 即时、免刷新 ✓；删除测试转发 111/112/113 + 回补计数（99 基线 1，109=0，live=16 还原）✓。tsc/lint/build 绿。
   - ✅ **发帖即时更新 feed（V2.5c，D23，用户实测报「顶部发微博没有更新 feed，要刷新才行」）**：同根因（FeedList 本地 state 孤岛，`updateTag` 不回填）。修 = ① `createPostAction` 成功 → `getPost(res.id,userId)` 取完整原创行随 `{ok,id,post}`（types `CreatePostResult.post?`；删 actions/weibo.ts 局部重复 `CreatePostResult`，统一 types 源）。② Composer `onCreated(p)` 上抛。③ **WeiboBoard 客户端桥**（新，"use client"）：Composer 与 FeedList 本是 page.tsx 两个独立 Suspense 槽（无共享父 client 边界）→ 桥持 FeedList imperative handle（`forwardRef`+`useImperativeHandle`，`prepend(p)` 插顶去重）→ Composer onCreated → `feedRef.prepend(p)`。④ FeedList 改 `forwardRef`（去 useEffect+prop，避 `react-hooks/set-state-in-effect`）；详情页转发行 FeedList 不传 ref → 纯自管。实测发帖 T1/T2/R1 逐条插顶（115→116→117→119）免刷新、连发不卡 ✓；删探针帖 116/117/119（用户真实帖 114/115/118 保留，live=19 还原）✓。tsc/lint/build 绿。
   - ▶ **下一步**：V3（关注 + 个人主页；proxy.ts 守卫随 U3/U4 余量）。
+
+- **2026-12-11（第十二轮 · V3 关注 + 个人主页 + 话题页；分叉 `feat/weibo-v3` → 合并回 main）**
+  - ✅ **分叉开工**：`git switch -c feat/weibo-v3`（基线 `7fc24e5`）。
+  - ✅ **DAL（`lib/weibo/dal.ts`）**：`toggleFollow`（vblog_user_follow UNIQUE follower+followee；ER_DUP_ENTRY 幂等；follow_count/follower_count GREATEST 防负）/ `getFollowList` & `getFollowerList`（游标 id<cursor，每页 20，hydrate 头像/用户名/简介/isFollowing）/ `getUserProfile` 完整版（从 V0 骨架补全：`isFollowing` + `stats{postCount,followCount,followerCount}`；入参 vblogId → user_id）。
+  - ✅ **Server Actions**：`toggleFollowAction`（session 复验）；V3 共增 `loadMoreFollowAction`/`loadMoreUserPostsAction`/`loadMoreTopicPostsAction`（追加式加载更多，同 D22/D23 模式）。
+  - ✅ **组件**：`FollowButton`（"use client"；乐观 toggle + 回滚；未登录置灰）/ `FollowListClient`（关注/粉丝列表，追加式）/ `UserProfileCard`（头像/用户名/简介 `user_info.extra.bio` + 计数行「微博 N · 关注 N · 粉丝 N」+ [关注/已关注]）。
+  - ✅ **页面**：`/u/[username]`（个人主页，公开，◐ PPR）/ `/u/[username]/follow` & `/follower`（登录守卫「登录后可见」）/ `/topic/[slug]`（话题页，`getTopicPosts`；随 V3 提前建）。Nav/UserMenu「我的主页」+「我的粉丝」。
+  - ✅ **smoke S10**（92 ✓）：关注 toggle（follow_count/follower_count ±1、ER_DUP_ENTRY 幂等、回读 isFollowing）/ getFollowList/getFollowerList / getUserProfile stats。
+  - ✅ lint/tsc/build/smoke 全绿；build：`/weibo`、`/weibo/[id]`、`/u/[username]`、`/u/[username]/[kind]`、`/topic/[slug]` 均 ◐ PPR。提交 `34eecff`。
+  - ✅ **V3 修复（用户实测报）**：①`9dcf871` — FeedList「加载更多」闭包序列化（追加式 stale closure）+ 话题页标题双井号；②`2711311` — **退出登录回退微博主页**（UserMenu 退出后 `router.push("/weibo")`，个人页不残留）+ **关注/粉丝列表登录守卫**（未登录「登录后可见」，防信息泄漏）。
+  - ▶ **下一步**：D24（vblog_id 路由标识）→ V4（搜索 + deletePost + 视觉）。
+
+- **2026-12-11（第十三轮 · D24 vblog_id 路由标识；合并回 main）**
+  - ✅ **决策（§十二 D24，方案 A）**：`user_info` 加列 `vblog_id VARCHAR(16) NOT NULL UNIQUE`（`uk_vblog_id`）= `crypto.randomBytes(8).toString("base64url")`（11 字符，永久不可变）。路由 `/u/<vblogId>`，段名 `[username]`→`[vblogId]`；数字 id 内部主键，username 回归纯显示。
+  - ✅ **落地（一次到位，`fdeacb6`）**：`schema.ts` `userInfo.vblogId` + `SessionUser.vblogId`；`lib/auth/vblog-id.ts`（`generateVblogId`，碰撞重试）；`createUserRecord` 注册自动生成；`getUserProfile`/`getOwner`/链接生成器全切 vblog_id；`PostBody`/`PostCard` @提及 href = `/u/<vblogId>`（hydrate 查 `vblog_id`，未解析回退纯文本）；段目录 `[username]`→`[vblogId]`（git rename）。
+  - ✅ **迁移 `0002_vblog_id`**（`scripts/migrate-0002-vblog-id.ts` = `npm run migrate:0002`；幂等）：ADD COLUMN（nullable，若不存在）→ 回填 NULL 行随机 base64url（UNIQUE 碰撞重试）→ MODIFY NOT NULL → CREATE UNIQUE `uk_vblog_id`（若不存在）→ 校验（rows=distinct、无空值）。`.sql` 存档 = `src/lib/db/migrations/0002_vblog_id.sql`。**dev 实演**：6 用户回填、6 distinct、0 empty、重跑幂等 ✓。
+  - ✅ **smoke S10 修**：getUserProfile 入参改 vblogId（`vblogIdOf(uid)` 查列）→ 92 ✓。lint/tsc/build 绿。
+  - ✅ **合并回 main**：`feat/weibo-v3` fast-forward（`34eecff`/`9dcf871`/`2711311`/`fdeacb6`）。
+  - ▶ **下一步**：生产部署（`scripts/deploy/2026-12-12/`，含 schema 变更 0002）→ V4。
+
+- **2026-12-12（第十四轮 · 生产部署包 2026-12-12；V2→V3 / D24 升级）**
+  - ✅ **部署包 `scripts/deploy/2026-12-12/`**（提交 `dbfa4d0`）：README（提交链 efd87bc→fdeacb6、范围、8 新 actions、migrate:0002 步骤、验收点）+ `verify-prod.ts`（只读核验：9 表 + V2/V3 依赖列 + **D24 vblog_id NOT NULL/uk_vblog_id/回填完整** + uk_like/uk_follow）。
+  - ✅ **与 2026-12-11 不同 = 有 schema 变更**（0002_vblog_id）：生产机先 `npm run migrate:0002`（幂等）再 `npm run build` + restart。
+  - ✅ **verify-prod.ts 自加载 .env.local**（`53815a5`，生产机修）：`npx tsx` 不自动读 `.env.local`（项目惯例 `node --env-file=.env.local --import tsx`）→ 脚本在 DATABASE_URL 缺席时从仓库根 `.env.local` 解析 KEY=***（零依赖，不覆盖 runtime env；`--env-file` 形式仍优先）。裸 `npx tsx` 实测全 ✓。**坑：须在仓库根（process.cwd()）跑**。
+  - ✅ **生产部署完成**（用户执行）：git pull → migrate:0002 → build → restart。
+  - ▶ **下一步**：V4（`/search?q=` LIKE + `deletePostAction` 软删 + 视觉/a11y）；U3 proxy.ts 守卫 / U4 UserProvider / Q8 Nav-in-layout 余量。
 
 ---
 
