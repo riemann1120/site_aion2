@@ -15,6 +15,7 @@
 import { eq, sql } from "drizzle-orm";
 import { db } from "../db";
 import { nowCst } from "../db/time";
+import { generateVblogId } from "./vblog-id";
 import {
   authCredential,
   userLoginLog,
@@ -103,6 +104,7 @@ export async function getSessionUserByAuthId(
     .select({
       id: userInfo.id,
       username: userInfo.username,
+      vblogId: userInfo.vblogId,
       role: userInfo.role,
       status: userInfo.status,
     })
@@ -115,6 +117,7 @@ export async function getSessionUserByAuthId(
   return {
     id: result[0].id,
     username: result[0].username,
+    vblogId: result[0].vblogId,
     role: result[0].role as SessionUser["role"],
     status: result[0].status as SessionUser["status"],
   };
@@ -147,10 +150,11 @@ export async function createUserRecord(
 
   const authId = authResult[0].id;
 
-  // 2. 插入用户信息（含注册快照：register_ip / client_info，U2f）
+  // 2. 插入用户信息（含注册快照：register_ip / client_info，U2f；vblog_id，D24）
   const userResult = await db.insert(userInfo).values({
     authId,
     username: input.username,
+    vblogId: generateVblogId(),
     registerIp: input.registerIp,
     clientInfo: input.clientInfo,
   }).$returningId();

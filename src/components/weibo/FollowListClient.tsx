@@ -122,12 +122,12 @@ export function FollowListClient({
   );
 }
 
-/** 单行（首字母圆徽 + username + bio；username → /u/<username>） */
+/** 单行（首字母圆徽 + username + bio；→ /u/<vblogId>） */
 function FollowUserRow({ user }: { user: FollowUserItem }) {
   const initial = user.username.slice(0, 1).toUpperCase();
   return (
     <Link
-      href={`/u/${user.username}`}
+      href={`/u/${user.vblogId}`}
       className="flex items-center gap-2.5 rounded-2xl border border-line bg-surface/70 px-4 py-3 transition-colors hover:border-gold/30 md:px-5"
     >
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-gold/50 bg-gold/15 text-sm font-semibold text-gold-soft">

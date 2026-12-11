@@ -56,12 +56,12 @@ export function UserProfileCard({
             <Stat
               label="关注"
               value={profile.stats.followCount}
-              href={`/u/${profile.user.username}/follow`}
+              href={`/u/${profile.user.vblogId}/follow`}
             />
             <Stat
               label="粉丝"
               value={profile.stats.followerCount}
-              href={`/u/${profile.user.username}/follower`}
+              href={`/u/${profile.user.vblogId}/follower`}
             />
           </dl>
         </div>

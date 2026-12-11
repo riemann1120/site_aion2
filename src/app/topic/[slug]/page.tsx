@@ -35,6 +35,7 @@ async function TopicNav() {
     ? {
         id: row.id,
         username: row.username,
+        vblogId: row.vblogId,
         role: row.role as "user" | "admin",
         status: row.status as "active" | "banned",
       }

@@ -23,6 +23,8 @@ export interface FeedPostTopic {
 export interface FeedPostMention {
   id: number;
   username: string;
+  /** vblog 路由标识（D24）：提及链接 /u/<vblogId> 用。 */
+  vblogId: string;
 }
 
 export interface FeedPostCounts {
@@ -98,6 +100,8 @@ export interface AuthorRow {
 export interface UserProfile {
   id: number;
   username: string;
+  /** vblog 路由标识（D24）：/u/<vblogId> 用。 */
+  vblogId: string;
   avatar: string | null;
   bio: string | null;
   postCount: number;
@@ -108,6 +112,8 @@ export interface UserProfile {
 export interface FollowUserItem {
   userId: number;
   username: string;
+  /** vblog 路由标识（D24）：/u/<vblogId> 用。 */
+  vblogId: string;
   avatar: string | null;
   bio: string | null;
   createdAt: Date;

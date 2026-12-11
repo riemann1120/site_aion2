@@ -36,6 +36,7 @@ status: U2f 完成 ✅，U2e 完成 ✅，U2d 完成 ✅，U3 余量（找回密
 | 验证码通道 | 开发期全 mock（`OTP_PROVIDER=mock`），真实通道就绪即接 |
 | 资质 / 第三方登录 | 移出项目（运营侧自理）；代码仅技术预留（`user_identities` sketch） |
 | 限流方案 | Redis INCR + EXPIRE 分桶（登录 / OTP 发送） |
+| vblog 路由标识 | `user_info.vblog_id`（VARCHAR(16) NOT NULL UNIQUE，base64url 8 字节随机串，注册时生成，永久不可变）；`/u/<vblogId>` 路由；username 回归纯显示（D24，vblog_system） |
 
 ---
 
@@ -136,7 +137,7 @@ status: U2f 完成 ✅，U2e 完成 ✅，U2d 完成 ✅，U3 余量（找回密
 | 表 | 用途 | 关键字段 |
 |---|---|---|
 | `auth_credential` | 注册/登录核心 | `id`, `user_key`（邮箱/手机/OAuth，UNIQUE）, `user_type`, `provider`, `password_hash`, `login_count`, `last_login_at`, `status`, `created_at` |
-| `user_info` | 用户信息 | `id`, `auth_id`（FK→auth_credential.id, UNIQUE）, `username`（display name）, `status`, `role`, `extra`(JSON), `client_info`(JSON), `register_ip`, `created_at` |
+| `user_info` | 用户信息 | `id`, `auth_id`（FK→auth_credential.id, UNIQUE）, `username`（display name）, `vblog_id`（VARCHAR(16) UNIQUE，vblog 路由标识，D24）, `status`, `role`, `extra`(JSON), `client_info`(JSON), `register_ip`, `created_at` |
 | `user_login_log` | 登录日志（U2f） | `id`, `user_id`（FK CASCADE）, `ip`, `ua`, `source`, `session_key`, `created_at` |
 | `user_logout_log` | 登出日志（U2f） | `id`, `user_id`（FK CASCADE）, `ip`, `ua`, `source`, `session_key`（可 NULL，best-effort）, `created_at` |
 

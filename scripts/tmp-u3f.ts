@@ -7,6 +7,7 @@ import { sql } from "drizzle-orm";
 import { db, closePool } from "../src/lib/db";
 import { authCredential, userInfo } from "../src/lib/db/schema";
 import { getRedis } from "../src/lib/auth/otp";
+import { generateVblogId } from "../src/lib/auth/vblog-id";
 
 const TS = Date.now();
 /** user_key = u3fprobe{TS}@example.com（@ 走 charcode 派生） */
@@ -34,7 +35,7 @@ async function make(): Promise<void> {
   const authId = credRes[0].id;
   const userRes = await db
     .insert(userInfo)
-    .values({ authId, username: NAME })
+    .values({ authId, username: NAME, vblogId: generateVblogId() })
     .$returningId();
   const userId = userRes[0].id;
   await getRedis().setex(`session:${SID}`, 600, String(userId));

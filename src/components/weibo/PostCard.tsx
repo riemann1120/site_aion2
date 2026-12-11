@@ -1,9 +1,19 @@
 import Link from "next/link";
-import type { FeedPost } from "@/lib/weibo/types";
+import type { FeedPost, FeedPostMention } from "@/lib/weibo/types";
 import { PostBody } from "./PostBody";
 import { PostImages } from "./PostImages";
 import { ActionBar } from "./ActionBar";
 import { PostCardFooter } from "./PostCardFooter";
+
+/** D24：提及 username → vblogId 映射（PostBody 链接 /u/<vblogId> 用）。
+ *  vblogId 空（未解析）→ 不入表（PostBody 回退纯文本，不连坏链）。 */
+function mentionVblogIds(
+  mentions: FeedPostMention[] | undefined,
+): Record<string, string> {
+  const m: Record<string, string> = {};
+  for (const x of mentions ?? []) if (x.vblogId) m[x.username] = x.vblogId;
+  return m;
+}
 
 /**
  * PostCard（RSC，V1 + V2）：feed 单条微博卡片。
@@ -100,7 +110,10 @@ export function PostCard({
 
       {/* 正文 */}
       <div className="mt-2.5">
-        <PostBody content={post.content} />
+        <PostBody
+          content={post.content}
+          mentionVblogIds={mentionVblogIds(post.mentions)}
+        />
       </div>
 
       {/* 配图 */}

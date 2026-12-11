@@ -10,14 +10,15 @@ import { Footer } from "@/components/Footer";
 import { UserProfileCard } from "@/components/weibo/UserProfileCard";
 import { FeedList, FeedSkeleton } from "@/components/weibo/FeedList";
 
-/* ── V3：个人主页（/u/<username>） ────────────────────────────
+/* ── V3：个人主页（/u/<vblogId>） ────────────────────────────
  *
+ * D24（vblog_id）：路由标识 = vblog_id（不透明串）；显示名仍 username。
  * D24：登录态在 RSC 取（getSessionUserId → viewer）；
- * getUserProfile(username, viewerId) → user + stats + isFollowing；
+ * getUserProfile(vblogId, viewerId) → user + stats + isFollowing；
  * getUserPosts(targetUserId, viewerId) → public OR own-private（S2）；
  * 关注按钮 = UserProfileCard → FollowButton（client，toggleFollowAction）；
- * follow/follower 计数 → /u/<username>/follow、/u/<username>/follower（链接，
- * 列表页 = D24 登录守卫，action 层复验）。
+ * follow/follower 计数 → /u/<vblogId>/follow、/u/<vblogId>/follower（链接，
+ * 列表页 = 登录守卫，action 层复验）。
  *
  * App Shell（R4/D19，同 /weibo）：壳静态；Nav / 内容槽各走 Suspense 流式。
  */
@@ -38,6 +39,7 @@ async function ProfileNav() {
     ? {
         id: row.id,
         username: row.username,
+        vblogId: row.vblogId,
         role: row.role as "user" | "admin",
         status: row.status as "active" | "banned",
       }
@@ -53,15 +55,15 @@ async function ContentSlot({
   params,
   searchParams,
 }: {
-  params: Promise<{ username: string }>;
+  params: Promise<{ vblogId: string }>;
   searchParams: Promise<{ cursor?: string | string[] }>;
 }) {
-  const { username } = await params;
+  const { vblogId } = await params;
   const { cursor: rawCursor } = await searchParams;
   const cursor = parseCursor(rawCursor);
   const viewerId = (await getSessionUserId()) ?? undefined;
 
-  const profile = await getUserProfile(username, viewerId);
+  const profile = await getUserProfile(vblogId, viewerId);
   if (!profile) notFound();
 
   const feed = await getUserPosts(profile.user.id, viewerId, {
@@ -76,7 +78,7 @@ async function ContentSlot({
       {/* 标题区（同 /weibo；shell 不 await params → 移入内容槽） */}
       <div className="mb-4 flex items-end justify-between">
         <h1 className="text-h3 font-semibold tracking-wide text-ink">
-          {username}
+          {profile.user.username}
         </h1>
         <Link
           href="/weibo"
@@ -141,7 +143,7 @@ export default async function ProfilePage({
   params,
   searchParams,
 }: {
-  params: Promise<{ username: string }>;
+  params: Promise<{ vblogId: string }>;
   searchParams: Promise<{ cursor?: string | string[] }>;
 }) {
   return (

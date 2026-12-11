@@ -43,6 +43,7 @@
 | 2026-12-05 | 首页设计方向（三站融合）：骨架←台服（倒计时条→Hero+大搜索→资料库分类+数量→职业→装备）；美术←aion2hub（深蓝黑底+金属金、宽字距章节标题+金色菱形、大圆角细边卡片、金色胶囊徽章、⌘K 搜索）；数据呈现←韩服（图标+数字统计行、数据版本戳、清爽分类） | 见进度记录 |
 | 2026-12-05 | 首页图片策略：从台服抓真实游戏图（Hero 背景 hero.avif + 9 职业立绘 webp + 武器图标 png）下载至 `public/images/`，仅原型演示用（用户确认无侵权顾虑） | 拳星仅有 256px 纹章素材→按"纹章卡"设计处理；韩服图尚未侦察 |
 | 2026-12-06 | 静态导出配置：`output: 'export'` 开启；`cacheComponents` / `partialPrefetching` 关闭（Next 16 中二者与静态导出不兼容，create-next-app 默认开启会导致导出阶段报错） | 构建+静态服务器实测通过；访问方式须以 `out/` 为网站根目录走 http，详见进度记录第四轮 |
+| 2026-12-11 | **vblog 路由标识 = `vblog_id`**（D24）：`user_info` 加 `vblog_id`（VARCHAR(16) UNIQUE，base64url 8 字节随机串，注册生成，永久不可变）；`/u/<vblogId>` 路由，username 回归纯显示，数字 id 不出现在 URL | 详见 `vblog_system.md` §十二 D24 + `user_system.md` §二/§四；有迁移（0002） |
 
 ## 五、待办任务
 

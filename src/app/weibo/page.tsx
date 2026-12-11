@@ -66,6 +66,7 @@ async function WeiboNav() {
     ? {
         id: row.id,
         username: row.username,
+        vblogId: row.vblogId,
         role: row.role as SessionUser["role"],
         status: row.status as SessionUser["status"],
       }

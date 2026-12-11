@@ -28,6 +28,7 @@ import {
   json,
   foreignKey,
   index,
+  unique,
 } from "drizzle-orm/mysql-core";
 
 /* ── 常量 ─────────────────────────────────────────────────── */
@@ -104,6 +105,9 @@ export const userInfo = mysqlTable(
     /** 显示名（前端展示用） */
     username: varchar("username", { length: 128 }).notNull(),
 
+    /** vblog 路由标识（不透明随机串，base64url 8 字节；注册生成，永久不可变；D24） */
+    vblogId: varchar("vblog_id", { length: 16 }).notNull(),
+
     /** 状态：active / banned（站内行为封禁，不影响登录） */
     status: varchar("status", { length: 16 })
       .default("active")
@@ -129,6 +133,8 @@ export const userInfo = mysqlTable(
   (t) => [
     /** 一对一约束 */
     index("uk_auth_id").on(t.authId),
+    /** vblog 路由标识唯一（D24） */
+    unique("uk_vblog_id").on(t.vblogId),
     /** 外键约束 */
     foreignKey({
       name: "fk_user_info_auth",
@@ -241,6 +247,8 @@ export type NewDbUserLogoutLog = typeof userLogoutLog.$inferInsert;
 export interface SessionUser {
   id: number;
   username: string;
+  /** vblog 路由标识（D24）：/u/<vblogId> 用。 */
+  vblogId: string;
   role: UserRole;
   status: UserStatus;
 }
@@ -267,7 +275,7 @@ export interface SessionUser {
  *   - 软删 = deleted_at（NULL = 未删；S3 列表过滤 IS NULL）。
  * ══════════════════════════════════════════════════════════════ */
 
-import { text, tinyint, unique } from "drizzle-orm/mysql-core";
+import { text, tinyint } from "drizzle-orm/mysql-core";
 
 /** 帖子可见性（Q3；MVP 全 public，列先备） */
 export const POST_VISIBILITIES = ["public", "private"] as const;

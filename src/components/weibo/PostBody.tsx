@@ -34,7 +34,14 @@ function segment(content: string): Segment[] {
   return segs;
 }
 
-export function PostBody({ content }: { content: string }) {
+export function PostBody({
+  content,
+  mentionVblogIds,
+}: {
+  content: string;
+  /** D24：提及 username → vblogId（链接 /u/<vblogId>）。缺省/未解析 → 纯文本。 */
+  mentionVblogIds?: Record<string, string>;
+}) {
   return (
     <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink">
       {segment(content).map((s, i) => {
@@ -53,12 +60,15 @@ export function PostBody({ content }: { content: string }) {
             </Link>
           );
         }
-        /* V3：@username → /u/<username>（USER_RE 已含 @；链接 = 去掉 @，encodeURIComponent） */
+        /* D24：@username → /u/<vblogId>（s.text = '@username' → 去 @）。
+           mentionVblogIds 有该 username → 链接；否则（未解析）纯文本，不连坏链。 */
         const username = s.text.slice(1);
+        const vblogId = mentionVblogIds?.[username];
+        if (!vblogId) return <span key={i}>{s.text}</span>;
         return (
           <Link
             key={i}
-            href={`/u/${encodeURIComponent(username)}`}
+            href={`/u/${vblogId}`}
             className="text-gold-soft underline decoration-gold/40 underline-offset-2 transition-colors hover:text-gold hover:decoration-gold"
           >
             {s.text}

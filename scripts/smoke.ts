@@ -743,7 +743,18 @@ async function main(): Promise<void> {
       );
 
       // toggle 回读：isFollowing（getUserProfile）
-      const prof1 = await getUserProfile(USERNAME_P, userId);
+      // D24：getUserProfile 收 vblogId（非 username）→ 先取两用户 vblog_id。
+      const vblogIdOf = async (uid: number): Promise<string> => {
+        const r = await db
+          .select({ vblogId: userInfo.vblogId })
+          .from(userInfo)
+          .where(eq(userInfo.id, uid))
+          .limit(1);
+        return r[0]?.vblogId ?? "";
+      };
+      const vblogIdP = await vblogIdOf(phone.userId);
+      const vblogIdE = await vblogIdOf(userId);
+      const prof1 = await getUserProfile(vblogIdP, userId);
       check(
         "getUserProfile isFollowing=true",
         prof1 !== null && prof1.isFollowing === true,
@@ -799,7 +810,7 @@ async function main(): Promise<void> {
       const p1 = await createPost({ userId, content: "s10 smoke p1", visibility: "public" });
       const p2 = await createPost({ userId, content: "s10 smoke p2", visibility: "public" });
       check("createPost s10", p1.ok && p2.ok);
-      const prof2 = await getUserProfile(USERNAME_E, userId);
+      const prof2 = await getUserProfile(vblogIdE, userId);
       check(
         "getUserProfile postCount=2",
         prof2 !== null && prof2.stats.postCount === 2,

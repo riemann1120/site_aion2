@@ -232,17 +232,17 @@ function UserMenu({ user }: { user: SessionUser }) {
           <p className="truncate px-2 pb-2 pt-1 text-sm text-ink">
             {user.username}
           </p>
-          {/* V3：我的主页（/u/<username>；UserProfileCard + 我的微博） */}
+          {/* V3：我的主页（/u/<vblogId>；UserProfileCard + 我的微博） */}
           <Link
-            href={`/u/${encodeURIComponent(user.username)}`}
+            href={`/u/${user.vblogId}`}
             onClick={() => setOpen(false)}
             className={`block rounded-lg px-2 py-1.5 text-left text-xs text-ink-dim transition-colors hover:bg-surface hover:text-ink ${btnFocus}`}
           >
             我的主页
           </Link>
-          {/* V3：我的粉丝（/u/<username>/follower） */}
+          {/* V3：我的粉丝（/u/<vblogId>/follower） */}
           <Link
-            href={`/u/${encodeURIComponent(user.username)}/follower`}
+            href={`/u/${user.vblogId}/follower`}
             onClick={() => setOpen(false)}
             className={`block rounded-lg px-2 py-1.5 text-left text-xs text-ink-dim transition-colors hover:bg-surface hover:text-ink ${btnFocus}`}
           >

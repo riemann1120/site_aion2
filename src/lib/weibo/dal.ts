@@ -178,24 +178,25 @@ export async function getPost(
 /* ── V3：getUserProfile（完整版：isFollowing + stats） ─────── */
 
 /**
- * V3 完整版个人主页（/u/<username>）：
+ * V3 完整版个人主页（/u/<vblogId>；D24）：
  * - user（user_info：id/username/avatar/bio）+ postCount（public + 未删，冗余 COUNT）；
  * - stats：vblog_user_follow_stat（follow_count/follower_count；行缺失 = 0）；
  * - isFollowing：viewer（viewerId ?? 0）→ target；自看 = false。
- * 无此用户 → null。
+ * 路由标识 = vblog_id（不透明串）；无此用户 → null。
  */
 export async function getUserProfile(
-  username: string,
+  vblogId: string,
   viewerId?: number,
 ): Promise<ProfileResult | null> {
   const uRows = await db
     .select({
       id: userInfo.id,
       username: userInfo.username,
+      vblogId: userInfo.vblogId,
       extra: userInfo.extra,
     })
     .from(userInfo)
-    .where(eq(userInfo.username, username))
+    .where(eq(userInfo.vblogId, vblogId))
     .limit(1);
   const u = uRows[0];
   if (!u) return null;
@@ -204,6 +205,7 @@ export async function getUserProfile(
   const user: UserProfile = {
     id: u.id,
     username: u.username,
+    vblogId: u.vblogId,
     avatar: extra?.avatar ? String(extra.avatar) : null,
     bio: extra?.bio ? String(extra.bio) : null,
     postCount: 0, // 下方补
@@ -508,6 +510,7 @@ export async function getFollowList(
       id: vblogUserFollow.id,
       userId: vblogUserFollow.followeeId,
       username: userInfo.username,
+      vblogId: userInfo.vblogId,
       extra: userInfo.extra,
       createdAt: vblogUserFollow.createdAt,
     })
@@ -547,6 +550,7 @@ export async function getFollowerList(
       id: vblogUserFollow.id,
       userId: vblogUserFollow.followerId,
       username: userInfo.username,
+      vblogId: userInfo.vblogId,
       extra: userInfo.extra,
       createdAt: vblogUserFollow.createdAt,
     })
@@ -572,6 +576,7 @@ export async function getFollowerList(
 function toFollowUserItem(r: {
   userId: number;
   username: string;
+  vblogId: string;
   extra: unknown;
   createdAt: Date;
 }): import("./types").FollowUserItem {
@@ -579,6 +584,7 @@ function toFollowUserItem(r: {
   return {
     userId: r.userId,
     username: r.username,
+    vblogId: r.vblogId,
     avatar: extra?.avatar ? String(extra.avatar) : null,
     bio: extra?.bio ? String(extra.bio) : null,
     createdAt: r.createdAt,
@@ -1011,13 +1017,18 @@ async function hydratePosts(
   const topicMap = new Map(topicRows.map((t) => [t.id, t]));
 
   const mentionUserIds = [...new Set(mentionRows.map((m) => m.userId))];
-  const mentionUsers = new Map<number, string>();
+  const mentionUsers = new Map<number, { username: string; vblogId: string }>();
   if (mentionUserIds.length > 0) {
     const ur = await db
-      .select({ id: userInfo.id, username: userInfo.username })
+      .select({
+        id: userInfo.id,
+        username: userInfo.username,
+        vblogId: userInfo.vblogId,
+      })
       .from(userInfo)
       .where(inArray(userInfo.id, mentionUserIds));
-    for (const u of ur) mentionUsers.set(u.id, u.username);
+    for (const u of ur)
+      mentionUsers.set(u.id, { username: u.username, vblogId: u.vblogId });
   }
 
   return rows.map((r) => {
@@ -1054,7 +1065,14 @@ async function hydratePosts(
         }),
       mentions: mentionRows
         .filter((m) => m.postId === r.id)
-        .map((m) => ({ id: m.userId, username: mentionUsers.get(m.userId) ?? "?" })),
+        .map((m) => {
+          const mu = mentionUsers.get(m.userId);
+          return {
+            id: m.userId,
+            username: mu?.username ?? "?",
+            vblogId: mu?.vblogId ?? "",
+          };
+        }),
       repost,
       latestComments: commentMap.get(r.id) ?? [],
     };
