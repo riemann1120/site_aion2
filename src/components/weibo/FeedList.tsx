@@ -14,7 +14,10 @@
  *   router.refresh()/updateTag 不回填。详情页转发行不传 prepend → 纯自管。
  */
 import { forwardRef, useImperativeHandle, useState, type Ref } from "react";
-import { loadMoreAction } from "@/app/actions/weibo";
+import {
+  loadMoreAction,
+  type LoadMoreResult,
+} from "@/app/actions/weibo";
 import type { FeedPost } from "@/lib/weibo/types";
 import { PostCard } from "./PostCard";
 
@@ -68,12 +71,17 @@ export const FeedList = forwardRef(function FeedList(
     initialNextCursor,
     viewerId,
     viewerUsername,
+    loadMore,
   }: {
     initialPosts: FeedPost[];
     initialNextCursor: number | null;
     viewerId: number | null;
     /** V2.5：viewer 用户名（乐观评论展示；未登录/未查 → null） */
     viewerUsername?: string | null;
+    /** V3：「加载更多」action（默认 loadMoreAction = 全站 feed；
+     *  个人主页传 loadMoreUserPostsAction(targetUserId, cursor)——同语义，
+     *  userId 过滤。cursor 语义：严格小于末条 id，Q2/D22）。 */
+    loadMore?: (cursor: number) => Promise<LoadMoreResult>;
   },
   ref: Ref<FeedListHandle>
 ) {
@@ -94,7 +102,7 @@ export const FeedList = forwardRef(function FeedList(
     if (nextCursor === null || loading) return;
     setLoading(true);
     setErr(null);
-    const res = await loadMoreAction(nextCursor);
+    const res = await (loadMore ?? loadMoreAction)(nextCursor);
     console.log("[weibo] load-more:", { cursor: nextCursor, res });
     if (res.ok) {
       /* 去重：action cursor+1 严格小于末条，理论上不重复；防御性按 id 过滤 */

@@ -103,6 +103,34 @@ export interface UserProfile {
   postCount: number;
 }
 
+/* ── V3：个人主页 / 关注列表载荷 ──────────────────────────── */
+
+export interface FollowUserItem {
+  userId: number;
+  username: string;
+  avatar: string | null;
+  bio: string | null;
+  createdAt: Date;
+  createdAtLabel: string;
+}
+
+export interface ProfileStats {
+  postCount: number;
+  followCount: number;
+  followerCount: number;
+}
+
+export interface ProfileResult {
+  user: UserProfile;
+  isFollowing: boolean;
+  stats: ProfileStats;
+}
+
+export interface FollowListResult {
+  users: FollowUserItem[];
+  nextCursor: number | null;
+}
+
 /* ── DAL 结果形状 ──────────────────────────────────────────── */
 
 export interface FeedResult {
@@ -146,6 +174,13 @@ export interface ToggleLikeResult {
   ok: boolean;
   liked: boolean;
   likeCount: number;
+}
+
+/** V3：关注/取关（toggle）；following = toggle 后状态（true = 已关注） */
+export interface ToggleFollowResult {
+  ok: boolean;
+  following: boolean;
+  error?: string;
 }
 
 export interface CreateRepostInput {

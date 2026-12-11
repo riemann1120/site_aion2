@@ -19,7 +19,14 @@
 import { updateTag } from "next/cache";
 import { getSessionUserId } from "@/lib/auth/session";
 import { getUserById } from "@/lib/auth/dal";
-import { getFeed, getPost } from "@/lib/weibo/dal";
+import {
+  getFeed,
+  getFollowList,
+  getFollowerList,
+  getPost,
+  getTopicPosts,
+  getUserPosts,
+} from "@/lib/weibo/dal";
 import {
   COMMENT_MAX_CHARS,
   POST_MAX_CHARS,
@@ -31,6 +38,7 @@ import {
   createComment,
   createPost,
   createRepost,
+  toggleFollow,
   toggleLike,
 } from "@/lib/weibo/dal";
 import type {
@@ -38,6 +46,8 @@ import type {
   CreatePostResult,
   CreateRepostResult,
   FeedPost,
+  FollowUserItem,
+  ToggleFollowResult,
   ToggleLikeResult,
 } from "@/lib/weibo/types";
 import { FEED_PAGE_SIZE } from "@/lib/weibo/constants";
@@ -194,6 +204,24 @@ export async function createRepostAction(
   return res;
 }
 
+/* ── V3：关注/取关 ───────────────────────────────────────── */
+
+/**
+ * 关注/取关 toggle（V3）。登录态；返回 { ok, following, error? }——
+ * UserProfileCard 乐观先行（following 翻转），失败回滚靠返回值。
+ * 自关（me === target）→ ok:false 'self'（UI 层判，不弹错）。
+ */
+export async function toggleFollowAction(
+  followeeId: number,
+): Promise<ToggleFollowResult> {
+  const userId = await getSessionUserId();
+  if (userId === null) return { ok: false, following: false, error: "auth" };
+
+  const res = await toggleFollow(userId, followeeId);
+  if (res.ok) updateTag("vblog-feed");
+  return res;
+}
+
 /* ── V2.5b：feed 追加式「加载更多」 ───────────────────────── */
 
 export type LoadMoreResult =
@@ -217,6 +245,77 @@ export async function loadMoreAction(
     limit: FEED_PAGE_SIZE,
   });
   const viewerRow = userId ? await getUserById(userId) : null;
+  return {
+    ok: true,
+    posts,
+    nextCursor,
+    viewerUsername: viewerRow?.username ?? null,
+  };
+}
+
+/* ── V3：话题页「加载更多」 ───────────────────────────────── */
+
+/**
+ * 话题页「加载更多」（V3，追加式；同 loadMoreUserPostsAction）：
+ * getTopicPosts(topicId, viewerId, cursor) → 下一页（topicId 过滤，S2/S3）。
+ * topicId = 话题 id（/topic/<slug> 的 topic；页面槽 RSC 取，下发）。
+ */
+export async function loadMoreTopicPostsAction(
+  topicId: number,
+  cursor: number,
+): Promise<LoadMoreResult> {
+  const viewerId = (await getSessionUserId()) ?? undefined;
+  const { posts, nextCursor } = await getTopicPosts(topicId, viewerId, {
+    cursor,
+    limit: FEED_PAGE_SIZE,
+  });
+  const viewerRow = viewerId ? await getUserById(viewerId) : null;
+  return {
+    ok: true,
+    posts,
+    nextCursor,
+    viewerUsername: viewerRow?.username ?? null,
+  };
+}
+
+/* ── V3：关注/粉丝列表「加载更多」 ────────────────────────── */
+
+/**
+ * follow/follower 列表「加载更多」（V3，追加式）：
+ * kind=follow → getFollowList(ownerUserId, cursor)；kind=follower → getFollowerList。
+ * ownerUserId = 列表 owner（/u/<username> 的 userId；页面槽 RSC 取，下发）。
+ */
+export type LoadMoreFollowResult =
+  | { ok: true; users: FollowUserItem[]; nextCursor: number | null }
+  | { ok: false; message: string };
+
+export async function loadMoreFollowAction(
+  kind: "follow" | "follower",
+  ownerUserId: number,
+  cursor: number,
+): Promise<LoadMoreFollowResult> {
+  const list =
+    kind === "follow"
+      ? await getFollowList(ownerUserId, { cursor, limit: FEED_PAGE_SIZE })
+      : await getFollowerList(ownerUserId, { cursor, limit: FEED_PAGE_SIZE });
+  return { ok: true, users: list.users, nextCursor: list.nextCursor };
+}
+
+/**
+ * 个人主页「加载更多」（V3，追加式；同 loadMoreAction）：
+ * getUserPosts(targetUserId, viewerId, cursor) → 下一页（userId 过滤，S2/S3）。
+ * targetUserId = 页面 owner（/u/<username>）；viewerId = 当前登录（D24 RSC 取）。
+ */
+export async function loadMoreUserPostsAction(
+  targetUserId: number,
+  cursor: number,
+): Promise<LoadMoreResult> {
+  const viewerId = (await getSessionUserId()) ?? undefined;
+  const { posts, nextCursor } = await getUserPosts(targetUserId, viewerId, {
+    cursor,
+    limit: FEED_PAGE_SIZE,
+  });
+  const viewerRow = viewerId ? await getUserById(viewerId) : null;
   return {
     ok: true,
     posts,

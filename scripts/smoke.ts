@@ -15,6 +15,7 @@
  *   S7 微博系统 V0（vblog_system.md §八） — getFeed/getPost：软删过滤、Q2 游标、S2 可见性、likedByMe、FK 级联
  *   S8 微博 V1（vblog_system.md §八） — createPost：@提及/#话题解析落库、topic post_count、超限拒、FK 级联
  *   S9 微博 V2（vblog_system.md §八） — toggleLike/createComment/createRepost：计数 ±1、toggle 回读、转发行自引用、错误路径
+ *   S10 微博 V3（vblog_system.md §八） — toggleFollow/getUserProfile/getUserPosts/getFollowList/getFollowerList/getTopicBySlug/getTopicPosts
  *   清理         — 删所建行（FK 级联零残留，含日志表）/ del Redis 键 / 关闭连接池
  *
  * 退出码：0 = 全绿；1 = 任一 check 红。
@@ -33,6 +34,8 @@ import {
   vblogPost,
   vblogPostLike,
   vblogTopic,
+  vblogUserFollow,
+  vblogUserFollowStat,
 } from "../src/lib/db/schema";
 import { CST_OFFSET_MS, nowCst } from "../src/lib/db/time";
 import { hashPassword, verifyPassword } from "../src/lib/auth/password";
@@ -52,10 +55,18 @@ import {
   createRepost,
   getComments,
   getFeed,
+  getFollowList,
+  getFollowerList,
   getPost,
   getReposts,
+  getTopicBySlug,
+  getTopicPosts,
+  getUserPosts,
+  getUserProfile,
+  toggleFollow,
   toggleLike,
 } from "../src/lib/weibo/dal";
+import { topicSlug } from "../src/lib/weibo/parse";
 import {
   usernameFromEmail,
   usernameFromPhone,
@@ -695,6 +706,174 @@ async function main(): Promise<void> {
         .from(vblogPost)
         .where(inArray(vblogPost.id, [baseId, repostId]));
       check("S9 微博行清零", Number(s9Left[0]?.n ?? -1) === 0);
+    }
+
+    /* ── S10 微博 V3（vblog_system.md §八） — 关注/主页/列表 ── */
+    header("S10 微博 V3 — 关注 toggle/个人主页/关注列表/话题");
+    {
+      // ── toggleFollow：userId → phone.userId（关注）──
+      const f1 = await toggleFollow(userId, phone.userId);
+      check(
+        "toggleFollow 关注",
+        f1.ok && f1.following === true,
+        `ok=${f1.ok} following=${f1.following} err=${f1.error ?? ""}`,
+      );
+
+      // stat 回读：vblog_user_follow_stat（followerId=userId → followCount=1；
+      // followeeId=phone.userId → followerCount=1）
+      const statF = await db
+        .select({ followCount: vblogUserFollowStat.followCount })
+        .from(vblogUserFollowStat)
+        .where(eq(vblogUserFollowStat.userId, userId))
+        .limit(1);
+      const statP = await db
+        .select({ followerCount: vblogUserFollowStat.followerCount })
+        .from(vblogUserFollowStat)
+        .where(eq(vblogUserFollowStat.userId, phone.userId))
+        .limit(1);
+      check(
+        "toggleFollow stat（followCount=1）",
+        Number(statF[0]?.followCount ?? -1) === 1,
+        `n=${statF[0]?.followCount ?? "missing"}`,
+      );
+      check(
+        "toggleFollow stat（followerCount=1）",
+        Number(statP[0]?.followerCount ?? -1) === 1,
+        `n=${statP[0]?.followerCount ?? "missing"}`,
+      );
+
+      // toggle 回读：isFollowing（getUserProfile）
+      const prof1 = await getUserProfile(USERNAME_P, userId);
+      check(
+        "getUserProfile isFollowing=true",
+        prof1 !== null && prof1.isFollowing === true,
+        prof1 ? `isF=${prof1.isFollowing}` : "null",
+      );
+
+      // ── toggleFollow 取关：再 toggle → following=false；stat 回 0 ──
+      const f2 = await toggleFollow(userId, phone.userId);
+      check(
+        "toggleFollow 取关",
+        f2.ok && f2.following === false,
+        `ok=${f2.ok} following=${f2.following}`,
+      );
+      const statF2 = await db
+        .select({ followCount: vblogUserFollowStat.followCount })
+        .from(vblogUserFollowStat)
+        .where(eq(vblogUserFollowStat.userId, userId))
+        .limit(1);
+      check(
+        "toggleFollow stat 取关（followCount=0）",
+        Number(statF2[0]?.followCount ?? -1) === 0,
+        `n=${statF2[0]?.followCount ?? "missing"}`,
+      );
+
+      // ── toggleFollow 自关：me === target → ok:false 'self' ──
+      const fSelf = await toggleFollow(userId, userId);
+      check(
+        "toggleFollow 自关拒（self）",
+        fSelf.ok === false && fSelf.error === "self",
+        `ok=${fSelf.ok} err=${fSelf.error ?? ""}`,
+      );
+
+      // ── getFollowList / getFollowerList：重新关注 → 列表回读 ──
+      await toggleFollow(userId, phone.userId); // userId 关注 phone.userId
+      await toggleFollow(phone.userId, userId); // phone.userId 关注 userId
+      const followList = await getFollowList(userId, { limit: 10 });
+      check(
+        "getFollowList（我关注的人）",
+        followList.users.length === 1 &&
+          followList.users[0]?.username === USERNAME_P,
+        `n=${followList.users.length} u=${followList.users[0]?.username ?? "?"}`,
+      );
+      const followerList = await getFollowerList(userId, { limit: 10 });
+      check(
+        "getFollowerList（关注我的人）",
+        followerList.users.length === 1 &&
+          followerList.users[0]?.username === USERNAME_P,
+        `n=${followerList.users.length} u=${followerList.users[0]?.username ?? "?"}`,
+      );
+
+      // ── getUserProfile：postCount + stats ──
+      // userId 发 2 条 public 帖（S7/S8 已清，S10 新建）
+      const p1 = await createPost({ userId, content: "s10 smoke p1", visibility: "public" });
+      const p2 = await createPost({ userId, content: "s10 smoke p2", visibility: "public" });
+      check("createPost s10", p1.ok && p2.ok);
+      const prof2 = await getUserProfile(USERNAME_E, userId);
+      check(
+        "getUserProfile postCount=2",
+        prof2 !== null && prof2.stats.postCount === 2,
+        prof2 ? `n=${prof2.stats.postCount}` : "null",
+      );
+      check(
+        "getUserProfile stats（follow/follower=1）",
+        prof2 !== null &&
+          prof2.stats.followCount === 1 &&
+          prof2.stats.followerCount === 1,
+        prof2
+          ? `f=${prof2.stats.followCount} fl=${prof2.stats.followerCount}`
+          : "null",
+      );
+
+      // ── getUserPosts：个人主页列表（public；S2 own-private）──
+      const myPosts = await getUserPosts(userId, userId, { limit: 10 });
+      check(
+        "getUserPosts（个人主页，public）",
+        myPosts.posts.length === 2 &&
+          myPosts.posts.every((p) => p.content.startsWith("s10 smoke")),
+        `n=${myPosts.posts.length}`,
+      );
+      const otherPosts = await getUserPosts(userId, phone.userId, { limit: 10 });
+      check(
+        "getUserPosts（他用户视角，public）",
+        otherPosts.posts.length === 2,
+        `n=${otherPosts.posts.length}`,
+      );
+
+      // ── getTopicBySlug / getTopicPosts：话题页 ──
+      // 先建一条带话题的帖（topic 行由 createPost upsert 建），再查 head。
+      const topicPost = await createPost({
+        userId,
+        content: "s10 topic smoke #永恒之塔2攻略#",
+        visibility: "public",
+      });
+      check("createPost topic", topicPost.ok === true);
+      const topicSlugE = topicSlug("永恒之塔2攻略");
+      const topicHead = await getTopicBySlug(topicSlugE);
+      check(
+        "getTopicBySlug（话题头）",
+        topicHead !== null && topicHead.name === "#永恒之塔2攻略#",
+        topicHead ? `name=${topicHead.name} n=${topicHead.postCount}` : "null",
+      );
+      const topicPosts = await getTopicPosts(topicHead?.id ?? -1, userId, {
+        limit: 10,
+      });
+      check(
+        "getTopicPosts（话题帖列表）",
+        topicPosts.posts.some((p) => p.content === "s10 topic smoke #永恒之塔2攻略#"),
+        `n=${topicPosts.posts.length}`,
+      );
+
+      // ── 清理：S10 行（帖 + follow + stat + topic；topic 行防泄漏到下一轮 S8）──
+      await db.delete(vblogPost).where(
+        inArray(vblogPost.id, [
+          p1.ok ? p1.id : -1,
+          p2.ok ? p2.id : -1,
+          topicPost.ok ? topicPost.id : -1,
+        ]),
+      );
+      await db.delete(vblogUserFollow).where(eq(vblogUserFollow.followerId, userId));
+      await db.delete(vblogUserFollow).where(eq(vblogUserFollow.followerId, phone.userId));
+      await db.delete(vblogUserFollowStat).where(eq(vblogUserFollowStat.userId, userId));
+      await db.delete(vblogUserFollowStat).where(eq(vblogUserFollowStat.userId, phone.userId));
+      // topic 行（#永恒之塔2攻略#）：S8 清理只删「count===1」的行，S10 的 topicPost 建后
+      // post_count=1 但 S8 不再跑 → 防泄漏，S10 收尾直接删该 topic 行。
+      await db.delete(vblogTopic).where(eq(vblogTopic.name, "#永恒之塔2攻略#"));
+      const s10Left = await db
+        .select({ n: count() })
+        .from(vblogPost)
+        .where(inArray(vblogPost.id, [p1.ok ? p1.id : -1, p2.ok ? p2.id : -1, topicPost.ok ? topicPost.id : -1]));
+      check("S10 微博行清零", Number(s10Left[0]?.n ?? -1) === 0);
     }
 
     /* ── 清理 · 零残留 ───────────────────────────────────── */

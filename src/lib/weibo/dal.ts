@@ -17,6 +17,14 @@
  * getComments     — 评论列表（软删过滤；游标 id ASC）+ hydrate username/avatar
  * getReposts      — 某原博的转发行（idx_post_repost_of；id DESC）
  *
+ * ── V3（关注 + 个人主页；vblog_system.md §5.2） ──
+ * toggleFollow    — 关注/取关（vblog_user_follow UNIQUE + vblog_user_follow_stat 计数；
+ *                   ER_DUP_ENTRY 幂等，同 toggleLike）
+ * getUserProfile  — V3 完整版（isFollowing + stats{postCount,followCount,followerCount}）
+ * getUserPosts    — 某用户微博（public OR own-private；游标 id DESC；个人主页列表）
+ * getFollowList   — 我关注的人（followerId=me，idx_follow_follower；id DESC）
+ * getFollowerList — 关注我的人（followeeId=me，idx_follow_followee；id DESC）
+ *
  * ── 约定（同用户系统） ──
  *   - id = int unsigned；时间列 datetime(3) = UTC+8 墙钟（lib/db/time.ts；展示 fmtCst）
  *   - S3 软删过滤 deleted_at IS NULL；S2 可见性；S8 计数写时 ±1（GREATEST 防负）
@@ -24,7 +32,7 @@
 
 "use server";
 
-import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { db } from "../db";
 import { fmtCst } from "../db/time";
 import {
@@ -36,6 +44,8 @@ import {
   vblogPostLike,
   vblogPostTopic,
   vblogTopic,
+  vblogUserFollow,
+  vblogUserFollowStat,
   type PostVisibility,
 } from "../db/schema";
 import {
@@ -57,21 +67,28 @@ import type {
   FeedComment,
   FeedPost,
   FeedResult,
+  FollowListResult,
   PostRow,
+  ProfileResult,
   RepostsResult,
+  ToggleFollowResult,
   ToggleLikeResult,
   UserProfile,
 } from "./types";
 
-/* ── V0/V1：getFeed（全站 public 流；follow 留 V3） ─────────── */
+/* ── V0/V1：getFeed（全站 public 流；V3 follow UNION） ─────── */
 
 /**
- * 全站 feed（V1c：可见性 = 唯一门槛）。
- * - viewer = 0（匿名）→ 只看 public；
- * - viewer > 0 → public + 自己的 private（S2：public OR own-private）；
- * - 软删过滤（S3）；游标 = id <= cursor（id DESC，Q2；cursor = 上页末条 id，含本条）。
+ * Feed（V1c：可见性 = 唯一门槛；V3：follow UNION，D11）。
+ * - viewer = 0（匿名）→ 全站 public；
+ * - viewer > 0 → public + own-private（S2）；V3 follow：关注的人的帖也进 feed
+ *   （follow UNION：vblog_user_follow.followee_id = viewer）；
+ * - 软删过滤（S3）；游标 = id < cursor（id DESC，Q2；cursor = 上页末条 id，不含本条）；
  * - hydrate：作者 + my-interaction（likedByMe/repostedByMe/commentedByMe，§7.3）
  *   + repost 原博（V2：repostOfId 时 hydrate 原博卡片）。
+ *
+ * V3 follow UNION：OR(userId IN followees) —— followee 的 public/private 都可见
+ * （关注 = 订阅其全部可见帖；private 仅作者本人，followee 视角 natural）。
  */
 export async function getFeed(opts: {
   userId?: number;
@@ -81,12 +98,30 @@ export async function getFeed(opts: {
   const viewer = opts.userId ?? 0;
   const limit = Math.min(Math.max(opts.limit ?? FEED_PAGE_SIZE, 1), 50);
 
+  /* V3 feed 语义（vblog_system.md §7.1 + V1c「可见性 = 唯一门槛，全站 public 流；follow 留 V3」）：
+   *   帖可见 = public（全站流） OR own-private（作者本人） OR author ∈ followed（关注者的私帖进 feed，D10「仅粉丝可见」）。
+   * V1c 全站 public 流不动（S7「全站流他用户可见」断言保持）；follow UNION 只拓宽 private 可见性。
+   * viewer=0（匿名）→ 只 public。 */
+  const followedCond =
+    viewer > 0
+      ? sql`${vblogPost.userId} IN (
+          SELECT ${vblogUserFollow.followeeId} FROM ${vblogUserFollow}
+          WHERE ${vblogUserFollow.followerId} = ${viewer}
+        )`
+      : undefined;
+
   const visibilityGate =
     viewer > 0
-      ? or(
-          eq(vblogPost.visibility, "public"),
-          and(eq(vblogPost.visibility, "private"), eq(vblogPost.userId, viewer)),
-        )
+      ? followedCond
+        ? or(
+            eq(vblogPost.visibility, "public"),
+            and(eq(vblogPost.visibility, "private"), eq(vblogPost.userId, viewer)),
+            followedCond,
+          )
+        : or(
+            eq(vblogPost.visibility, "public"),
+            and(eq(vblogPost.visibility, "private"), eq(vblogPost.userId, viewer)),
+          )
       : eq(vblogPost.visibility, "public");
 
   const cursorCond =
@@ -140,25 +175,414 @@ export async function getPost(
   return posts[0] ?? null;
 }
 
-/* ── V0：getUserProfile（骨架，V3） ────────────────────────── */
+/* ── V3：getUserProfile（完整版：isFollowing + stats） ─────── */
 
+/**
+ * V3 完整版个人主页（/u/<username>）：
+ * - user（user_info：id/username/avatar/bio）+ postCount（public + 未删，冗余 COUNT）；
+ * - stats：vblog_user_follow_stat（follow_count/follower_count；行缺失 = 0）；
+ * - isFollowing：viewer（viewerId ?? 0）→ target；自看 = false。
+ * 无此用户 → null。
+ */
 export async function getUserProfile(
   username: string,
-): Promise<UserProfile | null> {
-  const rows = await db
-    .select()
+  viewerId?: number,
+): Promise<ProfileResult | null> {
+  const uRows = await db
+    .select({
+      id: userInfo.id,
+      username: userInfo.username,
+      extra: userInfo.extra,
+    })
     .from(userInfo)
     .where(eq(userInfo.username, username))
     .limit(1);
-  const u = rows[0];
+  const u = uRows[0];
   if (!u) return null;
+
   const extra = u.extra as Record<string, unknown> | null;
-  return {
+  const user: UserProfile = {
     id: u.id,
     username: u.username,
     avatar: extra?.avatar ? String(extra.avatar) : null,
     bio: extra?.bio ? String(extra.bio) : null,
-    postCount: 0,
+    postCount: 0, // 下方补
+  };
+
+  /* postCount：public + 未删（COUNT；S2 可见性 = 主页只展示 public） */
+  const [pc] = await db
+    .select({ n: sql<number>`COUNT(*)` })
+    .from(vblogPost)
+    .where(
+      and(
+        eq(vblogPost.userId, u.id),
+        eq(vblogPost.visibility, "public"),
+        isNull(vblogPost.deletedAt),
+      ),
+    );
+  user.postCount = Number(pc?.n ?? 0);
+
+  /* stats：vblog_user_follow_stat（行缺失 = 0） */
+  const [stat] = await db
+    .select({
+      followCount: vblogUserFollowStat.followCount,
+      followerCount: vblogUserFollowStat.followerCount,
+    })
+    .from(vblogUserFollowStat)
+    .where(eq(vblogUserFollowStat.userId, u.id))
+    .limit(1);
+
+  /* isFollowing：viewer → target（自看 = false） */
+  const v = viewerId ?? 0;
+  let isFollowing = false;
+  if (v > 0 && v !== u.id) {
+    const [f] = await db
+      .select({ id: vblogUserFollow.id })
+      .from(vblogUserFollow)
+      .where(
+        and(
+          eq(vblogUserFollow.followerId, v),
+          eq(vblogUserFollow.followeeId, u.id),
+        ),
+      )
+      .limit(1);
+    isFollowing = !!f;
+  }
+
+  return {
+    user,
+    isFollowing,
+    stats: {
+      postCount: user.postCount,
+      followCount: stat?.followCount ?? 0,
+      followerCount: stat?.followerCount ?? 0,
+    },
+  };
+}
+
+/* ── V3：getUserPosts（个人主页微博列表） ─────────────────── */
+
+/**
+ * 某用户的微博（个人主页列表）：public OR own-private（S2：自己看得到 private）；
+ * 软删过滤（S3）；游标 id < cursor（id DESC，Q2）；hydrate 同 getFeed。
+ * viewer = viewerId ?? 0（未登录只看 public）。
+ */
+export async function getUserPosts(
+  targetUserId: number,
+  viewerId?: number,
+  opts?: { cursor?: number; limit?: number },
+): Promise<FeedResult> {
+  const viewer = viewerId ?? 0;
+  const limit = Math.min(Math.max(opts?.limit ?? FEED_PAGE_SIZE, 1), 50);
+
+  const visibilityGate =
+    viewer > 0
+      ? or(
+          eq(vblogPost.visibility, "public"),
+          and(
+            eq(vblogPost.visibility, "private"),
+            eq(vblogPost.userId, targetUserId),
+          ),
+        )
+      : eq(vblogPost.visibility, "public");
+
+  const cursorCond =
+    opts?.cursor !== undefined ? lt(vblogPost.id, opts.cursor) : undefined;
+
+  const rows = await db
+    .select()
+    .from(vblogPost)
+    .where(
+      and(
+        eq(vblogPost.userId, targetUserId),
+        isNull(vblogPost.deletedAt),
+        visibilityGate,
+        ...(cursorCond ? [cursorCond] : []),
+      ),
+    )
+    .orderBy(desc(vblogPost.id))
+    .limit(limit + 1);
+
+  const hasMore = rows.length > limit;
+  const page = hasMore ? rows.slice(0, limit) : rows;
+  const nextCursor = hasMore && page.length > 0 ? page[page.length - 1].id : null;
+
+  const posts = await hydratePosts(page, viewer);
+  return { posts, nextCursor };
+}
+
+/* ── V3：话题页（/topic/<slug>） ───────────────────────────── */
+
+/**
+ * 话题头（/topic/<slug>）：slug = encodeURIComponent(name)（uk_topic_slug）；
+ * 无此话题 → null（话题未建 = 无帖）。
+ */
+export async function getTopicBySlug(
+  slug: string,
+): Promise<{ id: number; name: string; slug: string; postCount: number } | null> {
+  const rows = await db
+    .select({
+      id: vblogTopic.id,
+      name: vblogTopic.name,
+      slug: vblogTopic.slug,
+      postCount: vblogTopic.postCount,
+    })
+    .from(vblogTopic)
+    .where(eq(vblogTopic.slug, slug))
+    .limit(1);
+  const t = rows[0];
+  if (!t) return null;
+  return { id: t.id, name: t.name, slug: t.slug, postCount: Number(t.postCount) };
+}
+
+/**
+ * 话题帖列表（/topic/<slug>）：vblog_post_topic（topicId）→ vblog_post，
+ * public OR own-private（S2：自己看得到 private）；软删过滤（S3）；
+ * 游标 id < cursor（id DESC，Q2）；hydrate 同 getFeed（withComments）。
+ * viewer = viewerId ?? 0（未登录只看 public）。
+ */
+export async function getTopicPosts(
+  topicId: number,
+  viewerId?: number,
+  opts?: { cursor?: number; limit?: number },
+): Promise<FeedResult> {
+  const viewer = viewerId ?? 0;
+  const limit = Math.min(Math.max(opts?.limit ?? FEED_PAGE_SIZE, 1), 50);
+
+  const visibilityGate =
+    viewer > 0
+      ? or(
+          eq(vblogPost.visibility, "public"),
+          and(
+            eq(vblogPost.visibility, "private"),
+            eq(vblogPost.userId, viewer),
+          ),
+        )
+      : eq(vblogPost.visibility, "public");
+
+  const cursorCond =
+    opts?.cursor !== undefined ? lt(vblogPost.id, opts.cursor) : undefined;
+
+  /* topicId → postId（vblog_post_topic；UNIQUE uk_post_topic） */
+  const ptRows = await db
+    .select({ postId: vblogPostTopic.postId })
+    .from(vblogPostTopic)
+    .where(eq(vblogPostTopic.topicId, topicId));
+  const postIds = ptRows.map((r) => r.postId);
+
+  if (postIds.length === 0) return { posts: [], nextCursor: null };
+
+  const rows = await db
+    .select()
+    .from(vblogPost)
+    .where(
+      and(
+        inArray(vblogPost.id, postIds),
+        isNull(vblogPost.deletedAt),
+        visibilityGate,
+        ...(cursorCond ? [cursorCond] : []),
+      ),
+    )
+    .orderBy(desc(vblogPost.id))
+    .limit(limit + 1);
+
+  const hasMore = rows.length > limit;
+  const page = hasMore ? rows.slice(0, limit) : rows;
+  const nextCursor = hasMore && page.length > 0 ? page[page.length - 1].id : null;
+
+  const posts = await hydratePosts(page, viewer, { withComments: true });
+  return { posts, nextCursor };
+}
+
+/* ── V3：toggleFollow（关注/取关；stat 计数） ──────────────── */
+
+/**
+ * 关注/取关 toggle（vblog_user_follow UNIQUE follower+followee）：
+ * - 未关 → INSERT（ER_DUP_ENTRY 幂等，视为已关注）+ stat follow_count+1（follower）
+ *   / follower_count+1（followee）；
+ * - 已关 → DELETE + stat follow_count-1（follower）/ follower_count-1（followee）
+ *   （GREATEST 防负，同 toggleLike）；
+ * - stat 行缺失 → INSERT ... ON DUPLICATE KEY UPDATE（首关即建，Q2）。
+ * - 自关（me === target）→ ok:false 'self'（UI 层判）。
+ * - 主用户不存在（FK 拒）→ ok:false。
+ */
+export async function toggleFollow(
+  followerId: number,
+  followeeId: number,
+): Promise<ToggleFollowResult> {
+  if (followerId === followeeId) {
+    return { ok: false, following: false, error: "self" };
+  }
+
+  const existing = await db
+    .select({ id: vblogUserFollow.id })
+    .from(vblogUserFollow)
+    .where(
+      and(
+        eq(vblogUserFollow.followerId, followerId),
+        eq(vblogUserFollow.followeeId, followeeId),
+      ),
+    )
+    .limit(1);
+
+  if (existing[0]) {
+    // 取关
+    await db
+      .delete(vblogUserFollow)
+      .where(
+        and(
+          eq(vblogUserFollow.followerId, followerId),
+          eq(vblogUserFollow.followeeId, followeeId),
+        ),
+      );
+    await bumpFollowStat(followerId, "followCount", -1);
+    await bumpFollowStat(followeeId, "followerCount", -1);
+    return { ok: true, following: false };
+  }
+
+  try {
+    await db.insert(vblogUserFollow).values({ followerId, followeeId });
+  } catch (e) {
+    let code = "";
+    let cur: unknown = e;
+    for (let d = 0; cur && d < 5; d += 1) {
+      const c = cur as { code?: string; cause?: unknown };
+      if (typeof c.code === "string") code = c.code;
+      cur = c.cause;
+    }
+    if (code !== "ER_DUP_ENTRY") throw e;
+    // 并发已关（uk_follow 挡下）→ 计数不补（同 toggleLike）
+    return { ok: true, following: true };
+  }
+
+  await bumpFollowStat(followerId, "followCount", +1);
+  await bumpFollowStat(followeeId, "followerCount", +1);
+  return { ok: true, following: true };
+}
+
+/**
+ * stat 行 bump（Q2：vblog_user_follow_stat；行缺失 = INSERT ... ON DUPLICATE
+ * KEY UPDATE，首关即建）。delta = ±1；GREATEST 防负（unsigned 列，防下溢）。
+ */
+async function bumpFollowStat(
+  userId: number,
+  col: "followCount" | "followerCount",
+  delta: 1 | -1,
+): Promise<void> {
+  const colSql =
+    col === "followCount"
+      ? vblogUserFollowStat.followCount
+      : vblogUserFollowStat.followerCount;
+  const colName = col === "followCount" ? "follow_count" : "follower_count";
+  // GREATEST(col ± 1, 0)：delta = ±1；GREATEST 防负（unsigned 列，防下溢）。
+  // sign 走 sql.raw（drizzle execute 的 ${} 一律成 bind 参数，operator 位置须 raw）。
+  const sign = delta > 0 ? "+" : "-";
+  await db.execute(sql`
+    INSERT INTO ${vblogUserFollowStat} (user_id, ${sql.raw(colName)})
+    VALUES (${userId}, 1)
+    ON DUPLICATE KEY UPDATE
+      ${sql.raw(colName)} =
+        GREATEST(${sql.raw(colName)} ${sql.raw(sign)} 1, 0)
+  `);
+  // colSql 引用防 unused（drizzle 列对象；execute 用 raw，列名从 schema 派生）
+  void colSql;
+}
+
+/* ── V3：getFollowList / getFollowerList（登录守卫；游标 id DESC） ── */
+
+/**
+ * 我关注的人（/u/<username>/follow；D24 登录守卫 = action 层复验，本函数纯查询）：
+ * followerId = me，join user_info（followee），idx_follow_follower；
+ * 游标 id < cursor（id DESC，Q2）；hydrate avatar/bio（extra）。
+ */
+export async function getFollowList(
+  meId: number,
+  opts?: { cursor?: number; limit?: number },
+): Promise<FollowListResult> {
+  const limit = Math.min(Math.max(opts?.limit ?? FEED_PAGE_SIZE, 1), 50);
+  const cursorCond =
+    opts?.cursor !== undefined ? lt(vblogUserFollow.id, opts.cursor) : undefined;
+
+  const rows = await db
+    .select({
+      id: vblogUserFollow.id,
+      userId: vblogUserFollow.followeeId,
+      username: userInfo.username,
+      extra: userInfo.extra,
+      createdAt: vblogUserFollow.createdAt,
+    })
+    .from(vblogUserFollow)
+    .innerJoin(userInfo, eq(userInfo.id, vblogUserFollow.followeeId))
+    .where(
+      and(
+        eq(vblogUserFollow.followerId, meId),
+        ...(cursorCond ? [cursorCond] : []),
+      ),
+    )
+    .orderBy(desc(vblogUserFollow.id))
+    .limit(limit + 1);
+
+  const hasMore = rows.length > limit;
+  const page = hasMore ? rows.slice(0, limit) : rows;
+  const nextCursor = hasMore && page.length > 0 ? page[page.length - 1].id : null;
+
+  return { users: page.map(toFollowUserItem), nextCursor };
+}
+
+/**
+ * 关注我的人（/u/<username>/follower；D24 登录守卫同上）：
+ * followeeId = me，join user_info（follower），idx_follow_followee；
+ * 游标 id < cursor（id DESC，Q2）。
+ */
+export async function getFollowerList(
+  meId: number,
+  opts?: { cursor?: number; limit?: number },
+): Promise<FollowListResult> {
+  const limit = Math.min(Math.max(opts?.limit ?? FEED_PAGE_SIZE, 1), 50);
+  const cursorCond =
+    opts?.cursor !== undefined ? lt(vblogUserFollow.id, opts.cursor) : undefined;
+
+  const rows = await db
+    .select({
+      id: vblogUserFollow.id,
+      userId: vblogUserFollow.followerId,
+      username: userInfo.username,
+      extra: userInfo.extra,
+      createdAt: vblogUserFollow.createdAt,
+    })
+    .from(vblogUserFollow)
+    .innerJoin(userInfo, eq(userInfo.id, vblogUserFollow.followerId))
+    .where(
+      and(
+        eq(vblogUserFollow.followeeId, meId),
+        ...(cursorCond ? [cursorCond] : []),
+      ),
+    )
+    .orderBy(desc(vblogUserFollow.id))
+    .limit(limit + 1);
+
+  const hasMore = rows.length > limit;
+  const page = hasMore ? rows.slice(0, limit) : rows;
+  const nextCursor = hasMore && page.length > 0 ? page[page.length - 1].id : null;
+
+  return { users: page.map(toFollowUserItem), nextCursor };
+}
+
+/** follow 行 → FollowUserItem（avatar/bio = extra；游标分页用） */
+function toFollowUserItem(r: {
+  userId: number;
+  username: string;
+  extra: unknown;
+  createdAt: Date;
+}): import("./types").FollowUserItem {
+  const extra = r.extra as Record<string, unknown> | null;
+  return {
+    userId: r.userId,
+    username: r.username,
+    avatar: extra?.avatar ? String(extra.avatar) : null,
+    bio: extra?.bio ? String(extra.bio) : null,
+    createdAt: r.createdAt,
+    createdAtLabel: fmtCst(r.createdAt),
   };
 }
 
@@ -232,7 +656,13 @@ export async function createPost(input: CreatePostInput): Promise<CreatePostResu
     if (missing.length > 0) {
       await db
         .insert(vblogTopic)
-        .values(missing.map((n) => ({ name: n, slug: topicSlug(n) })));
+        .values(
+          missing.map((n) => ({
+            name: n,
+            /* slug = encodeURIComponent(topicName(word))；n = name（含 #）→ 去两侧 # 取裸词 */
+            slug: topicSlug(n.slice(1, -1)),
+          })),
+        );
       const fresh = await db
         .select({ id: vblogTopic.id, name: vblogTopic.name })
         .from(vblogTopic)

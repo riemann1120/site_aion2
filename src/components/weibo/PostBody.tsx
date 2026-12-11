@@ -1,11 +1,14 @@
+import Link from "next/link";
+import { topicSlug } from "@/lib/weibo/parse";
+
 /**
  * PostBody（S5：正文渲染；@提及/#话题高亮为 <span>，React 默认转义，无 innerHTML）。
  * 纯展示，无状态 → RSC 可直接用（PostCard 为 RSC 时随之下沉）。
  *
  * 规则与 parse.ts 同构：
- *   - @提及：@ + USERNAME_RE（中文/字母/数字/_/-）
- *   - #话题：#词#（词长 4–32，词内无 #）
- * V1 仅高亮；链接化（/topic/<slug>、/u/<username>）随 V3/V4。
+ *   - @提及：@ + USERNAME_RE（中文/字母/数字/_/-）→ Link /u/<username>（V3）
+ *   - #话题：#词#（词长 4–32，词内无 #）→ Link /topic/<slug>（V3；slug = topicSlug(name)）
+ * V1 仅高亮；链接化（/topic/<slug>、/u/<username>）随 V3（本文件）。
  */
 
 const TOKEN_RE = /(@[\p{L}\p{N}_-]+|#[^#{}]{4,32}#)/gu;
@@ -34,15 +37,34 @@ function segment(content: string): Segment[] {
 export function PostBody({ content }: { content: string }) {
   return (
     <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink">
-      {segment(content).map((s, i) =>
-        s.kind === "text" ? (
-          <span key={i}>{s.text}</span>
-        ) : (
-          <span key={i} className="text-gold-soft">
+      {segment(content).map((s, i) => {
+        if (s.kind === "text") return <span key={i}>{s.text}</span>;
+        if (s.kind === "topic") {
+          /* V3：#词# → /topic/<slug>（topicSlug 收裸词；s.text = '#词#' → 去两侧 #） */
+          const word = s.text.slice(1, -1);
+          const slug = topicSlug(word);
+          return (
+            <Link
+              key={i}
+              href={`/topic/${slug}`}
+              className="text-gold-soft underline decoration-gold/40 underline-offset-2 transition-colors hover:text-gold hover:decoration-gold"
+            >
+              {s.text}
+            </Link>
+          );
+        }
+        /* V3：@username → /u/<username>（USER_RE 已含 @；链接 = 去掉 @，encodeURIComponent） */
+        const username = s.text.slice(1);
+        return (
+          <Link
+            key={i}
+            href={`/u/${encodeURIComponent(username)}`}
+            className="text-gold-soft underline decoration-gold/40 underline-offset-2 transition-colors hover:text-gold hover:decoration-gold"
+          >
             {s.text}
-          </span>
-        ),
-      )}
+          </Link>
+        );
+      })}
     </p>
   );
 }
