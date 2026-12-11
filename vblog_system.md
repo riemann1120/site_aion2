@@ -576,7 +576,7 @@ SELECT post_id, 'comment' FROM vblog_comment WHERE user_id = :me AND post_id IN 
 | **V1 发布 + feed** | `Composer`（文字 + 图片上传 Q1）；`createPostAction`；`parse.ts`（@/# 解析）；`/weibo` 页（FeedList + PostCard，◐ PPR） | 发布 → feed 可见全链 | 浏览器全流程：发文字微博 → feed 出现 → 刷新持久；390/1440 vision；console `[weibo]` payload/result |
 | **V2 互动** | `toggleLikeAction` / `createCommentAction` / `repostAction`；`ActionBar`（optimistic）；`CommentList`；`/weibo/<id>` 详情页 | 转评赞闭环 + 详情页 | 点赞 toggle 计数即时；评论出现在详情页；转发显示原博卡片；390/1440 vision |
 | **V3 关注 + 个人主页** ✅ | `toggleFollowAction`；`/u/<vblogId>` 页（D24）；`/u/<vblogId>/follow` & `/follower`；`UserProfileCard`；DAL `toggleFollow`/`getFollowList`/`getFollowerList`/`getUserProfile` 完整版 | 关注闭环 + 主页 | 关注 → feed 出现其微博；粉丝列表正确；主页计数准确；登录守卫（页级「登录后可见」，proxy.ts U3 余量） |
-| **V4 话题 + 搜索 + 打磨** ◐ | `vblog_topic`/`vblog_post_topic`；`/topic/<slug>`（**已建，随 V3**）；`/search?q=`（LIKE，待）；`deletePostAction`（软删，待）；视觉/a11y 收尾（待） | V0–V4 收口 | lint/tsc/build；390/360/1440；`docs/` 截图基线；smoke 全绿 |
+| **V4 话题 + 搜索 + 打磨** ◐ | `vblog_topic`/`vblog_post_topic`；`/topic/<slug>`（**已建，随 V3**）；`/search?q=`（LIKE，**✓ 77b3bdf**；V4.1 instant=false 首访修复）；`deletePostAction`（软删，**✓ 77b3bdf**）；视觉/a11y 收尾（待） | V0–V4 收口 | lint/tsc/build；390/360/1440；`docs/` 截图基线；smoke 全绿（107✓） |
 
 > 依赖链：V0 → {V1, V2} → V3 → V4。每阶段收口提交。实施中如需细化，用小写字母编号（V1a、V1b…）。
 
