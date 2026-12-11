@@ -18,11 +18,14 @@ export function PostCardFooter({
   post,
   viewerId,
   viewerUsername,
+  onReposted,
 }: {
   post: FeedPost;
   viewerId: number | null;
   /** V2.5：viewer 用户名（乐观评论展示；未登录/未查 → null） */
   viewerUsername?: string | null;
+  /** V2.5c：转发成功 → FeedList 插到 feed 顶部（上抛自 ActionBar）。 */
+  onReposted?: (p: FeedPost) => void;
 }) {
   const initial = post.latestComments ?? [];
   const [localComments, setLocalComments] = useState<FeedComment[]>(initial);
@@ -45,6 +48,7 @@ export function PostCardFooter({
         onCommented={(c) => {
           setLocalComments((list) => [c, ...list]);
         }}
+        onReposted={onReposted}
         viewerUsername={viewerUsername}
       />
       <CommentPreview

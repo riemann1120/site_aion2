@@ -19,7 +19,7 @@
 import { updateTag } from "next/cache";
 import { getSessionUserId } from "@/lib/auth/session";
 import { getUserById } from "@/lib/auth/dal";
-import { getFeed } from "@/lib/weibo/dal";
+import { getFeed, getPost } from "@/lib/weibo/dal";
 import {
   COMMENT_MAX_CHARS,
   POST_MAX_CHARS,
@@ -180,7 +180,15 @@ export async function createRepostAction(
   }
 
   const res = await createRepost({ postId, userId, content });
-  if (res.ok) updateTag("vblog-feed");
+  if (res.ok) {
+    updateTag("vblog-feed");
+    /* V2.5c：取完整转发行（含原博摘要 repost）回客户端 → feed 顶部乐观插入，
+       免整页 refresh（FeedList 为 "use client"，posts 在本地 state，router.refresh
+       不回填 → 旧行为「转发后不更新，要刷新页面」）。新转发无评论 → latestComments
+       undefined → 裸 ActionBar（合理）。 */
+    const post = (await getPost(res.id, userId)) ?? undefined;
+    return { ok: true, id: res.id, post };
+  }
   return res;
 }
 

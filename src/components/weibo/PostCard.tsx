@@ -21,11 +21,14 @@ export function PostCard({
   post,
   viewerId,
   viewerUsername,
+  onReposted,
 }: {
   post: FeedPost;
   viewerId: number | null;
   /** V2.5：viewer 用户名（乐观评论展示；未登录/未查 → null） */
   viewerUsername?: string | null;
+  /** V2.5c：转发成功 → FeedList 插到 feed 顶部（feed 槽下发；详情页可省）。 */
+  onReposted?: (p: FeedPost) => void;
 }) {
   const initial = post.username.slice(0, 1).toUpperCase();
   const isRepost = post.repostOfId !== null && post.repost !== null;
@@ -114,9 +117,10 @@ export function PostCard({
           post={post}
           viewerId={viewerId}
           viewerUsername={viewerUsername}
+          onReposted={onReposted}
         />
       ) : (
-        <ActionBar post={post} viewerId={viewerId} />
+        <ActionBar post={post} viewerId={viewerId} onReposted={onReposted} />
       )}
     </article>
   );

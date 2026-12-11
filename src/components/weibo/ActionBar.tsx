@@ -28,6 +28,7 @@ export function ActionBar({
   post,
   viewerId,
   onCommented,
+  onReposted,
   viewerUsername,
 }: {
   post: FeedPost;
@@ -35,6 +36,9 @@ export function ActionBar({
   /** V2.5：评论提交成功 → PostCardFooter 本地 state 回填预览（feed 卡片即时见新评论）。
    *  参数 = 乐观评论对象（id 负占位；用户名 = viewer 侧展示由上层定）。 */
   onCommented?: (c: FeedComment) => void;
+  /** V2.5c：转发提交成功 → 上层把新转发行插到 feed 顶部（免整页 refresh）。
+   *  参数 = action 返回的完整 FeedPost（含原博摘要 repost）。 */
+  onReposted?: (p: FeedPost) => void;
   /** V2.5：viewer 用户名（乐观评论展示；未登录/未查 → null） */
   viewerUsername?: string | null;
 }) {
@@ -82,7 +86,13 @@ export function ActionBar({
         onCommented={onCommented}
         authorUsername={viewerUsername}
       />
-      <RepostButton postId={post.id} viewerId={viewerId} router={router} />
+      <RepostButton
+        postId={post.id}
+        viewerId={viewerId}
+        router={router}
+        onReposted={onReposted}
+        initialCount={post.counts.repost}
+      />
     </footer>
   );
 }
@@ -263,15 +273,23 @@ function RepostButton({
   postId,
   viewerId,
   router,
+  onReposted,
+  initialCount,
 }: {
   postId: number;
   viewerId: number | null;
   router: ReturnType<typeof useRouter>;
+  /** V2.5c：转发成功 → 上层插到 feed 顶部（action 返回完整 FeedPost）。 */
+  onReposted?: (p: FeedPost) => void;
+  /** V2.5c：转发计数（post.counts.repost；本地态，提交成功 +1，对称 CommentButton）。 */
+  initialCount: number;
 }) {
   const [open, setOpen] = useState(false);
   const [content, setContent] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  /* 计数本地态：提交成功 +1，不等 router.refresh 回填（防「转发了没显示」） */
+  const [count, setCount] = useState(initialCount);
 
   async function onSubmit() {
     const text = content.trim();
@@ -289,6 +307,12 @@ function RepostButton({
     if (res.ok) {
       setContent("");
       setOpen(false);
+      setCount((c) => c + 1);
+      /* V2.5c：乐观插入——action 已返回完整转发行（含原博摘要）→ 上抛给
+         FeedList 插到 feed 顶部，即时可见（免整页 refresh）。router.refresh()
+         仍调，让原博 repost_count 等权威数据在后台回填（PostCardFooter 的
+         latestComments 同步模式会随之覆盖本地乐观态）。 */
+      if (onReposted && res.post) onReposted(res.post);
       router.refresh();
     } else {
       setErr(res.message);
@@ -307,6 +331,7 @@ function RepostButton({
         className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 transition-colors hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
       >
         <IconRepost />
+        {count > 0 && <span className="tabular-nums">{count}</span>}
       </button>
       {open && (
         <div className="mt-2 w-full rounded-xl border border-line bg-surface-2/60 p-2.5">

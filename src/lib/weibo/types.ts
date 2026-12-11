@@ -155,5 +155,5 @@ export interface CreateRepostInput {
 }
 
 export type CreateRepostResult =
-  | { ok: true; id: number }
+  | { ok: true; id: number; post?: FeedPost }
   | { ok: false; message: string };

@@ -88,6 +88,24 @@ export function FeedList({
     setLoading(false);
   }
 
+  /** V2.5c：转发成功 → 新转发行插到 feed 顶部（去重按 id；免整页 refresh）。
+   *  顺带把 feed 内对应原博的 counts.repost +1（router.refresh() 对本地 state
+   *  孤岛无效——FeedList posts 在 useState，refresh 重取 RSC 不回填；故乐观同步）。
+   *  原博不在当前 feed（翻页外）时跳过，刷新页面自然对齐。 */
+  function onReposted(p: FeedPost) {
+    setPosts((prev) => {
+      let next = prev;
+      if (!prev.some((x) => x.id === p.id)) next = [p, ...next]; // 去重：已存在（重复转发/refresh 回填）则不插
+      const origId = p.repost?.id ?? null; // 被转发对象 id = feed 里要 +1 的那条（p.repost 为原博 FeedPost）
+      if (origId != null) {
+        next = next.map((x) =>
+          x.id === origId ? { ...x, counts: { ...x.counts, repost: x.counts.repost + 1 } } : x
+        );
+      }
+      return next;
+    });
+  }
+
   if (initialPosts.length === 0 && posts.length === 0) {
     return (
       <div className="rounded-2xl border border-line bg-surface/70 px-6 py-14 text-center">
@@ -107,6 +125,7 @@ export function FeedList({
           post={p}
           viewerId={viewerId}
           viewerUsername={viewerUsername}
+          onReposted={onReposted}
         />
       ))}
       {nextCursor !== null && (
