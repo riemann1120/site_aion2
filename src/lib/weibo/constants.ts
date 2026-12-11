@@ -15,6 +15,9 @@ export const FEED_PAGE_SIZE = 20;
 /** Feed 卡片内联评论预览条数（V2.5：feed 底部最新 N 条，点「共 N 条」进详情页） */
 export const FEED_COMMENT_PREVIEW = 3;
 
+/** 搜索关键词长度上限（§6.6；超长截断防滥用；LIKE %q% 无索引，q 不宜长） */
+export const SEARCH_MAX_CHARS = 50;
+
 /** 评论字数上限（vblog_comment.content varchar(1000)；V2） */
 export const COMMENT_MAX_CHARS = 1000;
 

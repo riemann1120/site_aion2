@@ -26,27 +26,31 @@ import {
   getPost,
   getTopicPosts,
   getUserPosts,
+  searchPosts,
+  searchUsers,
+  deletePost,
+  createPost,
+  createComment,
+  createRepost,
+  toggleFollow,
+  toggleLike,
 } from "@/lib/weibo/dal";
 import {
   COMMENT_MAX_CHARS,
   POST_MAX_CHARS,
   POST_MAX_IMAGES,
+  SEARCH_MAX_CHARS,
   type ImageType,
 } from "@/lib/weibo/constants";
 import type { PostVisibility } from "@/lib/db/schema";
-import {
-  createComment,
-  createPost,
-  createRepost,
-  toggleFollow,
-  toggleLike,
-} from "@/lib/weibo/dal";
 import type {
   CreateCommentResult,
   CreatePostResult,
   CreateRepostResult,
+  DeletePostResult,
   FeedPost,
   FollowUserItem,
+  SearchUserItem,
   ToggleFollowResult,
   ToggleLikeResult,
 } from "@/lib/weibo/types";
@@ -322,4 +326,94 @@ export async function loadMoreUserPostsAction(
     nextCursor,
     viewerUsername: viewerRow?.username ?? null,
   };
+}
+
+/* ── V4：软删（F11/D13） ──────────────────────────────────── */
+
+/**
+ * 软删微博（F11/D13，V4）。登录态；author-only（DAL deletePost 复验 userId）。
+ * - deleted:false = 重复删（幂等）；error 'not-author' = 非作者（UI 不显示按钮，兜底）。
+ * - updateTag("vblog-feed")：删后 feed 重渲染时 S3 软删过滤自然消失（权威回填；
+ *   feed 卡片本地 state 移除由客户端桥/FeedList remove 做，免整页刷新）。
+ */
+export async function deletePostAction(
+  postId: number,
+): Promise<DeletePostResult> {
+  const userId = await getSessionUserId();
+  if (userId === null) return { ok: false, deleted: false, error: "auth" };
+
+  const res = await deletePost(postId, userId);
+  if (res.deleted) updateTag("vblog-feed");
+  return res;
+}
+
+/* ── V4：搜索（/search?q=） ───────────────────────────────── */
+
+/**
+ * 搜索页初始/「搜索」（微博 tab）：q trim + 截断（≤SEARCH_MAX_CHARS，防滥用）→
+ * searchPosts（S2 可见性门；匿名只 public）。首屏无 cursor。
+ */
+export async function searchPostsAction(
+  q: string,
+): Promise<LoadMoreResult> {
+  const viewerId = (await getSessionUserId()) ?? undefined;
+  const query = q.trim().slice(0, SEARCH_MAX_CHARS);
+  const { posts, nextCursor } = await searchPosts(query, viewerId, {
+    limit: FEED_PAGE_SIZE,
+  });
+  const viewerRow = viewerId ? await getUserById(viewerId) : null;
+  return {
+    ok: true,
+    posts,
+    nextCursor,
+    viewerUsername: viewerRow?.username ?? null,
+  };
+}
+
+/** 搜索页「加载更多」（微博 tab；追加式，同 loadMoreAction 模式）。 */
+export async function loadMoreSearchAction(
+  q: string,
+  cursor: number,
+): Promise<LoadMoreResult> {
+  const viewerId = (await getSessionUserId()) ?? undefined;
+  const query = q.trim().slice(0, SEARCH_MAX_CHARS);
+  const { posts, nextCursor } = await searchPosts(query, viewerId, {
+    cursor,
+    limit: FEED_PAGE_SIZE,
+  });
+  const viewerRow = viewerId ? await getUserById(viewerId) : null;
+  return {
+    ok: true,
+    posts,
+    nextCursor,
+    viewerUsername: viewerRow?.username ?? null,
+  };
+}
+
+/** 搜索页「加载更多」（用户 tab；追加式）。 */
+export type LoadMoreSearchUsersResult =
+  | { ok: true; users: SearchUserItem[]; nextCursor: number | null }
+  | { ok: false; message: string };
+
+/** 搜索页初始（用户 tab）：q 同截断；首屏无 cursor。 */
+export async function searchUsersAction(
+  q: string,
+): Promise<LoadMoreSearchUsersResult> {
+  const query = q.trim().slice(0, SEARCH_MAX_CHARS);
+  const { users, nextCursor } = await searchUsers(query, {
+    limit: FEED_PAGE_SIZE,
+  });
+  return { ok: true, users, nextCursor };
+}
+
+export async function loadMoreSearchUsersAction(
+  q: string,
+  cursor: number,
+): Promise<LoadMoreSearchUsersResult> {
+  const query = q.trim().slice(0, SEARCH_MAX_CHARS);
+  const { users, nextCursor } = await searchUsers(query, {
+    cursor,
+    limit: FEED_PAGE_SIZE,
+  });
+  return { ok: true, users, nextCursor };
 }

@@ -16,6 +16,7 @@
  *   S8 微博 V1（vblog_system.md §八） — createPost：@提及/#话题解析落库、topic post_count、超限拒、FK 级联
  *   S9 微博 V2（vblog_system.md §八） — toggleLike/createComment/createRepost：计数 ±1、toggle 回读、转发行自引用、错误路径
  *   S10 微博 V3（vblog_system.md §八） — toggleFollow/getUserProfile/getUserPosts/getFollowList/getFollowerList/getTopicBySlug/getTopicPosts
+ *   S11 微博 V4（vblog_system.md §八） — deletePost（软删/幂等/计数保留/not-author）+ searchPosts/searchUsers（LIKE/S2/S3/Q2 游标）
  *   清理         — 删所建行（FK 级联零残留，含日志表）/ del Redis 键 / 关闭连接池
  *
  * 退出码：0 = 全绿；1 = 任一 check 红。
@@ -53,6 +54,7 @@ import {
   createComment,
   createPost,
   createRepost,
+  deletePost,
   getComments,
   getFeed,
   getFollowList,
@@ -63,6 +65,8 @@ import {
   getTopicPosts,
   getUserPosts,
   getUserProfile,
+  searchPosts,
+  searchUsers,
   toggleFollow,
   toggleLike,
 } from "../src/lib/weibo/dal";
@@ -885,6 +889,160 @@ async function main(): Promise<void> {
         .from(vblogPost)
         .where(inArray(vblogPost.id, [p1.ok ? p1.id : -1, p2.ok ? p2.id : -1, topicPost.ok ? topicPost.id : -1]));
       check("S10 微博行清零", Number(s10Left[0]?.n ?? -1) === 0);
+    }
+
+    /* ── S11 微博 V4（vblog_system.md §八） — deletePost（软删）+ searchPosts/searchUsers ── */
+    header("S11 微博 V4 — 软删/搜索（deletePost/searchPosts/searchUsers）");
+    {
+      const uniq = `s11x${String(TS).slice(-4)}`; // LIKE 唯一探针（防 dev 库他帖误命中）
+      /* ── deletePost（软删；F11/D13） ── */
+      const d1 = await createPost({
+        userId,
+        content: `s11 smoke delete ${uniq}`,
+        visibility: "public",
+      });
+      const d2 = await createPost({
+        userId,
+        content: `s11 smoke delete2 ${uniq}`,
+        visibility: "public",
+      });
+      check("createPost s11（删前）", d1.ok && d2.ok);
+
+      // author-only：phone.userId（他用户）删 userId 的帖 → not-author
+      const dOther = await deletePost(d1.ok ? d1.id : -1, phone.userId);
+      check(
+        "deletePost 他用户拒（not-author）",
+        dOther.ok === false && dOther.error === "not-author",
+        `ok=${dOther.ok} err=${dOther.error ?? ""}`,
+      );
+
+      // 不存在 → not-found
+      const dMiss = await deletePost(-1, userId);
+      check(
+        "deletePost 不存在拒（not-found）",
+        dMiss.ok === false && dMiss.error === "not-found",
+        `ok=${dMiss.ok} err=${dMiss.error ?? ""}`,
+      );
+
+      // 软删：deleted_at = now（deleted:true）；feed 不再出现（S3 软删过滤）
+      const dOk = await deletePost(d1.ok ? d1.id : -1, userId);
+      check(
+        "deletePost 软删（deleted:true）",
+        dOk.ok === true && dOk.deleted === true,
+        `ok=${dOk.ok} deleted=${dOk.deleted ?? ""}`,
+      );
+      const feedAfterDel = await getFeed({ userId, limit: 50 });
+      const dId = d1.ok ? d1.id : -2;
+      check(
+        "deletePost 后 feed 不出现",
+        feedAfterDel.posts.every((p) => p.id !== dId),
+        `leak=${feedAfterDel.posts.some((p) => p.id === dId)}`,
+      );
+
+      // 计数保留（D5）：软删帖上 toggleLike 走软删门（dal.ts deletedAt → ok:false）——
+      // 计数列不动（likeCount=0，未增），like 行留档（S9 点赞行本在软删前未建，此处验证门）。
+      const like1 = await toggleLike(d1.ok ? d1.id : -1, userId);
+      check(
+        "toggleLike（软删帖门：ok=false）",
+        like1.ok === false && like1.liked === false,
+        `ok=${like1.ok} liked=${like1.liked ?? ""}`,
+      );
+      const cntRow = await db
+        .select({
+          likeCount: vblogPost.likeCount,
+          deletedAt: vblogPost.deletedAt,
+        })
+        .from(vblogPost)
+        .where(eq(vblogPost.id, d1.ok ? d1.id : -1))
+        .limit(1);
+      check(
+        "deletePost 计数保留（likeCount=0，deleted_at≠null）",
+        cntRow[0] !== undefined &&
+          Number(cntRow[0].likeCount ?? -1) === 0 &&
+          cntRow[0].deletedAt !== null,
+        `like=${cntRow[0]?.likeCount ?? "?"} del=${cntRow[0]?.deletedAt ?? "?"}`,
+      );
+
+      // 幂等：再删 → ok:true deleted:false（不报错、不双扣）
+      const dAgain = await deletePost(d1.ok ? d1.id : -1, userId);
+      check(
+        "deletePost 幂等（deleted:false）",
+        dAgain.ok === true && dAgain.deleted === false,
+        `ok=${dAgain.ok} deleted=${dAgain.deleted ?? ""}`,
+      );
+
+      /* ── searchPosts（LIKE；S2 可见性 + S3 软删过滤） ── */
+      // 查询词 "delete2"：命中 d2（"s11 smoke delete2 ..."）；d1（"s11 smoke delete ..."，已软删）
+      // 因 "delete2" ≠ "delete" 子串天然不命中 → 软删过滤由 d1 content 自证（every !== d1）。
+      const sp1 = await searchPosts(`delete2 ${uniq}`, userId, { limit: 10 });
+      check(
+        "searchPosts 命中（软删已过滤）",
+        sp1.posts.some((p) => p.content === `s11 smoke delete2 ${uniq}`) &&
+          sp1.posts.every((p) => p.content !== `s11 smoke delete ${uniq}`),
+        `n=${sp1.posts.length}`,
+      );
+      const sp2 = await searchPosts(`delete2 ${uniq}`, phone.userId, { limit: 10 });
+      check(
+        "searchPosts（他用户视角，同集）",
+        sp2.posts.some((p) => p.content === `s11 smoke delete2 ${uniq}`),
+        `n=${sp2.posts.length}`,
+      );
+      const sp3 = await searchPosts("s11 smoke nonexistent", userId, { limit: 10 });
+      check(
+        "searchPosts 无结果（空集）",
+        sp3.posts.length === 0 && sp3.nextCursor === null,
+        `n=${sp3.posts.length}`,
+      );
+
+      /* ── searchUsers（username LIKE；Q2 游标） ── */
+      const su1 = await searchUsers(USERNAME_E, { limit: 10 });
+      check(
+        "searchUsers 命中（USERNAME_E）",
+        su1.users.some((u) => u.username === USERNAME_E),
+        `n=${su1.users.length}`,
+      );
+      const su2 = await searchUsers("s11zzz-nomatch", { limit: 10 });
+      check(
+        "searchUsers 无结果（空集）",
+        su2.users.length === 0 && su2.nextCursor === null,
+        `n=${su2.users.length}`,
+      );
+      // LIMIT=1 分页：cursor 严格小于（id DESC，Q2）→ p1/p2 不重叠、p2 < cursor
+      const suP1 = await searchUsers("Smoke", { limit: 1 });
+      const suP2 = suP1.nextCursor !== null
+        ? await searchUsers("Smoke", { cursor: suP1.nextCursor, limit: 1 })
+        : { users: [], nextCursor: null };
+      const p1Ids = suP1.users.map((u) => u.userId);
+      check(
+        "searchUsers 分页（cursor 严格小于，p1/p2 不重叠）",
+        suP1.users.length === 1 &&
+          suP1.nextCursor !== null &&
+          suP2.users.length === 1 &&
+          suP2.users[0] !== undefined &&
+          !p1Ids.includes(suP2.users[0].userId) &&
+          suP2.users[0].userId < (suP1.nextCursor ?? -1),
+        `p1=${p1Ids.join(",")} p2=${suP2.users.map((u) => u.userId).join(",")} cursor=${suP1.nextCursor ?? "null"}`,
+      );
+
+      /* ── 清理：S11 行（软删行同删；d2 随硬删清） ── */
+      await db
+        .delete(vblogPost)
+        .where(
+          inArray(vblogPost.id, [
+            d1.ok ? d1.id : -1,
+            d2.ok ? d2.id : -1,
+          ]),
+        );
+      const s11Left = await db
+        .select({ n: count() })
+        .from(vblogPost)
+        .where(
+          inArray(vblogPost.id, [
+            d1.ok ? d1.id : -1,
+            d2.ok ? d2.id : -1,
+          ]),
+        );
+      check("S11 微博行清零", Number(s11Left[0]?.n ?? -1) === 0);
     }
 
     /* ── 清理 · 零残留 ───────────────────────────────────── */

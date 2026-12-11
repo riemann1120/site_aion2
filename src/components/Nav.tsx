@@ -80,9 +80,10 @@ export function Nav({ user }: { user: SessionUser | null }) {
                 </span>
               </>
             )}
-            {/* 搜索（⌘K，呼应 aion2hub） */}
-            <button
-              type="button"
+            {/* 搜索（V4：→ /search?q=；微博内容 + 用户名 LIKE；⌘K 交互余量） */}
+            <Link
+              href="/search"
+              aria-label="搜索"
               className={`hidden items-center gap-2 rounded-full border border-line bg-surface/70 px-3.5 py-1.5 text-xs text-ink-dim transition-colors hover:border-gold/40 hover:text-ink sm:flex ${btnFocus}`}
             >
               <Icon name="search" className="h-3.5 w-3.5" />
@@ -90,7 +91,7 @@ export function Nav({ user }: { user: SessionUser | null }) {
               <kbd className="rounded border border-line px-1.5 py-px font-mono text-[10px] text-ink-faint">
                 ⌘K
               </kbd>
-            </button>
+            </Link>
             {user ? (
               <div className="hidden md:block">
                 <UserMenu user={user} />
@@ -113,6 +114,15 @@ export function Nav({ user }: { user: SessionUser | null }) {
                 注册
               </button>
             )}
+            {/* 移动端搜索入口（V4；桌面搜索钮 hidden sm:flex → 移动端不可见，
+                补一个图标钮，aria-label 同语义） */}
+            <Link
+              href="/search"
+              aria-label="搜索"
+              className={`rounded-full border border-line p-2 text-ink-dim transition-colors hover:border-gold/40 hover:text-ink sm:hidden ${btnFocus}`}
+            >
+              <Icon name="search" className="h-4 w-4" />
+            </Link>
             {/* 移动端菜单 */}
             <button
               type="button"

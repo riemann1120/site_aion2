@@ -4,6 +4,7 @@ import { PostBody } from "./PostBody";
 import { PostImages } from "./PostImages";
 import { ActionBar } from "./ActionBar";
 import { PostCardFooter } from "./PostCardFooter";
+import { DeleteButton } from "./DeleteButton";
 
 /** D24：提及 username → vblogId 映射（PostBody 链接 /u/<vblogId> 用）。
  *  vblogId 空（未解析）→ 不入表（PostBody 回退纯文本，不连坏链）。 */
@@ -26,12 +27,16 @@ function mentionVblogIds(
  *
  * viewerId（V2）：由页面槽（weibo/page.tsx FeedSlot）从 session 下发；
  * null = 匿名（互动钮置灰）。
+ *
+ * onDeleted（V4，F11/D13）：作者自己删帖（DeleteButton）成功 → FeedList/SearchClient
+ * 从本地列表移除该行（免整页 refresh；同 V2.5c 根因）。缺省 = 不渲染删除钮。
  */
 export function PostCard({
   post,
   viewerId,
   viewerUsername,
   onReposted,
+  onDeleted,
 }: {
   post: FeedPost;
   viewerId: number | null;
@@ -39,6 +44,8 @@ export function PostCard({
   viewerUsername?: string | null;
   /** V2.5c：转发成功 → FeedList 插到 feed 顶部（feed 槽下发；详情页可省）。 */
   onReposted?: (p: FeedPost) => void;
+  /** V4：作者删除成功 → 上层移除该行（缺省 = 无删除钮；详情页/搜索页可接）。 */
+  onDeleted?: (postId: number) => void;
 }) {
   const initial = post.username.slice(0, 1).toUpperCase();
   const isRepost = post.repostOfId !== null && post.repost !== null;
@@ -106,6 +113,10 @@ export function PostCard({
             </Link>
           </span>
         </span>
+        {/* V4（F11/D13）：作者删除钮（仅当上层接了 onDeleted 且 viewer = 作者） */}
+        {onDeleted && viewerId !== null && post.userId === viewerId && (
+          <DeleteButton postId={post.id} onDeleted={onDeleted} />
+        )}
       </header>
 
       {/* 正文 */}

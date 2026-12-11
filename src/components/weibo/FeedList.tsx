@@ -65,6 +65,8 @@ export function FeedSkeleton() {
 export interface FeedListHandle {
   /** V2.5c：父（WeiboBoard）调——把新帖插到 feed 顶部（去重按 id）。 */
   prepend: (p: FeedPost) => void;
+  /** V4：作者删除成功 → 从本地列表移除该行（免整页 refresh；UpdateTag 不回填本地 state）。 */
+  remove: (postId: number) => void;
 }
 
 export const FeedList = forwardRef(function FeedList(
@@ -100,6 +102,8 @@ export const FeedList = forwardRef(function FeedList(
   useImperativeHandle(ref, () => ({
     prepend: (p: FeedPost) =>
       setPosts((prev) => (prev.some((x) => x.id === p.id) ? prev : [p, ...prev])),
+    remove: (postId: number) =>
+      setPosts((prev) => prev.filter((x) => x.id !== postId)),
   }));
 
   async function onLoadMore() {
@@ -165,6 +169,8 @@ export const FeedList = forwardRef(function FeedList(
           viewerId={viewerId}
           viewerUsername={viewerUsername}
           onReposted={onReposted}
+          /* V4（F11/D13）：删除钮随卡片渲染（仅作者自己的帖）；成功 → 本地移除 */
+          onDeleted={(id) => setPosts((prev) => prev.filter((x) => x.id !== id))}
         />
       ))}
       {nextCursor !== null && (

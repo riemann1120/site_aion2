@@ -25,6 +25,12 @@
  * getFollowList   — 我关注的人（followerId=me，idx_follow_follower；id DESC）
  * getFollowerList — 关注我的人（followeeId=me，idx_follow_followee；id DESC）
  *
+ * ── V4（搜索 + 软删；vblog_system.md §八） ──
+ * searchPosts     — /search?q=（MVP LIKE：content LIKE %q%，S2 可见性门，游标 id DESC）
+ * searchUsers     — /search?tab=user（username LIKE %q%，id DESC 游标）
+ * deletePost      — 软删（F11/D13：deleted_at=now；计数列保留防级联；
+ *                   author-only；原博侧 repost_count-1 GREATEST 防负）
+ *
  * ── 约定（同用户系统） ──
  *   - id = int unsigned；时间列 datetime(3) = UTC+8 墙钟（lib/db/time.ts；展示 fmtCst）
  *   - S3 软删过滤 deleted_at IS NULL；S2 可见性；S8 计数写时 ±1（GREATEST 防负）
@@ -32,9 +38,19 @@
 
 "use server";
 
-import { and, asc, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNull,
+  lt,
+  or,
+  sql,
+} from "drizzle-orm";
 import { db } from "../db";
-import { fmtCst } from "../db/time";
+import { fmtCst, nowCst } from "../db/time";
 import {
   userInfo,
   vblogComment,
@@ -64,6 +80,7 @@ import type {
   CreatePostResult,
   CreateRepostInput,
   CreateRepostResult,
+  DeletePostResult,
   FeedComment,
   FeedPost,
   FeedResult,
@@ -71,6 +88,7 @@ import type {
   PostRow,
   ProfileResult,
   RepostsResult,
+  SearchUsersResult,
   ToggleFollowResult,
   ToggleLikeResult,
   UserProfile,
@@ -590,6 +608,177 @@ function toFollowUserItem(r: {
     createdAt: r.createdAt,
     createdAtLabel: fmtCst(r.createdAt),
   };
+}
+
+/* ── V4：searchPosts / searchUsers（§6.6；搜索页 LIKE） ────── */
+
+/**
+ * 搜索微博正文（/search?q=；MVP LIKE，§6.6）：
+ * content LIKE '%q%'（转义 %/_/\），AND (visibility='public' OR user_id = me)（S2），
+ * 软删过滤（S3）；游标 id < cursor（id DESC，Q2/D22 修订——严格小于，cursor = 上页末条 id）；
+ * hydrate 同 getFeed（withComments：搜索卡片带评论预览，与 feed 一致）。
+ * q trim 后空 → 空结果（调用方校验亦可）。viewer = viewerId ?? 0（匿名只 public）。
+ */
+export async function searchPosts(
+  q: string,
+  viewerId?: number,
+  opts?: { cursor?: number; limit?: number },
+): Promise<FeedResult> {
+  const viewer = viewerId ?? 0;
+  const limit = Math.min(Math.max(opts?.limit ?? FEED_PAGE_SIZE, 1), 50);
+  const query = q.trim();
+  if (!query) return { posts: [], nextCursor: null };
+
+  /* LIKE 通配转义（%/_/\）：escape 后 LIKE ... ESCAPE '\'（单字符；见 searchPosts 注）。
+     ⚠️ mysql2 execute 参数经 prepared statement，bind 值不被二次转义，转义安全。 */
+  const like = `%${query.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
+
+  /* S2 可见性门：public OR own-private（搜索不放宽 follow——MVP LIKE 规格即 S2） */
+  const visibilityGate =
+    viewer > 0
+      ? or(
+          eq(vblogPost.visibility, "public"),
+          and(
+            eq(vblogPost.visibility, "private"),
+            eq(vblogPost.userId, viewer),
+          ),
+        )
+      : eq(vblogPost.visibility, "public");
+
+  const cursorCond =
+    opts?.cursor !== undefined ? lt(vblogPost.id, opts.cursor) : undefined;
+
+  const rows = await db
+    .select()
+    .from(vblogPost)
+    .where(
+      and(
+        /* LIKE 通配转义（%/_/\）：ESCAPE 字符 = `\`（单字符）。
+           ⚠️ ESCAPE 子句用 sql.raw 拼字面量：drizzle sql 模板内 `'\\'` 会被按源码
+           文本发出 → MySQL 收到 ESCAPE '\\'（串内 `\\` = `\`，闭合）＝对；但模板
+           片段经 drizzle 参数化路径时实测发出 `ESCAPE '\'`（未闭合）→ ER_PARSE_ERROR。
+           raw 直拼规避模板转义歧义；ESCAPE 子句为常量，无注入面。 */
+        sql`${vblogPost.content} LIKE ${like} ${sql.raw("ESCAPE '\\\\'")}`,
+        isNull(vblogPost.deletedAt),
+        visibilityGate,
+        ...(cursorCond ? [cursorCond] : []),
+      ),
+    )
+    .orderBy(desc(vblogPost.id))
+    .limit(limit + 1);
+
+  const hasMore = rows.length > limit;
+  const page = hasMore ? rows.slice(0, limit) : rows;
+  const nextCursor = hasMore && page.length > 0 ? page[page.length - 1].id : null;
+
+  const posts = await hydratePosts(page, viewer, { withComments: true });
+  return { posts, nextCursor };
+}
+
+/**
+ * 搜索用户（/search?q=&tab=user；§6.6）：username LIKE '%q%'（同转义）；
+ * 游标 id < cursor（id DESC，Q2）；hydrate avatar/bio（extra）。
+ * status 不过滤（MVP：banned 用户也可被搜到，进主页可见 status；简化）。
+ */
+export async function searchUsers(
+  q: string,
+  opts?: { cursor?: number; limit?: number },
+): Promise<SearchUsersResult> {
+  const limit = Math.min(Math.max(opts?.limit ?? FEED_PAGE_SIZE, 1), 50);
+  const query = q.trim();
+  if (!query) return { users: [], nextCursor: null };
+
+  const like = `%${query.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
+  const cursorCond =
+    opts?.cursor !== undefined ? lt(userInfo.id, opts.cursor) : undefined;
+
+  const rows = await db
+    .select({
+      id: userInfo.id,
+      username: userInfo.username,
+      vblogId: userInfo.vblogId,
+      extra: userInfo.extra,
+    })
+    .from(userInfo)
+    .where(
+      and(
+        sql`${userInfo.username} LIKE ${like} ${sql.raw("ESCAPE '\\\\'")}`,
+        ...(cursorCond ? [cursorCond] : []),
+      ),
+    )
+    .orderBy(desc(userInfo.id))
+    .limit(limit + 1);
+
+  const hasMore = rows.length > limit;
+  const page = hasMore ? rows.slice(0, limit) : rows;
+  const nextCursor = hasMore && page.length > 0 ? page[page.length - 1].id : null;
+
+  return {
+    users: page.map((r) => {
+      const extra = r.extra as Record<string, unknown> | null;
+      return {
+        userId: r.id,
+        username: r.username,
+        vblogId: r.vblogId,
+        avatar: extra?.avatar ? String(extra.avatar) : null,
+        bio: extra?.bio ? String(extra.bio) : null,
+      };
+    }),
+    nextCursor,
+  };
+}
+
+/* ── V4：deletePost（软删；F11/D13） ───────────────────────── */
+
+/**
+ * 软删微博（F11/D13）：deleted_at = nowCst()（UTC+8 墙钟，S9）。
+ * - author-only：user_id ≠ me → ok:false 'not-author'（F11「作者删除自己的微博」）；
+ * - 计数保留（D5）：like/comment/repost_count 不动（软删保留 FK 链，评论/点赞行留档，
+ *   R6 定期清理脚本兜底；GREATEST 防负同理适用复删场景）；
+ * - 原博侧 repost_count-1（GREATEST 防负，S8/D5）：若本行是转发行（repost_of_id ≠ null）
+ *   且原博未删 → 原博转发数回补（删转发 = 计数对称）；
+ * - 已删 → deleted:false（幂等，重复删不报错）；不存在 → ok:false 'not-found'。
+ */
+export async function deletePost(
+  postId: number,
+  userId: number,
+): Promise<DeletePostResult> {
+  const rows = await db
+    .select({
+      id: vblogPost.id,
+      userId: vblogPost.userId,
+      deletedAt: vblogPost.deletedAt,
+      repostOfId: vblogPost.repostOfId,
+    })
+    .from(vblogPost)
+    .where(eq(vblogPost.id, postId))
+    .limit(1);
+  const post = rows[0];
+  if (!post) return { ok: false, deleted: false, error: "not-found" };
+  if (post.userId !== userId) {
+    return { ok: false, deleted: false, error: "not-author" };
+  }
+  if (post.deletedAt) return { ok: true, deleted: false };
+
+  await db
+    .update(vblogPost)
+    .set({ deletedAt: nowCst() })
+    .where(eq(vblogPost.id, postId));
+
+  /* 转发行删除 → 原博 repost_count-1（S8/D5；GREATEST 防负；原博已删则跳过） */
+  if (post.repostOfId !== null) {
+    await db
+      .update(vblogPost)
+      .set({ repostCount: sql`GREATEST(${vblogPost.repostCount} - 1, 0)` })
+      .where(
+        and(
+          eq(vblogPost.id, post.repostOfId),
+          isNull(vblogPost.deletedAt),
+        ),
+      );
+  }
+
+  return { ok: true, deleted: true };
 }
 
 /* ── V2：createPost（发布；@提及/#话题落库） ───────────────── */

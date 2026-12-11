@@ -198,3 +198,31 @@ export interface CreateRepostInput {
 export type CreateRepostResult =
   | { ok: true; id: number; post?: FeedPost }
   | { ok: false; message: string };
+
+/* ── V4：软删（F11/D13） ───────────────────────────────────── */
+
+/** deletePostAction 结果：ok = 调用成功；deleted = 是否真删（重复删 → false）；
+ *  error：auth（未登录）/ not-author（非作者，按钮本不显示，兜底）/ not-found。 */
+export interface DeletePostResult {
+  ok: boolean;
+  deleted: boolean;
+  error?: string;
+}
+
+/* ── V4：搜索（§6.6；MVP LIKE） ────────────────────────────── */
+
+/** 搜索用户行（username LIKE；/search?tab=user） */
+export interface SearchUserItem {
+  userId: number;
+  username: string;
+  /** vblog 路由标识（D24）：结果链接 /u/<vblogId> 用。 */
+  vblogId: string;
+  avatar: string | null;
+  bio: string | null;
+}
+
+/** searchUsers 结果（游标 = user_info.id，id DESC） */
+export interface SearchUsersResult {
+  users: SearchUserItem[];
+  nextCursor: number | null;
+}
