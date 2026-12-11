@@ -10,9 +10,10 @@
  *      须先跑 `npm run migrate:0002`（ADD COLUMN + 回填存量随机串 + NOT NULL + UNIQUE，
  *      幂等）再 rebuild。本脚本核验该列/索引是否就位（migrate 前跑 → 应报缺；migrate 后 → ✓）。
  *
- * 用法（生产机，仓库根目录）：
- *   npx tsx scripts/deploy/2026-12-12/verify-prod.ts
- *   （或：node --env-file=.env.local --import tsx scripts/deploy/2026-12-12/verify-prod.ts）
+ * 用法（生产机，仓库根目录）—— 两种皆可：
+ *   npx tsx scripts/deploy/2026-12-12/verify-prod.ts          # 自加载 .env.local（推荐）
+ *   node --env-file=.env.local --import tsx scripts/deploy/2026-12-12/verify-prod.ts
+ *   （脚本在 DATABASE_URL 缺席时自动从仓库根 .env.local 解析；--env-file 形式仍优先。）
  *
  * 核验项：
  *   ① 9 张 vblog_* 表存在 + 列名清单与 dev 基线一致（EXPECTED_COLUMNS，同 2026-12-10/11）。
@@ -25,8 +26,38 @@
  */
 
 import mysql from "mysql2/promise";
+import { readFileSync, existsSync } from "node:fs";
+import { resolve } from "node:path";
 
 type InfoRow = Record<string, string | number | null>;
+
+/**
+ * 自加载 .env.local（零依赖；无 dotenv）。
+ *   `npx tsx` / `tsx` 不自动读 .env.local —— 若 DATABASE_URL 缺席，从仓库根
+ *   `.env.local` 解析 KEY=***（仅当 process.env 未设时补，不覆盖 runtime env），
+ *   使脚本在任意调用方式下都能跑（不必记得 --env-file=.env.local）。
+ *   注：`--env-file` 形式（node --env-file=.env.local --import tsx …）仍优先。
+ */
+function loadEnvLocalIfMissing(): void {
+  if (process.env.DATABASE_URL) return; // runtime/--env-file 已给 → 不覆盖
+  const file = resolve(process.cwd(), ".env.local");
+  if (!existsSync(file)) return;
+  for (const raw of readFileSync(file, "utf8").split("\n")) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+    const eq = line.indexOf("=");
+    if (eq < 0) continue;
+    const key = line.slice(0, eq).trim();
+    let val = line.slice(eq + 1).trim();
+    if (
+      (val.startsWith('"') && val.endsWith('"')) ||
+      (val.startsWith("'") && val.endsWith("'"))
+    ) {
+      val = val.slice(1, -1);
+    }
+    if (key && process.env[key] === undefined) process.env[key] = val;
+  }
+}
 
 /** 9 表列清单期望（与 dev 基线 / 2026-12-10 migrate.ts 一致）。 */
 const EXPECTED_COLUMNS: Record<string, string> = {
@@ -73,8 +104,9 @@ const NEW_ACTIONS = [
 ];
 
 async function main(): Promise<void> {
+  loadEnvLocalIfMissing();
   const url = process.env.DATABASE_URL;
-  if (!url) throw new Error("DATABASE_URL not set（.env.local / --env-file？）");
+  if (!url) throw new Error("DATABASE_URL not set（.env.local 缺？cwd 非仓库根？）");
   const u = new URL(url);
   const c = await mysql.createConnection({
     host: u.hostname,

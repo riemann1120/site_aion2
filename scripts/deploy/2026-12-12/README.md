@@ -52,6 +52,7 @@ git pull   # → main（含本包提交链，HEAD = fdeacb6）
 
 # ② （建议）回读核验：升级前看 D24 是否缺（应报缺 vblog_id）；升级后复核应全 ✓（只读，不写库）
 npx tsx scripts/deploy/2026-12-12/verify-prod.ts
+#   （脚本自加载仓库根 .env.local；亦可 node --env-file=.env.local --import tsx …）
 
 # ③ D24 schema 迁移（本次唯一 schema 变更；幂等，可重跑）
 npm run migrate:0002
