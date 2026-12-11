@@ -347,7 +347,7 @@
   - **V4（`77b3bdf`，分叉 `feat/weibo-v4`）**：`/search?q=`（MVP LIKE）——`searchPosts`（content LIKE，S2 可见性门 public OR own-private，S3 软删过滤，游标 id DESC）/ `searchUsers`（username LIKE）+ `SearchClient`（微博/用户双 tab、引导态、追加式加载更多、URL 驱动可分享/回退）+ Nav 搜索入口 + `deletePostAction`（软删 `deleted_at`：author-only、计数保留 D5、原博转发数回补 GREATEST）+ PostCard `DeleteButton`（own post）+ smoke S11（**107 ✓**）。
   - **V4.1 首访修复**（用户实测报「搜索没有作用，刷新才行」）：① `/search` `instant=false` + searchParams 顶层 await（脱离 PPR Suspense 流式槽 → 首访完整 HTML，根因 = PPR 壳无内容槽、流式段落地依赖 `$RV`/rAF，真机首访偶发不落地）；② `SearchClient key={q|tab}`（push 后重挂载重置 state，修「改词再搜停旧结果」）；③ 同 URL push 兜底 `window.location.assign`（+ eslint-disable）。验证：首访引导态完整无 skeleton、首访带 q 直达出结果、改词再搜即时、双 tab、S2 门全绿。
   - **合并回 main**：`feat/weibo-v4` fast-forward（`77b3bdf`）。main = `77b3bdf`。
-  - **生产部署包 `scripts/deploy/2026-12-13/`**（`a784010`）：V4 生产升级，**零 schema**（`git diff fdeacb6..HEAD -- schema.ts migrations/` 为空）——README + `verify-prod.ts`（只读核验：9 表 + V2/V3/V4 依赖列点名 + D24 vblog_id 沿用；自加载 `.env.local`；dev DB 演练全 ✓）。生产机：git pull → verify → build → restart（无 migrate）。**待用户执行**。
+  - **生产部署包 `scripts/deploy/2026-12-13/`**（`a784010`）：V4 生产升级，**零 schema**（`git diff fdeacb6..HEAD -- schema.ts migrations/` 为空）——README + `verify-prod.ts`（只读核验：9 表 + V2/V3/V4 依赖列点名 + D24 vblog_id 沿用；自加载 `.env.local`；dev DB 演练全 ✓）。生产机：git pull → verify → build → restart（无 migrate）。**生产部署完成**（用户执行，2026-12-13）。
   - ▶ **V4 余量：视觉/a11y（390/360/1440 + `docs/` 基线）；U3 proxy.ts / U4 UserProvider / Q8 Nav-in-layout**。
 
 ## 七、阶段交接总结（2026-12-08 收尾 · 新会话从这里读起）

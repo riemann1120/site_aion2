@@ -1,6 +1,6 @@
 # 交接文档 — site_aion2（微博系统 V3 + D24 → V4）
 
-> **日期**：2026-12-13 · **分支**：`main`（领先 `atom/main`，待用户 push）· **HEAD**：`77b3bdf`（V4）→ 部署包提交见 `git log`
+> **日期**：2026-12-13 · **分支**：`main`（领先 `atom/main`，待用户 push）· **HEAD**：`1113390`（V4 + 部署包 + 文档收口）
 > **受众**：新会话编码 agent / 接手开发者。技术记录（md）。
 > **SSOT**：全站 = `plan.md` · 用户系统 = `user_system.md` · 微博系统 = `vblog_system.md`（本文不重复其细节，只给锚点与现状）。
 
@@ -8,11 +8,11 @@
 
 ## 一、当前状态（一句话）
 
-微博系统 **V0–V4 完成（搜索 /search + 软删 deletePostAction）**，**生产待部署**（V4 合入 main；V3+D24 已生产）。
-`main` = `77b3bdf`（V4）。**V4 部署包 = `scripts/deploy/2026-12-13/`（零 schema：git pull + verify + rebuild + restart）；其后 U3/U4 余量。**
+微博系统 **V0–V4 完成（搜索 /search + 软删 deletePostAction）**，**生产已部署**（aion2.30cm.tech，含 V4；V3+D24 基线）。
+`main` = `1113390`（V4 + 部署包 `scripts/deploy/2026-12-13/`（零 schema）+ 文档收口）。**本阶段告一段落；余量 = V4 视觉/a11y + U3/U4/Q8。**
 
 - `origin/main`（GitHub）落后 atom —— 用户主推 atom（`https://atomgit.com/Think4Nothing/site_aion2`），origin 备用；**push 由用户自执行**。
-- 生产 = `aion2.30cm.tech`（nginx/1.24 Ubuntu，`next start`，DB `db_aion2_prod`）；生产基线 = `efd87bc`（九表迁移）。最近生产部署包 = `scripts/deploy/2026-12-13/`（V4，零 schema）；上次 = `scripts/deploy/2026-12-12/`（V2→V3/D24，含 schema 0002_vblog_id）。
+- 生产 = `aion2.30cm.tech`（nginx/1.24 Ubuntu，`next start`，DB `db_aion2_prod`）；生产基线 = `efd87bc`（九表迁移）。**V4 已部署（2026-12-13，部署包 `scripts/deploy/2026-12-13/`，零 schema：git pull + verify + rebuild + restart，用户执行完成）**；上次 = `2026-12-12`（V2→V3/D24，含 schema 0002）。
 - **dev DB** = `db_aion2_platform`（`.env.local`，`db_aion2_user`，空 pepper）；live 微博基线 = 19（用户真实测试帖，勿清）。`user_info.vblog_id` NOT NULL UNIQUE，6 用户已回填（dev + prod）。
 
 ---
@@ -161,7 +161,7 @@ feed/列表游标 = **严格小于 `id < cursor`**（cursor = 上页末条 id，
 
 ### 5.3 V4 状态与剩余
 
-**已交付（main = `77b3bdf`，绿）**：`deletePostAction`（软删）+ `/search?q=`（searchPosts/searchUsers，tab=post/user，SearchClient，V4.1 instant=false 首访修复）+ smoke S11 → smoke **107✓** / tsc 0 / lint 0e / build 绿（`/search` = `ƒ` 动态）。部署包 = `scripts/deploy/2026-12-13/`（零 schema）。
+**已交付（main = `1113390`，绿；生产已部署）**：`deletePostAction`（软删）+ `/search?q=`（searchPosts/searchUsers，tab=post/user，SearchClient，V4.1 instant=false 首访修复）+ smoke S11 → smoke **107✓** / tsc 0 / lint 0e / build 绿（`/search` = `ƒ` 动态）。部署包 = `scripts/deploy/2026-12-13/`（零 schema，2026-12-13 用户执行部署完成）。
 **剩余**：视觉/a11y（390/360/1440 + `docs/` 基线）→（可选）U3 proxy.ts 守卫（页级守卫升级为 proxy 乐观守卫）。
 
 **验收门**（§8.1）：lint 0/0 · tsc 0 · build 绿（`/weibo` ◐ PPR）· smoke（S7–S10 扩展：搜索/软删回读）· 浏览器全流程（390+1440）· console `[weibo]` payload/result。
@@ -198,12 +198,12 @@ git rev-list --count atom/main..main            # = 0 即已 push
 
 ## 八、交接清单（接手者核对）
 
-- [ ] `main` = `77b3bdf`（V4）+ 部署包提交（`scripts/deploy/2026-12-13/`），领先 `atom/main`（用户自 push）
+- [ ] `main` = `1113390`（V4 + 部署包 + 文档），领先 `atom/main`（用户自 push）
 - [ ] `npx tsc --noEmit` / `npm run lint`（0e）/ `npm run build` 绿（`/weibo`、`/u/[vblogId]`、`/topic/[slug]`、`/search` = `ƒ` 动态）
 - [ ] `npm run smoke` = 107 ✓（S7–S11；S10 关注/主页/话题 + S11 软删/搜索）
 - [ ] 9 表 vblog_*（dev `db_aion2_platform` + prod `db_aion2_prod`）均已迁移；**+ `user_info.vblog_id` NOT NULL UNIQUE（dev+prod，16 用户回填）**
 - [ ] dev live 微博 = 19（用户真实帖，勿清探针）
-- [ ] 生产已部署（aion2.30cm.tech，含 0002）；**V4 部署包 = `scripts/deploy/2026-12-13/`（零 schema：git pull + verify-prod + rebuild + restart）待用户执行**
+- [ ] 生产已部署（aion2.30cm.tech，含 0002）；**V4 已部署（2026-12-13，部署包 `scripts/deploy/2026-12-13/`，零 schema，用户执行完成）**
 - [ ] 读 `vblog_system.md` §三（决策）/§八（分阶段）/§十二（D21–D24）/§十三（进度）
 - [ ] V4 余量：视觉/a11y（390/360/1440 + `docs/` 基线）；U3 proxy.ts / U4 UserProvider / Q8 Nav-in-layout
 - [ ] 路由标识 = `/u/<vblogId>`（D24，vblog_id 不透明随机串，永久不可变；username 纯显示，数字 id 内部主键）
