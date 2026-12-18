@@ -485,12 +485,12 @@ AION 2（永恒之塔 2）国服玩家资料站。视觉主张是**深渊里的�
 Hero 与呼吸区是全站仅有的两处**全出血大图**。它们的底图与遮罩规则由本节约束，
 改动前必须先读这一节。
 
-**当前底图**
+**当前底图**（统一归入 `public/images/keyart/`，`home-*` 前缀 = 首页专属主视觉）
 
 | 位置 | 文件 | 原始来源 | 尺寸 / 体积 |
 |---|---|---|---|
-| Hero | `public/images/hero-dragon.webp` | `images/index/1772659046074-draupnir.jpg`（巨龙） | 1920×1080 · 107 KB |
-| 呼吸区 | `public/images/breath-sky-city.webp` | `images/index/...Zaser_Image.jpg`（天空之城） | 1920×1080 · 115 KB |
+| Hero | `public/images/keyart/home-hero.webp` | 巨龙 draupnir（`1772659046074-draupnir.jpg`，选型后原图已删） | 1920×1080 · 107 KB |
+| 呼吸区 | `public/images/keyart/home-breath.webp` | 天空之城 zaser（`…Zaser_Image.jpg`，选型后原图已删） | 1920×1080 · 115 KB |
 
 **选型判据**（逐张做像素统计 + 实拍对比，不是"看着顺眼"）
 

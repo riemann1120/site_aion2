@@ -28,7 +28,7 @@ export function BreathBand() {
     <section className="relative overflow-hidden border-y border-line/70 bg-abyss">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src="/images/breath-sky-city.webp"
+        src="/images/keyart/home-breath.webp"
         alt=""
         aria-hidden
         className="absolute inset-0 h-full w-full object-cover object-center"

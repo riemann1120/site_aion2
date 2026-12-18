@@ -250,7 +250,7 @@ git rev-list --count atom/main..main            # = 0 即已 push
     - 验证：tsc 0e / lint 0e / build 绿 / smoke **139 ✓** / 390·360 无溢出 / 5 个页面浅色截图 vision 通过 / console 0e 0w / 刷新保持主题。
     - **坑**：smoke 必须在 **node 24** 跑（`export PATH="/Users/riemann/.nvm/versions/node/v24.18.0/bin:$PATH"`），node 22 报 `argon2Sync is not a function`（原生模块 interop，与代码无关）。
   - **Hero / 呼吸区大图换新**（2026-12-18 第四十三轮，用户提出「cover.jpg 和 hero.avif 拉低形象，浅色下尤其差」）：
-    - 选型靠**像素统计**（均值/中央亮度/冷暖 R−B）+ 实拍对比，不靠"看着顺眼"。**Hero = `public/images/hero-dragon.webp`（巨龙，冷调暗底）**，**呼吸区 = `public/images/breath-sky-city.webp`（天空之城，明亮）**。两者刻意不同图 = 明暗 + 题材双重对比。旧 `cover.jpg` / `hero.avif` 已删（无引用），`images/index/` 原图保留作选型溯源。
+    - 选型靠**像素统计**（均值/中央亮度/冷暖 R−B）+ 实拍对比，不靠"看着顺眼"。**Hero = `public/images/keyart/home-hero.webp`（巨龙，冷调暗底）**，**呼吸区 = `public/images/keyart/home-breath.webp`（天空之城，明亮）**。两者刻意不同图 = 明暗 + 题材双重对比。旧 `cover.jpg` / `hero.avif` 已删（无引用）；`images/index/` 4 张选型原图与 `items/` 7 张未引用图标也已清理，目录收敛为 `keyart/ classes/ db/ items/` 四个子目录。
     - **Hero 必须用暗底图**：天空之城做 Hero 时浅色主题白字压在亮云上仅 **1.19–1.31:1**。巨龙中央亮部 155 → 靠浅色遮罩 0.62 墨蓝压到 93 → 白字 5.78:1。
     - **遮罩禁止用 `bg-abyss` 渐隐**（浅色下 abyss = 米白，会在暗图与页面底之间切出**水平硬边**）。已新增主题语义独立的令牌：`--c-hero-veil-top/mid/bottom`、`--c-band-fade-top/mid/bottom`、`--c-band-scrim`、`--c-band-accent`，以及 `--c-hero-ink/-ink-dim/-ink-accent`、`--c-hero-text-shadow`、`--c-hero-ghost-*`、`--c-hero-kbd-ink`。
     - **遮罩强度随底图明暗反向调**：暗底图浅色侧 0.58–0.62；亮底图（呼吸区）浅色侧需 **0.86**。

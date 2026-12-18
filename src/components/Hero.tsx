@@ -5,7 +5,7 @@ import type { IconName } from "./icons";
 
 /**
  * Hero：台服结构（标语/大标题/副标题/大搜索框）
- * 背景 = 巨龙图（第四十三轮 · 替换原 cover.jpg）
+ * 背景 = 首页主视觉 · 巨龙（`public/images/keyart/home-hero.webp`；第四十三轮 · 替换原 cover.jpg）
  *   选型：4 张候选逐张做过像素统计 + 实拍对比。
  *   - cover.jpg（旧）：暖橙调（温 +49），浅色主题下 = 脏橙褐 → 淘汰
  *   - hero.avif（旧）：暖黄且过亮（均值 110），中央亮部 101 → 淘汰
@@ -22,7 +22,7 @@ export function Hero() {
       <div className="absolute inset-0" aria-hidden>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/images/hero-dragon.webp"
+          src="/images/keyart/home-hero.webp"
           alt=""
           className="h-full w-full object-cover object-center"
         />
