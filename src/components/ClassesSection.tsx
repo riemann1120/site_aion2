@@ -81,7 +81,7 @@ export function ClassesSection() {
                   {/* 立绘 / 纹章（顶部对齐，下缘渐隐入卡底）
                       移动端统一 aspect-[3/4]；桌面端大卡 aspect-[4/3]、小卡 aspect-[3/4] */}
                   <div
-                    className={`relative w-full overflow-hidden bg-abyss/60 ${
+                    className={`relative w-full overflow-hidden bg-[var(--c-overlay)] ${
                       isBig ? "aspect-[3/4] md:aspect-[4/3]" : "aspect-[3/4]"
                     }`}
                   >
@@ -104,9 +104,9 @@ export function ClassesSection() {
                         imgClassName="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.04]"
                       />
                     )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-surface-2 via-surface-2/25 to-transparent" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[var(--c-portrait-fade)] via-[var(--c-portrait-fade-mid)] to-transparent" />
                     {c.unreleased && (
-                      <span className="absolute right-2.5 top-2.5 rounded-full border border-line bg-abyss/80 px-2 py-0.5 text-[10px] text-ink-faint backdrop-blur-sm">
+                      <span className="absolute right-2.5 top-2.5 rounded-full border border-line bg-[var(--c-overlay)] px-2 py-0.5 text-[10px] text-ink-faint backdrop-blur-sm">
                         待上线
                       </span>
                     )}
@@ -131,7 +131,7 @@ export function ClassesSection() {
                       }`}
                     >
                       <span
-                        className={`shrink-0 whitespace-nowrap rounded border bg-abyss/60 px-2 py-0.5 text-[10px] backdrop-blur-sm ${roleTone[c.role]}`}
+                        className={`shrink-0 whitespace-nowrap rounded border bg-[var(--c-overlay)] px-2 py-0.5 text-[10px] backdrop-blur-sm ${roleTone[c.role]}`}
                       >
                         {c.role}
                       </span>

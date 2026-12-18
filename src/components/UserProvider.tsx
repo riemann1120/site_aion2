@@ -79,7 +79,7 @@ async function SessionSlot() {
 function NavFallback() {
   return (
     <header className="sticky top-0 z-50 px-3 pt-3 md:px-6">
-      <div className="mx-auto h-[52px] max-w-7xl rounded-2xl border border-line bg-abyss/85 backdrop-blur-md" />
+      <div className="mx-auto h-[52px] max-w-7xl rounded-2xl border border-line bg-[var(--c-overlay)] backdrop-blur-md" />
     </header>
   );
 }

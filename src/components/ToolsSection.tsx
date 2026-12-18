@@ -63,7 +63,7 @@ export function ToolsSection() {
                 >
                   {/* 图标区：主角卡大号方形徽记，次主角与普通卡用不同尺寸，避免 icon topper 套路 */}
                   <span
-                    className={`flex shrink-0 items-center justify-center rounded-lg border border-line bg-abyss/70 text-gold-soft transition-colors duration-300 group-hover:border-gold/50 ${
+                    className={`flex shrink-0 items-center justify-center rounded-lg border border-line bg-[var(--c-overlay)] text-gold-soft transition-colors duration-300 group-hover:border-gold/50 ${
                       hero
                         ? "h-16 w-16 md:h-20 md:w-20"
                         : bar

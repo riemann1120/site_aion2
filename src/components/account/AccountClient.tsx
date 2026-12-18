@@ -34,7 +34,7 @@ const inputCls =
   "min-w-0 flex-1 rounded-lg border border-line bg-surface-2/70 px-3 py-1.5 text-sm text-ink placeholder:text-ink-faint transition-colors focus:border-gold/60 focus:outline-none focus:ring-1 focus:ring-gold/40";
 /** OTP block 内字段输入框：全宽（块内右缘对齐） */
 const blockInputCls =
-  "w-full rounded-lg border border-line bg-abyss-deep/40 px-3 py-1.5 text-sm text-ink placeholder:text-ink-faint transition-colors focus:border-gold/60 focus:outline-none focus:ring-1 focus:ring-gold/40";
+  "w-full rounded-lg border border-line bg-abyss px-3 py-1.5 text-sm text-ink placeholder:text-ink-faint transition-colors focus:border-gold/60 focus:outline-none focus:ring-1 focus:ring-gold/40";
 const hintCls = "block text-[11px] leading-snug text-ink-faint";
 /** label 列宽（容 4 字 text-xs + nowrap）；全 4 字左对齐 → 右缘自然齐 */
 const labelCol = "w-[4.25rem] shrink-0 text-xs text-ink-dim";
@@ -50,7 +50,7 @@ const blockBtnCls =
   "shrink-0 rounded-md border border-line px-2.5 py-1 text-xs text-ink-dim transition-colors hover:border-gold/50 hover:text-gold-soft disabled:cursor-not-allowed disabled:opacity-40";
 /** 唯一主 CTA：gold 实心眼（OTP「确认重设」，块内全宽） */
 const goldBtnCls =
-  "w-full rounded-md bg-gold px-4 py-2 text-xs font-semibold text-abyss transition-all hover:bg-gold-soft hover:shadow-[0_0_14px_rgba(217,169,63,0.3)] disabled:cursor-not-allowed disabled:opacity-50";
+  "w-full rounded-md bg-gold px-4 py-2 text-xs font-semibold text-on-gold transition-all hover:bg-gold-soft hover:shadow-[0_0_14px_var(--c-gold-glow-xs)] disabled:cursor-not-allowed disabled:opacity-50";
 
 type Msg = { ok: boolean; text: string } | null;
 
@@ -301,10 +301,10 @@ export function AccountClient({
         aria-label="关闭用户中心"
         tabIndex={open ? 0 : -1}
         onClick={onClose}
-        className="absolute inset-0 bg-abyss-deep/75 backdrop-blur-sm"
+        className="absolute inset-0 bg-[var(--c-overlay)] backdrop-blur-sm"
       />
 
-      <div className="relative flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-[0_24px_60px_rgba(4,7,15,0.65)]">
+      <div className="relative flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-[0_24px_60px_var(--c-shadow)]">
         {/* 头部 */}
         <div className="flex items-start justify-between border-b border-line px-6 py-4">
           <div>
@@ -350,7 +350,7 @@ export function AccountClient({
                     <Icon name="user" className="h-5 w-5" />
                   </span>
                 )}
-                <span className="absolute inset-0 flex items-center justify-center bg-abyss/60 text-[10px] text-ink opacity-0 transition-opacity group-hover:opacity-100">
+                <span className="absolute inset-0 flex items-center justify-center bg-[var(--c-overlay)] text-[10px] text-ink opacity-0 transition-opacity group-hover:opacity-100">
                   {avatarBusy ? "…" : "更换"}
                 </span>
               </button>

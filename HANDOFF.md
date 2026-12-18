@@ -237,4 +237,26 @@ git rev-list --count atom/main..main            # = 0 即已 push
   - 坑：`npx @google/design.md` 会被本机 safe-delete broker 拦截（`~/.npm/_npx/*/concurrency.lock`）→ 用 `npm_config_cache=/tmp/dmwork/npmcache npx -y @google/design.md lint DESIGN.md`；`clamp()` 不是合法 dimension，token 写上限值。
   - **移动端职业卡统一尺寸**（2026-12-18 第四十轮，用户提出）：bento 混排只保留 md+ 桌面断点；移动端 9 张全部等尺寸（立绘 `aspect-[3/4]` + 标题 `text-h3`），网格改 3 列 → 9 张 3×3 收口（原 2 列 5 行）。实测 390 下 9 张全 `111x198`；768 仍阶梯 `352/229/168` 三级。**通用原则：混排的跨列差只在桌面断点生效，窄屏回退等尺寸栅格**（否则同宽高差过大、像"缺图"）。
   - **职业卡内定位条折行修复**（2026-12-18 第四十一轮，用户提出）：窄卡（111px）内徽章与描述同行必然折行，徽章「输出」被压成竖排「输/出」。改法：定位条 `flex flex-col items-start gap-1.5 md:flex-row md:items-center`（移动端竖排、md+ 同行）+ 徽章 `shrink-0 whitespace-nowrap` + 描述 `block max-w-full truncate`（单行截断）。实测 390/360 徽章均 `38x21` 单行、卡高统一 `111x205`/`101x192`。**通用原则：窄卡内不要让两个文本块同行；中文短词在 flex 里必须 `whitespace-nowrap` + `shrink-0` 防竖排**。
+  - **浅色视觉方案 + Nav 主题切换**（2026-12-18 第四十二轮，用户提出）：**双主题，深色为默认**，Nav 右侧（桌面 + 移动）有切换按钮。**架构 = 令牌层 CSS 变量化，不复制类名**：`globals.css` 用 `@theme inline` + `:root { --c-* }` / `[data-theme="light"] { --c-* }`，组件侧 895 处令牌引用零改动。
+    - 换肤只发生在 CSS 变量层 → **组件内禁止硬编码颜色**（29 处已清理：阴影 / 金 glow / 紫文字 / 遮罩 / 网格线 / Hero 径向压暗 / textShadow）。
+    - `@theme` **必须 inline**（非 inline 会在构建期展开字面量 → 浅色覆盖失效）。
+    - **禁止 `dark:` 变体**、**禁止 `[color-scheme:dark]`**（会把原生控件锁死深色，浅色下与纸面冲突）。
+    - 首帧无闪烁靠 `<head>` 内联**阻塞**脚本（`layout.tsx`）读 `localStorage["aion2-theme"]` 立刻设 `<html data-theme>`；**不能**用 hydration 后再设（晚一帧 = 深色闪回）。
+    - `ThemeToggle.tsx` 用 `useSyncExternalStore` 订阅 `<html data-theme>`（MutationObserver），服务端快照恒 `dark` → 无 hydration mismatch；**不要**改回 useState+useEffect（`react-hooks/set-state-in-effect` lint error）。
+    - 浅色美学 = **羊皮纸 + 墨蓝 + 古金**（非纯白）：abyss `#f5f1e6` / surface `#fffdf8` / surface-2 `#ece5d3` / ink `#1b2436` / gold `#8f6a14` / gold-soft `#7c590e`。功能色同步压深。
+    - **浅色最关键纪律**：`gold` 在 surface-2/abyss-deep 仅 3.94/3.79 → **gold 只作底色/边框/装饰，作文字一律用 gold-soft**（5.08/4.88 达标）。
+    - 浅色专属陷阱：①金底按钮必须 `text-on-gold`（`text-abyss` 会纸底纸字）；②彩条文字必须 `text-bar-ink`；③立绘下缘渐隐必须 `var(--c-portrait-fade)`（浅色下用深色会洗白人物）；④遮罩层用 `var(--c-overlay)`（`bg-abyss/85` 在浅色下失效）；⑤发光/阴影走 `var(--c-*-glow)` / `var(--c-shadow)`。
+    - `DESIGN.md` 已补「浅色主题」节（色板对照表 + 对比度实测 + 5 条陷阱 + 机制约束表）；`design-tokens.json` / `design-tokens.theme.css` 已用 `design.md export` 重新导出；`design.md lint` **0e 0w**（浅色 token 以 `light-*` 前缀 + 20 个 `light-*` 组件映射消掉 orphaned warnings）。
+    - 验证：tsc 0e / lint 0e / build 绿 / smoke **139 ✓** / 390·360 无溢出 / 5 个页面浅色截图 vision 通过 / console 0e 0w / 刷新保持主题。
+    - **坑**：smoke 必须在 **node 24** 跑（`export PATH="/Users/riemann/.nvm/versions/node/v24.18.0/bin:$PATH"`），node 22 报 `argon2Sync is not a function`（原生模块 interop，与代码无关）。
+  - **Hero / 呼吸区大图换新**（2026-12-18 第四十三轮，用户提出「cover.jpg 和 hero.avif 拉低形象，浅色下尤其差」）：
+    - 选型靠**像素统计**（均值/中央亮度/冷暖 R−B）+ 实拍对比，不靠"看着顺眼"。**Hero = `public/images/hero-dragon.webp`（巨龙，冷调暗底）**，**呼吸区 = `public/images/breath-sky-city.webp`（天空之城，明亮）**。两者刻意不同图 = 明暗 + 题材双重对比。旧 `cover.jpg` / `hero.avif` 已删（无引用），`images/index/` 原图保留作选型溯源。
+    - **Hero 必须用暗底图**：天空之城做 Hero 时浅色主题白字压在亮云上仅 **1.19–1.31:1**。巨龙中央亮部 155 → 靠浅色遮罩 0.62 墨蓝压到 93 → 白字 5.78:1。
+    - **遮罩禁止用 `bg-abyss` 渐隐**（浅色下 abyss = 米白，会在暗图与页面底之间切出**水平硬边**）。已新增主题语义独立的令牌：`--c-hero-veil-top/mid/bottom`、`--c-band-fade-top/mid/bottom`、`--c-band-scrim`、`--c-band-accent`，以及 `--c-hero-ink/-ink-dim/-ink-accent`、`--c-hero-text-shadow`、`--c-hero-ghost-*`、`--c-hero-kbd-ink`。
+    - **遮罩强度随底图明暗反向调**：暗底图浅色侧 0.58–0.62；亮底图（呼吸区）浅色侧需 **0.86**。
+    - **Hero 文字色不随主题反转**（两主题都白）。⌘K 在**纸白搜索框内** → 浅色必须是墨色（曾误设浅色 → 1.23:1）。
+    - 浅色主题的 Hero 是"浅色页面里的深色区块"，刻意对比非 bug。
+    - **测量方法坑（重要）**：朴素"bbox 最亮/最暗像素"法不可靠（抗锯齿边缘 + text-shadow 辉光会把字形白像素当背景）。正确 = **纯背景法**：先把区块文字 `visibility:hidden`，截同 bbox 纯背景图再采样；颜色用 `color-mix(in srgb, <color> 100%, transparent)` 归一（否则 `oklab()` 分量不是 sRGB，比值全错）。
+    - 对比度实测全 ≥ AA（Hero 深 6.22–16.34 / Hero 浅 4.69–10.45 / 呼吸区深 6.65–11.16 / 呼吸区浅 4.66–7.12）。
+    - `DESIGN.md` 新增节「全出血大图区（Hero / 呼吸区）· 第四十三轮」（选型表 + 6 条纪律 + 文字令牌表）——**改 Hero / 呼吸区前必读**。`design.md lint` **0e 0w**（新增 4 colors + 6 components 映射）。
 - [ ] 路由标识 = `/u/<vblogId>`（D24，vblog_id 不透明随机串，永久不可变；username 纯显示，数字 id 内部主键）

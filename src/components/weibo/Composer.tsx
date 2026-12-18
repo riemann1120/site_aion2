@@ -107,7 +107,7 @@ export function Composer({ onCreated }: { onCreated?: (p: FeedPost) => void }) {
                 type="button"
                 onClick={() => removeImage(i)}
                 aria-label="移除图片"
-                className="absolute right-0.5 top-0.5 flex h-4.5 w-4.5 items-center justify-center rounded-full bg-abyss/80 text-[10px] text-ink-dim transition-colors hover:text-ember"
+                className="absolute right-0.5 top-0.5 flex h-4.5 w-4.5 items-center justify-center rounded-full bg-[var(--c-overlay)] text-[10px] text-ink-dim transition-colors hover:text-ember"
               >
                 ✕
               </button>
@@ -169,7 +169,7 @@ export function Composer({ onCreated }: { onCreated?: (p: FeedPost) => void }) {
           <button
             type="submit"
             disabled={!canSubmit}
-            className="rounded-full bg-gold px-5 py-1.5 text-xs font-semibold text-abyss transition-all hover:bg-gold-soft hover:shadow-[0_0_18px_rgba(217,169,63,0.35)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-gold disabled:hover:shadow-none"
+            className="rounded-full bg-gold px-5 py-1.5 text-xs font-semibold text-on-gold transition-all hover:bg-gold-soft hover:shadow-[0_0_18px_var(--c-gold-glow-sm)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-gold disabled:hover:shadow-none"
           >
             {busy ? "发布中…" : "发布"}
           </button>

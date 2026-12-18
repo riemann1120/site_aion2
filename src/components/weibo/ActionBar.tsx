@@ -273,7 +273,7 @@ function CommentBox({
             type="button"
             onClick={onSubmit}
             disabled={busy || !value.trim()}
-            className="rounded-full bg-gold px-4 py-1 text-xs font-semibold text-abyss transition-colors hover:bg-gold-soft disabled:cursor-not-allowed disabled:opacity-40"
+            className="rounded-full bg-gold px-4 py-1 text-xs font-semibold text-on-gold transition-colors hover:bg-gold-soft disabled:cursor-not-allowed disabled:opacity-40"
           >
             {busy ? "提交中…" : "评论"}
           </button>
@@ -375,7 +375,7 @@ function RepostButton({
                 type="button"
                 onClick={onSubmit}
                 disabled={busy || !content.trim()}
-                className="rounded-full bg-gold px-4 py-1 text-xs font-semibold text-abyss transition-colors hover:bg-gold-soft disabled:cursor-not-allowed disabled:opacity-40"
+                className="rounded-full bg-gold px-4 py-1 text-xs font-semibold text-on-gold transition-colors hover:bg-gold-soft disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {busy ? "提交中…" : "转发"}
               </button>

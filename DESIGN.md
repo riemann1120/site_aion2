@@ -22,6 +22,35 @@ colors:
   ember: "#e8703a"
   violet: "#b57be8"
   jade: "#4fc98a"
+  # 全出血大图区（Hero / 呼吸区）· 第四十三轮
+  # 文字色不随主题反转：Hero 底图是暗调巨龙，墨字压不住 → 两主题都是白字。
+  hero-ink: "#ffffff"
+  hero-ink-accent: "#f0c75e"
+  band-accent: "#f0c75e"
+  # 浅色主题（data-theme="light"）—— 羊皮纸 + 墨蓝 + 古金
+  light:
+    primary: "#f5f1e6"
+    secondary: "#fffdf8"
+    tertiary: "#8f6a14"
+    neutral: "#4a5670"
+    surface: "#ece5d3"
+    surface-deep: "#e8e1cd"
+    gold-soft: "#7c590e"
+    gold-deep: "#6f5110"
+    ink: "#1b2436"
+    ink-dim: "#4a5670"
+    ink-faint: "#566179"
+    line: "rgba(74, 86, 112, 0.16)"
+    azure: "#1d5fa8"
+    ember: "#9c3f17"
+    violet: "#6d3fb5"
+    jade: "#17673f"
+    hero-ink: "#ffffff"
+    hero-ink-accent: "#ffe9a8"
+    band-accent: "#36425a"
+    # Hero / 呼吸区的**等效底色**（= 底图被遮罩压暗后的合成色，用于对比度计算）
+    hero-bg: "#1b2436"
+    band-bg: "#eae4d4"
 typography:
   hero:
     fontFamily: Cinzel
@@ -157,6 +186,141 @@ components:
     typography: "{typography.body-md}"
     rounded: "{rounded.md}"
     padding: 12px
+  # ---- 浅色主题（data-theme="light"）专用表面 ----
+  # 语义与深色主题一一对应，只是取值来自 light 色板。
+  # 组件里通过 CSS 变量间接消费（--c-*），因此这些 token 在实现层是活的。
+  light-page:
+    backgroundColor: "{colors.light.primary}"
+    textColor: "{colors.light.ink}"
+  light-section:
+    backgroundColor: "{colors.light.surface-deep}"
+    textColor: "{colors.light.ink}"
+  light-card:
+    backgroundColor: "{colors.light.secondary}"
+    textColor: "{colors.light.ink}"
+    rounded: "{rounded.lg}"
+    padding: 20px
+  light-inset:
+    backgroundColor: "{colors.light.surface}"
+    textColor: "{colors.light.ink-dim}"
+    rounded: "{rounded.md}"
+    padding: 12px
+  light-hairline:
+    backgroundColor: "{colors.light.line}"
+    height: 1px
+  light-button-primary:
+    backgroundColor: "{colors.light.tertiary}"
+    textColor: "{colors.light.secondary}"
+    typography: "{typography.label}"
+    rounded: "{rounded.pill}"
+    padding: 12px
+  light-button-primary-hover:
+    backgroundColor: "{colors.light.gold-soft}"
+    textColor: "{colors.light.secondary}"
+  light-button-secondary:
+    # 实现 = 透明底 + gold/40 描边，hover 时 bg-gold/10 落在纸色上 ≈ #ebe4d1；
+    # gold-soft 文字在 #ebe4d1 上为 5.03:1（AA 达标）。
+    backgroundColor: "color-mix(in srgb, #8f6a14 10%, #f5f1e6)"
+    textColor: "{colors.light.gold-soft}"
+    rounded: "{rounded.pill}"
+    padding: 12px
+  light-badge-gold:
+    backgroundColor: "{colors.light.tertiary}"
+    textColor: "{colors.light.secondary}"
+    typography: "{typography.label}"
+    rounded: "{rounded.sm}"
+  light-badge-epic:
+    backgroundColor: "{colors.light.primary}"
+    textColor: "{colors.light.violet}"
+    typography: "{typography.label}"
+    rounded: "{rounded.sm}"
+  light-badge-danger:
+    backgroundColor: "{colors.light.primary}"
+    textColor: "{colors.light.ember}"
+    typography: "{typography.label}"
+    rounded: "{rounded.sm}"
+  light-badge-success:
+    backgroundColor: "{colors.light.primary}"
+    textColor: "{colors.light.jade}"
+    typography: "{typography.label}"
+    rounded: "{rounded.sm}"
+  light-link-body:
+    backgroundColor: "{colors.light.primary}"
+    textColor: "{colors.light.azure}"
+    typography: "{typography.body-md}"
+  light-meta-dim:
+    backgroundColor: "{colors.light.primary}"
+    textColor: "{colors.light.neutral}"
+    typography: "{typography.body-md}"
+  light-meta-faint:
+    backgroundColor: "{colors.light.primary}"
+    textColor: "{colors.light.ink-faint}"
+    typography: "{typography.label}"
+  light-gilt-shadow-accent:
+    backgroundColor: "{colors.light.primary}"
+    textColor: "{colors.light.gold-deep}"
+    typography: "{typography.label}"
+  light-input-field:
+    backgroundColor: "{colors.light.surface}"
+    textColor: "{colors.light.ink}"
+    typography: "{typography.body-md}"
+    rounded: "{rounded.md}"
+    padding: 12px
+  light-stat-row:
+    backgroundColor: "{colors.light.secondary}"
+    textColor: "{colors.light.ink}"
+    typography: "{typography.stat-mono}"
+  light-section-heading:
+    backgroundColor: "{colors.light.primary}"
+    textColor: "{colors.light.ink}"
+    typography: "{typography.h2}"
+  light-card-surface-hover:
+    backgroundColor: "{colors.light.surface}"
+    textColor: "{colors.light.ink}"
+  # ---- 全出血大图区（Hero / 呼吸区）· 第四十三轮 ----
+  # 文字色不随主题反转：两主题 Hero 都是白字（底图是暗调巨龙，墨字压不住）。
+  light-hero-title:
+    backgroundColor: "{colors.light.hero-bg}"
+    textColor: "{colors.light.hero-ink}"
+    typography: "{typography.hero}"
+  light-hero-body:
+    backgroundColor: "{colors.light.hero-bg}"
+    textColor: "{colors.light.hero-ink}"
+    typography: "{typography.body-md}"
+  light-hero-eyebrow:
+    backgroundColor: "{colors.light.hero-bg}"
+    textColor: "{colors.light.hero-ink-accent}"
+    typography: "{typography.label}"
+  light-hero-ghost-button:
+    backgroundColor: "{colors.light.hero-bg}"
+    textColor: "{colors.light.hero-ink-accent}"
+    rounded: "{rounded.pill}"
+    padding: 12px
+  light-band-eyebrow:
+    backgroundColor: "{colors.light.band-bg}"
+    textColor: "{colors.light.band-accent}"
+    typography: "{typography.label}"
+  light-band-title:
+    backgroundColor: "{colors.light.band-bg}"
+    textColor: "{colors.light.ink}"
+    typography: "{typography.h2}"
+  # ---- 深色主题的全出血大图区（Hero / 呼吸区）----
+  hero-title:
+    backgroundColor: "{colors.surface-deep}"
+    textColor: "{colors.hero-ink}"
+    typography: "{typography.hero}"
+  hero-body:
+    backgroundColor: "{colors.surface-deep}"
+    textColor: "{colors.hero-ink}"
+    typography: "{typography.body-md}"
+  hero-eyebrow:
+    backgroundColor: "{colors.surface-deep}"
+    textColor: "{colors.hero-ink-accent}"
+    typography: "{typography.label}"
+  band-eyebrow:
+    backgroundColor: "{colors.surface-deep}"
+    textColor: "{colors.band-accent}"
+    typography: "{typography.label}"
 ---
 
 ## Overview
@@ -200,6 +364,67 @@ AION 2（永恒之塔 2）国服玩家资料站。视觉主张是**深渊里的�
 - 金属渐变文字（`.text-gilt`）是**标题专用**：`#fdf3d7 → #f0c75e → #b98a24`。
   它是本站唯一允许的「装饰性渐变」，用于 AION 2 主标与词条名，不要扩展到普通正文。
 - 紫蓝渐变背景禁止。现有渐变只有两处：`.hero-glow`（金 + 蓝的径向光晕，透明度 ≤ 0.16）与 `.text-gilt`。
+
+### 浅色主题（Light Theme · 第四十二轮）
+
+站点提供**深色（默认）/ 浅色**两套视觉，通过 Nav 右侧的主题按钮切换，用户选择持久化在
+`localStorage["aion2-theme"]`。两套主题**共用同一套语义令牌名**，组件类名零改动——
+换肤只发生在 `globals.css` 的 `:root` / `[data-theme="light"]` 两层。
+
+**机制约束（改动时必须遵守）**
+
+| 约束 | 原因 |
+|---|---|
+| `@theme` 必须写成 `@theme inline` | 非 inline 会在构建期把 `var(--c-ink)` 展开成字面量，浅色覆盖彻底失效 |
+| 主题预设脚本必须放在 `<head>` 内联且阻塞 | `data-theme` 决定**首帧颜色**；hydration 后再设 = 一次深色闪回 |
+| 主题态读 `document.documentElement` 的属性 | 服务端恒为 `dark`，客户端快照读真实值 → 天然无 hydration mismatch |
+| 禁止在组件里写 `dark:` 变体 | 主题切换靠 CSS 变量，不是 Tailwind 变体；写死变体会与令牌层打架 |
+| 组件内禁止硬编码 `rgba()` / `hex` | 硬编码 = 浅色下必然错色；一律走 `var(--c-*)` |
+
+**浅色美学定位：羊皮纸 + 墨蓝 + 古金**（不是纯白）
+
+| 语义 | 深色 | 浅色 | 说明 |
+|---|---|---|---|
+| abyss（页面底） | `#070b15` | `#f5f1e6` | 羊皮纸底，**不用纯白**（纯白廉价且刺眼） |
+| abyss-deep（更深分区） | `#04070f` | `#e8e1cd` | 呼吸区 / footer 的次级底 |
+| surface（卡片） | `#0d1424` | `#fffdf8` | 近白纸面，与 abyss 拉开极小亮度差 |
+| surface-2（内嵌块） | `#141d33` | `#ece5d3` | 输入框、悬浮态 |
+| line（描边） | `rgba(148,163,199,.14)` | `rgba(74,86,112,.16)` | 浅色下需**更实**才看得见 |
+| ink（正文） | `#e8ecf6` | `#1b2436` | 墨蓝 |
+| ink-dim | `#9aa4bd` | `#4a5670` | |
+| ink-faint | `#7d89a6` | `#566179` | |
+| gold | `#d9a93f` | `#8f6a14` | 浅色下必须**大幅压深**，否则金底白字不达标 |
+| gold-soft | `#f0c75e` | `#7c590e` | 金色文字一律用 soft；浅色下 soft 才是可读的深金 |
+| gold-deep | `#9a741f` | `#6f5110` | |
+| on-gold（金底上的字） | `#070b15` | `#fffdf8` | 深字 / 纸白，随主题翻转 |
+| bar-ink（彩色条上的字） | `#fffdf8` | `#0b1120` | 赛季条等彩色块上的文字 |
+| azure | `#58a6e8` | `#1d5fa8` | |
+| ember | `#e8703a` | `#9c3f17` | |
+| violet | `#b57be8` | `#6d3fb5` | |
+| jade | `#4fc98a` | `#17673f` | |
+
+**浅色对比度实测**（ink / ink-dim / ink-faint 在 paper / surface / surface-2 / abyss-deep 上）
+
+- ink：13.76 / 15.28 / 12.36 / 11.89
+- ink-dim：6.51 / 7.23 / 5.85 / 5.63
+- ink-faint：5.50 / 6.11 / 4.94 / 4.76
+- gold-soft（浅色主题的**金色文字**）：5.65 / 6.27 / 5.08 / 4.88 — 全部 ≥ AA(4.5)
+- azure 5.72 / ember 5.93 / violet 6.14 / jade 6.10 — 全部达标
+- **gold 在 surface-2 / abyss-deep 上仅 3.94 / 3.79，不达标** → 因此
+  gold **只作底色、边框、装饰**，作文字时必须用 gold-soft。这是浅色主题最关键的一条纪律。
+
+**浅色主题专属陷阱**
+
+1. **金色底按钮**：底色 gold 压深成 `#8f6a14`，文字用 `text-on-gold`（纸白）而非 `text-abyss`
+   （浅色下 abyss 是纸色 → 纸底纸字，完全不可读）。
+2. **彩色进度条上的字**：赛季条底色是 gold/azure/ember 半透明，字必须用 `text-bar-ink`，
+   浅色下是墨色；用 `text-on-gold` 或 `text-ink` 都会撞色。
+3. **立绘下缘渐隐**：职业卡底部渐变用 `var(--c-portrait-fade)`，
+   浅色下必须是**纸色**（`#ece5d3`）而非深色，否则人物会被洗白 / 被压黑。
+4. **遮罩层**：Nav 毛玻璃、弹窗遮罩、卡片叠加层统一用 `var(--c-overlay)`，
+   不要用 `bg-abyss/85` 这类「按深底色算透明度」的写法——浅色下 abyss 是浅色，遮罩会失效。
+5. **发光/阴影**：全部走 `var(--c-gold-glow*)` / `var(--c-violet-glow*)` / `var(--c-azure-glow)` /
+   `var(--c-shadow)`，浅色下这些值已调暗调透，避免发光过曝。
 
 ## Typography
 
@@ -255,6 +480,65 @@ AION 2（永恒之塔 2）国服玩家资料站。视觉主张是**深渊里的�
 理由：Slop Diagnostic tell ⑧ Center stack。单处居中大字报是刻意的构图选择；
 每页都插一条就会变成「每页中间插一条居中标语」的模板套路。
 
+### 全出血大图区（Hero / 呼吸区）· 第四十三轮
+
+Hero 与呼吸区是全站仅有的两处**全出血大图**。它们的底图与遮罩规则由本节约束，
+改动前必须先读这一节。
+
+**当前底图**
+
+| 位置 | 文件 | 原始来源 | 尺寸 / 体积 |
+|---|---|---|---|
+| Hero | `public/images/hero-dragon.webp` | `images/index/1772659046074-draupnir.jpg`（巨龙） | 1920×1080 · 107 KB |
+| 呼吸区 | `public/images/breath-sky-city.webp` | `images/index/...Zaser_Image.jpg`（天空之城） | 1920×1080 · 115 KB |
+
+**选型判据**（逐张做像素统计 + 实拍对比，不是"看着顺眼"）
+
+| 候选 | 均亮 | 中央亮 | 冷暖 | 判定 |
+|---|---|---|---|---|
+| 旧 `cover.jpg` | 83 | 66 | 暖 +49 | ✗ 浅色主题下暖橙城堡叠米色纸面 = 脏橙褐 |
+| 旧 `hero.avif` | 110 | 101 | 暖 +45 | ✗ 过亮且暖黄 |
+| 天空之城 zaser | 111 | 115 | 冷 −59 | △ **只适合深色主题**（浅色下白字压在亮云上仅 1.3:1）→ 改作呼吸区 |
+| 巨龙 draupnir | 72 | 55 | 冷 −21 | ✓ 冷调暗底，暗部够承载文字 → **深浅两主题同一张图都成立** → Hero |
+| 粉发少女 mirror-guide | 112 | 110 | 暖 +62 | ✗ 图内嵌有文字 |
+| 绿谷 vakron | 60 | 50 | 暖 +29 | ✗ 暖绿与「深渊蓝黑 + 金属金」冷调基底不搭 |
+
+**核心纪律**
+
+1. **Hero 与呼吸区不得用同一张图**。当前是「暗调巨龙（Hero）+ 明亮天空之城（呼吸区）」，
+   形成明暗 + 题材双重对比；同图会让「换气」变成「重复」。
+2. **Hero 底图必须够暗（中央最亮处 ≤ 165）**，否则浅色主题下白字压不住。
+   实测巨龙中央 155 → 靠 `--c-hero-vignette-a`（浅色 0.62 墨蓝）压到 93 → 白字 5.78:1。
+3. **遮罩必须走专用令牌，禁止用 `bg-abyss` 做渐隐**。
+   浅色主题的 `abyss` 是米白，用 `from-abyss … to-abyss` 会在暗图与页面底之间切出一条
+   水平硬边（实测：底部 1/5 突然变奶白）。正确做法是 `--c-hero-veil-*` / `--c-band-fade-*`
+   这类**主题语义各自独立**的令牌。
+4. **遮罩强度随底图明暗反向调整**：暗底图（Hero 巨龙）用重遮罩 0.58–0.62；
+   亮底图（呼吸区天空之城）浅色侧需 **0.86** 才能把中央提到 175+ 让深墨字达标。
+5. **浅色主题的 Hero 是"浅色页面里的深色区块"**——这不是 bug，是刻意对比。
+   巨龙退为剪影，白字 + 墨色柔光阴影立住。深色主题下同一张图保持全貌。
+6. **文字色不随主题反转**：`--c-hero-ink` 两主题都是白（墨字压在暗底上不可读）。
+   仅 eyebrow / 幽灵按钮 / ⌘K 等小元素按底色分别调整（见下表）。
+
+**Hero / 呼吸区文字令牌**
+
+| 令牌 | 深色 | 浅色 | 用途 |
+|---|---|---|---|
+| `--c-hero-ink` | `#ffffff` | `#ffffff` | 主标题 / 副标题 |
+| `--c-hero-ink-dim` | `rgba(255,255,255,.86)` | `rgba(255,255,255,.9)` | 正文 / 数字行 |
+| `--c-hero-ink-accent` | `#f0c75e` | `#ffe9a8` | eyebrow 小标语（亮天空上要更亮） |
+| `--c-hero-text-shadow` | 金辉光 + 黑影 | 墨色柔光 | 浅色下**不能**用白晕（压在暗图上无效） |
+| `--c-hero-ghost-ink` | `#f0c75e` | `#ffe9a8` | 幽灵按钮文字 |
+| `--c-hero-kbd-ink` | `#7d89a6` | `#4a5670` | ⌘K（在**纸白搜索框内**，浅色必须是墨色） |
+| `--c-band-accent` | `#f0c75e` | `#36425a` | 呼吸区 eyebrow（浅色下亮金只有 3.17:1） |
+
+**对比度实测**（纯背景法：隐藏文字后对同一 bbox 采样，避开抗锯齿边缘）
+
+- Hero / 深色：6.22 / 7.42 / 11.13 / 8.09 / 16.22 / 10.44–16.34 — 全部 ≥ AA
+- Hero / 浅色：4.69 / 5.78 / 6.83 / 5.40 / 10.69 / 5.06 / 6.11–10.45 — 全部 ≥ AA
+- 呼吸区 / 深色：11.16 / 6.65 / 7.48 — 全部 ≥ AA
+- 呼吸区 / 浅色：4.66 / 7.12 / 5.57 — 全部 ≥ AA
+
 ## Elevation & Depth
 
 - 深色界面不用阴影堆叠，用**描边 + 表面亮度差**表达层次：
@@ -279,8 +563,13 @@ AION 2（永恒之塔 2）国服玩家资料站。视觉主张是**深渊里的�
 
 ## Components
 
-- **主按钮**：金色胶囊底 + abyss 深色文字。页面上**只有一个**高强调主按钮。
+- **主按钮**：金色胶囊底 + `text-on-gold` 文字（深色=深字 / 浅色=纸白）。
+  页面上**只有一个**高强调主按钮。
 - **次按钮**：透明底 + 金色描边 + 金色文字。
+- **主题切换按钮**：`ThemeToggle` 组件，Nav 内（桌面 + 移动各一个），
+  圆形 32px、描边 `border-line`，图标随当前主题翻转（深色显太阳 / 浅色显月亮），
+  `aria-label` 与 `title` 同步描述「将切换到哪个主题」。图标由 `useSyncExternalStore`
+  订阅 `<html data-theme>` 得出，**不要**改成 useState + useEffect（会触发级联渲染 lint 错误）。
 - **章节标题**：`SectionTitle` 统一负责——金色菱形/短线 + 宽字距标题 + 可选副标 + 右侧「查看全部 →」。
   所有区块的章节标题走同一组件，不要各写各的。
 - **卡片**：`bg-surface` + `border-line` + `rounded-lg`；hover 上浮 + 金边。
@@ -289,7 +578,8 @@ AION 2（永恒之塔 2）国服玩家资料站。视觉主张是**深渊里的�
   数字是主角，图标只是辅助。
 - **徽章 / 胶囊标签**：`rounded-full` + 品质色描边 + 低透明度底 + 同色文字。
 - **表单**：`bg-surface-2` 输入框 + `focus:border-gold/60` + `focus:ring-1 focus:ring-gold/40`。
-  聚焦环必须是金色，不得换成浏览器默认蓝。
+  聚焦环必须是金色，不得换成浏览器默认蓝。**不要写 `[color-scheme:dark]`**——
+  它会把原生控件（日期选择、滚动条）锁死成深色，浅色主题下与纸面冲突。
 - **徽章稀有度色阶**（词条页已实现，不得随意改动）：
   传说 = 金，史诗 = 紫，稀有 = 蓝，其余 = ink-faint。
 
@@ -300,6 +590,8 @@ AION 2（永恒之塔 2）国服玩家资料站。视觉主张是**深渊里的�
 - 用金色引导视线：一个视口内的高强调元素不超过 2 个。
 - 数字、ID、版本号、参数值一律等宽。
 - 需要节奏变化时，换区块类型或换底色明暗，而不是只调 padding。
+- 新增颜色一律先加到 `globals.css` 的令牌层（`:root` + `[data-theme="light"]`），
+  再在组件里用语义类名（`bg-surface` / `text-ink-dim` / `text-bar-ink`）引用。
 - 改完视觉后跑一次 Slop Diagnostic 打分，并留下 `docs/` 截图基线。
 
 **Don't**
@@ -310,3 +602,9 @@ AION 2（永恒之塔 2）国服玩家资料站。视觉主张是**深渊里的�
 - 不要在正文里用「·」分隔的 meta 行，也不要用等宽小标签堆砌装饰。
 - 不要引入 shadcn 默认零彩度灰（oklch chroma 0）——本站所有中性色都带蓝灰倾向。
 - 不要在改造页面时顺手改 `globals.css` 的品牌令牌；令牌变更必须先改本文件。
+- **不要在组件里硬编码颜色**（`rgba(...)` / `#hex` / `text-white`）。
+  这是浅色主题最大的回归来源：深色下看不出问题，切到浅色就穿帮。
+  硬编码一律换成 `var(--c-*)`。
+- **不要用 `dark:` Tailwind 变体**表达主题差异，也不要写 `[color-scheme:dark]`。
+- 不要把 `@theme` 改成非 `inline`——那会让浅色覆盖全部失效。
+

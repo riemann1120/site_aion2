@@ -53,7 +53,7 @@ export function SeasonSection() {
                   className="pointer-events-none absolute inset-y-0 left-[148px] right-0"
                   style={{
                     backgroundImage:
-                      "linear-gradient(to right, rgba(148,163,199,0.07) 1px, transparent 1px)",
+                      "linear-gradient(to right, var(--c-grid-line) 1px, transparent 1px)",
                     backgroundSize: `calc(100% / ${cols}) 100%`,
                   }}
                 />
@@ -81,7 +81,7 @@ export function SeasonSection() {
                         }}
                       >
                         {e.more && (
-                          <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-xs text-abyss">
+                          <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-xs text-bar-ink">
                             →
                           </span>
                         )}

@@ -28,15 +28,27 @@ export function BreathBand() {
     <section className="relative overflow-hidden border-y border-line/70 bg-abyss">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src="/images/hero.avif"
+        src="/images/breath-sky-city.webp"
         alt=""
         aria-hidden
         className="absolute inset-0 h-full w-full object-cover object-center"
       />
-      <div className="absolute inset-0 bg-abyss/30" />
-      <div className="absolute inset-0 bg-linear-to-b from-abyss via-transparent to-abyss" />
+      {/* 文字遮罩（第四十三轮）：
+          底图为天空之城（明亮），文字行所在处背景亮暗横跨两极 → 小字对比度
+          在亮处跌到 4.16（浅色）/ 1.33（深色），未达 WCAG AA。
+          改用「中心椭圆遮罩 + 上下渐隐」：文字区始终有稳定底色。
+          上下渐隐走专用令牌 --c-band-fade-*（浅色下是半透明纸白），
+          不用 bg-abyss —— 浅色主题的 abyss 就是米白，实色渐隐会在
+          图片与页面底之间切出一条水平硬边。 */}
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_82%_74%_at_50%_50%,var(--c-band-scrim),transparent_86%)]" />
+      <div
+        className="absolute inset-0"
+        style={{
+          background: `linear-gradient(to bottom, var(--c-band-fade-top), var(--c-band-fade-mid) 42%, var(--c-band-fade-bottom))`,
+        }}
+      />
       <div className="relative mx-auto flex w-full max-w-4xl flex-col items-center px-4 py-24 text-center md:px-6 md:py-32">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.4em] text-gold-soft/80">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.4em] text-[var(--c-band-accent)]">
           Data is Truth
         </p>
         {/* P2：字阶 token text-band（30→48px 流式，字重 700 由 token 提供）
@@ -46,7 +58,7 @@ export function BreathBand() {
           <br className="hidden md:block" />
           逐版本同步，官方可溯源
         </h2>
-        <p className="mt-5 max-w-xl text-sm font-light leading-relaxed text-ink-dim">
+        <p className="mt-5 max-w-xl text-sm font-light leading-relaxed text-ink/85">
           每一个属性、每一处来源、每一个节点——我们只做转录与校验，不做创作。
         </p>
       </div>

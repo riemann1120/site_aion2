@@ -14,25 +14,25 @@ const rarityTone: Record<
     border: "border-gold/50",
     text: "bg-gold/15 text-gold-soft border-gold/30",
     tile: "from-gold/25 via-gold/5 to-transparent",
-    glow: "shadow-[0_0_24px_rgba(217,169,63,0.18)]",
+    glow: "shadow-[0_0_24px_var(--c-gold-glow)]",
   },
   神话: {
     border: "border-violet/60",
-    text: "bg-violet/20 text-[#d8b4fe] border-violet/40",
+    text: "bg-violet/20 text-violet-text border-violet/40",
     tile: "from-violet/30 via-violet/8 to-transparent",
-    glow: "shadow-[0_0_24px_rgba(181,123,232,0.22)]",
+    glow: "shadow-[0_0_24px_var(--c-violet-glow)]",
   },
   史诗: {
     border: "border-violet/50",
     text: "bg-violet/15 text-violet border-violet/30",
     tile: "from-violet/25 via-violet/5 to-transparent",
-    glow: "shadow-[0_0_24px_rgba(181,123,232,0.16)]",
+    glow: "shadow-[0_0_24px_var(--c-violet-glow-sm)]",
   },
   稀有: {
     border: "border-azure/50",
     text: "bg-azure/15 text-azure border-azure/30",
     tile: "from-azure/25 via-azure/5 to-transparent",
-    glow: "shadow-[0_0_24px_rgba(88,166,232,0.16)]",
+    glow: "shadow-[0_0_24px_var(--c-azure-glow)]",
   },
 };
 

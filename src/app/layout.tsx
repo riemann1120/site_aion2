@@ -40,6 +40,25 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
       className={`${geist.variable} ${geistMono.variable} ${cinzel.variable} h-full antialiased`}
     >
+      <head>
+        {/*
+          主题预设脚本（第四十二轮 · 浅色方案）：
+          在首帧渲染前读 localStorage 给 <html> 设 data-theme，
+          避免「先深色闪一下再变浅色」。必须内联且阻塞执行。
+
+          为什么不能用 useEffect（像 AnimFlag 那样 hydration 后再设）：
+          data-theme 决定首帧颜色，hydration 后才设 = 必然闪一下。
+          AnimFlag 的 .js 类只影响内容可见性，晚一帧无感，两者不同。
+
+          注意：脚本只写 <html> 的属性，React 不会因此产生 hydration mismatch
+          （html 上有 suppressHydrationWarning）。
+        */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem("aion2-theme");if(t==="light"){document.documentElement.setAttribute("data-theme","light");}else{document.documentElement.setAttribute("data-theme","dark");}}catch(e){document.documentElement.setAttribute("data-theme","dark");}})();`,
+          }}
+        />
+      </head>
       <body className="flex min-h-full flex-col bg-abyss font-sans">
         <AnimFlag />
         <UserProvider>{children}</UserProvider>

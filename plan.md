@@ -392,6 +392,71 @@
   - **实测（改后）**：390 与 360 下徽章均 `38x21` 单行、描述均单行（`44x17` / `55x17`），卡片高度统一 `111x205`（390）/ `101x192`（360），无折行无截断。桌面 md+ 布局不变。
   - **验证**：tsc 0 error / lint 0 error（2 原有 smoke unused warning）/ build 绿 / smoke **139 ✓** / 390·360 首页与 `/weibo` 无横向溢出。
 
+- **2026-12-18（第四十二轮 · 浅色视觉方案：Nav 主题切换按钮，双主题；工作区未提交）**
+  - **需求（用户提出）**：「能不能再做一套浅色的视觉方案？可以放在 nav 里和现有的这套方案做切换？」
+  - **架构决策**：**不复制一套类名**，而是把令牌层改成「CSS 变量 + `data-theme` 覆盖」——
+    `globals.css` 的 `@theme`（非 inline）改为 `@theme inline` + `:root { --c-* }` / `[data-theme="light"] { --c-* }` 两层，
+    组件侧继续用 `bg-surface` / `text-ink-dim` 等语义类名，**895 处令牌引用零改动**。
+    - `@theme` 必须 `inline`：非 inline 会在构建期把 `var(--c-ink)` 展开成字面量 → 浅色覆盖彻底失效（核心坑）。
+    - 组件内 29 处硬编码 `rgba()` / `#hex` / `text-white` 全部改为 `var(--c-*)`（阴影、金 glow、紫文字、遮罩层、网格线、Hero 径向压暗、textShadow）。
+  - **浅色美学定位**：**羊皮纸 + 墨蓝 + 古金**（不是纯白）。
+    abyss `#070b15`→`#f5f1e6`、surface `#0d1424`→`#fffdf8`、surface-2 `#141d33`→`#ece5d3`、
+    ink `#e8ecf6`→`#1b2436`、gold `#d9a93f`→`#8f6a14`、gold-soft `#f0c75e`→`#7c590e`、
+    功能色 azure/ember/violet/jade 同步压深；新增 `on-gold`（金底字）、`bar-ink`（彩条字）、`overlay`（遮罩）、`portrait-fade`（立绘渐隐）、`hero-shadow` 等语义变量。
+  - **对比度实测（浅色）**：ink 13.76/15.28/12.36/11.89、ink-dim 6.51/7.23/5.85/5.63、ink-faint 5.50/6.11/4.94/4.76、
+    gold-soft 5.65/6.27/5.08/4.88、azure 5.72 / ember 5.93 / violet 6.14 / jade 6.10 —— **全部 ≥ WCAG AA**。
+    **gold 在 surface-2/abyss-deep 仅 3.94/3.79 → gold 只作底色/边框/装饰，作文字必须用 gold-soft**（浅色最关键纪律）。
+  - **切换机制**（`src/components/ThemeToggle.tsx` + `layout.tsx`）：
+    - `<head>` 内联**阻塞**脚本读 `localStorage["aion2-theme"]` 立刻设 `<html data-theme>` → **首帧零闪烁**（实测首帧 `theme=light`、body 已是 `rgb(245,241,230)`）。
+      不能像 `AnimFlag` 那样 hydration 后再设（晚一帧 = 深色闪回浅色）。
+    - 组件用 `useSyncExternalStore` 订阅 `<html data-theme>`（MutationObserver），
+      服务端快照恒为 `dark` → 天然无 hydration mismatch；**不用 useState+useEffect**（触发 `react-hooks/set-state-in-effect` lint 错误）。
+    - Nav 桌面 + 移动各一个 32px 圆形按钮，深色显太阳 / 浅色显月亮，`aria-label` 同步描述目标主题。
+  - **浅色专属陷阱（已在 DESIGN.md 立规）**：①金底按钮必须 `text-on-gold`（用 `text-abyss` 会纸底纸字）；②彩色进度条字必须 `text-bar-ink`；③立绘下缘渐隐必须用 `var(--c-portrait-fade)`（浅色下若用深色会洗白人物）；④遮罩层用 `var(--c-overlay)`（`bg-abyss/85` 在浅色下 abyss 是浅色 → 遮罩失效）；⑤发光/阴影全部走 `var(--c-*-glow)` / `var(--c-shadow)`。
+  - **验证**：tsc 0 error / lint 0 error（2 原有 smoke unused warning）/ build 绿 / smoke **139 ✓** /
+    390·360 无横向溢出 / 首页·`/weibo`·`/db/item/[id]`·`/database`·`/classes` 浅色截图 vision 复核通过 /
+    console 0 error 0 warning / 切换→刷新保持主题 / `design.md lint` **0e 0w**。
+  - **注意**：smoke 必须在 **node 24**（`/Users/riemann/.nvm/versions/node/v24.18.0/bin`）下跑，
+    node 22 会报 `argon2Sync is not a function`（原生模块 interop 问题，与本轮改动无关）。
+
+- **2026-12-18（第四十三轮 · Hero / 呼吸区大图换新；工作区未提交）**
+  - **需求（用户提出）**：「cover.jpg 和 hero.avif 这两张图拉低了整体站点形象，尤其是在浅色主题下，cover.jpg 的视觉效果太差了。我在 public/images/index 目录下放了 4 张图，你看看怎样替换会更好看？」
+  - **选型方法（不靠"看着顺眼"）**：逐张做像素统计（均值亮度 / 中央亮度 / 冷暖 R−B）+ 实拍截图对比。
+    | 候选 | 均亮 | 中央亮 | 冷暖 | 判定 |
+    |---|---|---|---|---|
+    | 旧 cover.jpg | 83 | 66 | 暖 +49 | ✗ 浅色主题下暖橙城堡叠米色纸面 = 脏橙褐 |
+    | 旧 hero.avif | 110 | 101 | 暖 +45 | ✗ 过亮且暖黄 |
+    | 天空之城 zaser | 111 | 115 | 冷 −59 | △ 只适合深色主题 → 改作呼吸区 |
+    | 巨龙 draupnir | 72 | 55 | 冷 −21 | ✓ 冷调暗底，暗部够承载文字 → Hero |
+    | 粉发少女 mirror-guide | 112 | 110 | 暖 +62 | ✗ 图内嵌有文字 |
+    | 绿谷 vakron | 60 | 50 | 暖 +29 | ✗ 暖绿与冷调品牌基底不搭 |
+    - **最终**：Hero = `hero-dragon.webp`（巨龙，1920×1080 / 107 KB），呼吸区 = `breath-sky-city.webp`（天空之城 / 115 KB）。
+      两者**刻意不同图**：暗调巨龙 + 明亮天空 = 明暗与题材双重对比，避免"换气"变成"重复"。
+    - 旧图 `cover.jpg` / `hero.avif` 及中间产物已删除（无引用）；`images/index/` 原图保留作为选型溯源。
+  - **关键技术修正（对比度实测驱动的迭代）**：
+    - **白字 vs 亮底不兼容**：天空之城做 Hero 时，浅色主题下白字压在亮云上实测仅 **1.19–1.31:1**（远低于 AA）。
+      根因是白字只在**暗底**成立。→ 结论：Hero 必须选**暗底图**（巨龙中央亮部 155，靠遮罩压到 93 → 白字 5.78:1）。
+    - **遮罩不能用 `bg-abyss` 做渐隐**：浅色主题的 abyss 就是米白，`from-abyss … to-abyss` 会在暗图与页面底之间
+      切出一条**水平硬边**（实测底部 1/5 突然变奶白）。→ 新增**主题语义各自独立**的令牌：
+      `--c-hero-veil-top/mid/bottom`、`--c-band-fade-top/mid/bottom`、`--c-band-scrim`、`--c-band-accent`。
+    - **遮罩强度随底图明暗反向调**：暗底图（Hero）浅色侧 0.58–0.62；亮底图（呼吸区）浅色侧需 **0.86**
+      才能把中央提到 175+ 让深墨字达标。
+    - **Hero 文字色不随主题反转**：`--c-hero-ink` 两主题都是白（墨字压暗底不可读）。
+      例外是 eyebrow / 幽灵按钮 / ⌘K 这类小元素按所在底色分别调
+      （⌘K 在**纸白搜索框内**，浅色必须是墨色 → 之前误设浅色导致 1.23:1）。
+    - **浅色主题的 Hero 是"浅色页面里的深色区块"**——刻意对比，非 bug：巨龙退为剪影，白字 + 墨色柔光阴影立住。
+  - **测量方法沉淀（重要）**：朴素"bbox 内最亮/最暗像素"法**不可靠**——抗锯齿边缘与 text-shadow 辉光会把
+    文字自身的白像素算成背景。正确做法 = **纯背景法**：先把该区块所有文字 `visibility:hidden`，
+    截同一 bbox 的纯背景图，再在背景图上采样；同时用 `color-mix(in srgb, <color> 100%, transparent)`
+    把 `oklab()` / alpha 颜色强制归一为 rgb（否则解析出的分量不是 sRGB，比值全错）。
+  - **对比度实测（纯背景法）**：Hero 深色 6.22/7.42/11.13/8.09/16.22/10.44–16.34；Hero 浅色 4.69/5.78/6.83/5.40/10.69/5.06/6.11–10.45；
+    呼吸区深色 11.16/6.65/7.48；呼吸区浅色 4.66/7.12/5.57 —— **全部 ≥ WCAG AA**。
+  - **验证**：tsc 0 error / lint 0 error（2 原有 smoke unused warning）/ build 绿 / smoke **139 ✓** /
+    390·360 × 5 页面无横向溢出 / console 0 error 0 warning / 桌面+移动两主题截图 vision 复核通过 /
+    `design.md lint` **0e 0w**（新增 4 个 colors 令牌 + 6 个 components 映射，含 `hero-bg`/`band-bg` 等效底色）。
+  - **DESIGN.md 新增节**「全出血大图区（Hero / 呼吸区）· 第四十三轮」——含选型表、6 条核心纪律、
+    文字令牌对照表、对比度实测值。**改动 Hero / 呼吸区前必读**。
+
 ## 七、阶段交接总结（2026-12-08 收尾 · 新会话从这里读起）
 
 > 本阶段（2026-12-05 立项 → 12-08 词条详情页升级与 console 清理）暂告段落。以下为交接摘要，供新会话快速恢复上下文。

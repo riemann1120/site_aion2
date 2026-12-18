@@ -22,9 +22,9 @@ const inputCls =
   "w-full rounded-lg border border-line bg-surface-2/70 px-3 py-2 text-sm text-ink placeholder:text-ink-faint transition-colors focus:border-gold/60 focus:outline-none focus:ring-1 focus:ring-gold/40";
 const labelCls = "mb-1.5 block text-xs text-ink-dim";
 const selectCls =
-  "shrink-0 rounded-lg border border-line bg-surface-2/70 px-2 py-2 text-sm text-ink [color-scheme:dark] transition-colors focus:border-gold/60 focus:outline-none focus:ring-1 focus:ring-gold/40";
+  "shrink-0 rounded-lg border border-line bg-surface-2/70 px-2 py-2 text-sm text-ink transition-colors focus:border-gold/60 focus:outline-none focus:ring-1 focus:ring-gold/40";
 const goldBtnCls =
-  "w-full rounded-full bg-gold py-2.5 text-sm font-semibold text-abyss transition-all hover:bg-gold-soft hover:shadow-[0_0_18px_rgba(217,169,63,0.35)] disabled:cursor-not-allowed disabled:opacity-60";
+  "w-full rounded-full bg-gold py-2.5 text-sm font-semibold text-on-gold transition-all hover:bg-gold-soft hover:shadow-[0_0_18px_var(--c-gold-glow-sm)] disabled:cursor-not-allowed disabled:opacity-60";
 const ghostBtnCls =
   "shrink-0 rounded-lg border border-line px-3 py-2 text-xs text-ink-dim transition-colors hover:border-gold/50 hover:text-gold-soft disabled:cursor-not-allowed disabled:opacity-40";
 
@@ -114,7 +114,7 @@ export function RecoverClient() {
   const identityErr = errOf("identity");
 
   return (
-    <div className="mx-auto w-full max-w-md rounded-2xl border border-line bg-surface p-6 shadow-[0_24px_60px_rgba(4,7,15,0.65)] md:p-7">
+    <div className="mx-auto w-full max-w-md rounded-2xl border border-line bg-surface p-6 shadow-[0_24px_60px_var(--c-shadow)] md:p-7">
       <div className="flex items-start justify-between">
         <div>
           <span className="flex items-center gap-2 text-lg font-semibold">
@@ -155,7 +155,7 @@ export function RecoverClient() {
               }}
               className={`rounded-full py-1.5 text-xs transition-colors ${
                 channel === c
-                  ? "bg-gold font-semibold text-abyss"
+                  ? "bg-gold font-semibold text-on-gold"
                   : "text-ink hover:text-gold-soft"
               }`}
             >

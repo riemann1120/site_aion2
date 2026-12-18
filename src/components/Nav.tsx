@@ -9,6 +9,7 @@ import { GoldDiamond, Icon } from "./icons";
 import { LoginModal } from "./auth/LoginModal";
 import { RegisterModal } from "./auth/RegisterModal";
 import { AccountClient } from "./account/AccountClient";
+import { ThemeToggle } from "./ThemeToggle";
 import { useUser } from "./UserContext";
 
 const links = [
@@ -57,7 +58,7 @@ export function Nav() {
 
   return (
     <header className="sticky top-0 z-50 px-3 pt-3 md:px-6">
-      <div className="mx-auto max-w-7xl rounded-2xl border border-line bg-abyss/85 px-4 py-2.5 backdrop-blur-md md:px-5">
+      <div className="mx-auto max-w-7xl rounded-2xl border border-line bg-[var(--c-overlay)] px-4 py-2.5 backdrop-blur-md md:px-5">
         <div className="flex items-center justify-between gap-4">
           {/* Logo：金色菱形 + 站名 */}
           <a
@@ -132,12 +133,14 @@ export function Nav() {
             {!user && (
               <button
                 type="button"
-                className={`hidden rounded-full bg-gold px-4 py-1.5 text-xs font-semibold text-abyss transition-all hover:bg-gold-soft hover:shadow-[0_0_18px_rgba(217,169,63,0.35)] md:block ${btnFocus}`}
+                className={`hidden rounded-full bg-gold px-4 py-1.5 text-xs font-semibold text-on-gold transition-all hover:bg-gold-soft hover:shadow-[0_0_18px_var(--c-gold-glow-sm)] md:block ${btnFocus}`}
                 onClick={() => setRegOpen(true)}
               >
                 注册
               </button>
             )}
+            {/* 主题切换（深色 ↔ 浅色；第四十二轮） */}
+            <ThemeToggle />
             {/* 移动端搜索入口（V4；桌面搜索钮 hidden sm:flex → 移动端不可见，
                 补一个图标钮，aria-label 同语义） */}
             <Link
@@ -219,7 +222,7 @@ export function Nav() {
                 </button>
                 <button
                   type="button"
-                  className={`flex-1 rounded-full bg-gold px-4 py-2 text-xs font-semibold text-abyss transition-all hover:bg-gold-soft hover:shadow-[0_0_18px_rgba(217,169,63,0.35)] ${btnFocus}`}
+                  className={`flex-1 rounded-full bg-gold px-4 py-2 text-xs font-semibold text-on-gold transition-all hover:bg-gold-soft hover:shadow-[0_0_18px_var(--c-gold-glow-sm)] ${btnFocus}`}
                   onClick={() => {
                     setOpen(false);
                     setRegOpen(true);
@@ -298,7 +301,7 @@ function UserMenu({
         )}
       </button>
       {open && (
-        <div className="absolute right-0 top-10 z-50 w-48 rounded-xl border border-line bg-surface-2 p-2 shadow-[0_16px_40px_rgba(4,7,15,0.6)]">
+        <div className="absolute right-0 top-10 z-50 w-48 rounded-xl border border-line bg-surface-2 p-2 shadow-[0_16px_40px_var(--c-shadow-strong)]">
           <p className="truncate px-2 pb-2 pt-1 text-sm text-ink">
             {user.username}
           </p>

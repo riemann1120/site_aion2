@@ -24,7 +24,7 @@ export function LoginLanding({ next }: { next: string | null }) {
   }, []);
 
   return (
-    <div className="w-full max-w-md rounded-2xl border border-line bg-surface p-6 text-center shadow-[0_24px_60px_rgba(4,7,15,0.65)] md:p-7">
+    <div className="w-full max-w-md rounded-2xl border border-line bg-surface p-6 text-center shadow-[0_24px_60px_var(--c-shadow)] md:p-7">
       <p className="text-sm text-ink">需要登录后才能继续访问</p>
       <p className="mt-1.5 text-xs text-ink-faint">
         {next ? `登录后将返回：${next}` : "登录后可发布、互动并查看关注与粉丝列表。"}
@@ -33,7 +33,7 @@ export function LoginLanding({ next }: { next: string | null }) {
         <button
           type="button"
           onClick={openLogin}
-          className="rounded-full bg-gold py-2.5 text-sm font-semibold text-abyss transition-all hover:bg-gold-soft hover:shadow-[0_0_18px_rgba(217,169,63,0.35)]"
+          className="rounded-full bg-gold py-2.5 text-sm font-semibold text-on-gold transition-all hover:bg-gold-soft hover:shadow-[0_0_18px_var(--c-gold-glow-sm)]"
         >
           登录
         </button>

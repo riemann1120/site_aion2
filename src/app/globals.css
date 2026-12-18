@@ -1,34 +1,237 @@
 @import "tailwindcss";
 
-@theme {
-  /* 底色：aion2hub 式深蓝黑，非纯黑 */
-  --color-abyss: #070b15;
-  --color-abyss-deep: #04070f;
-  --color-surface: #0d1424;
-  --color-surface-2: #141d33;
+/* ============================================================================
+   颜色令牌 = 可切换的两套值（第四十二轮 · 浅色方案）
 
-  /* 描边：极细、低透明度 */
-  --color-line: rgba(148, 163, 199, 0.14);
+   做法：颜色全部定义成语义 CSS 变量（--c-abyss / --c-gold / ...），
+   Tailwind 的 `@theme inline` 只做一次引用。于是：
 
-  /* 品牌金：金属质感（logo / 按钮 / 徽章 / 装饰线） */
-  --color-gold: #d9a93f;
-  --color-gold-soft: #f0c75e;
-  --color-gold-deep: #9a741f;
+     - 组件里的 `bg-abyss` / `text-ink` / `border-line` 等类名**完全不用改**
+       （全站 895 处引用零改动）；
+     - 换肤 = 覆盖 :root 下的变量值（`[data-theme="light"]`）；
+     - 令牌值只在这里和 DESIGN.md 两处维护。
 
-  /* 功能色 */
-  --color-azure: #58a6e8;
-  --color-ember: #e8703a;
-  --color-violet: #b57be8;
-  --color-jade: #4fc98a;
+   ⚠️ 必须用 `inline`（而非普通 @theme）：普通 @theme 会在构建期把变量值
+   展开成字面量，浅色覆盖就失效了。`@theme inline` 保留 var() 引用。
+   ============================================================================ */
 
-  /* 文字 */
-  --color-ink: #e8ecf6;
-  --color-ink-dim: #9aa4bd;
+:root {
+  /* ---- 底色：aion2hub 式深蓝黑，非纯黑（深色方案 = 默认） ---- */
+  --c-abyss: #070b15;
+  --c-abyss-deep: #04070f;
+  --c-surface: #0d1424;
+  --c-surface-2: #141d33;
+
+  /* ---- 描边：极细、低透明度 ---- */
+  --c-line: rgba(148, 163, 199, 0.14);
+
+  /* ---- 品牌金：金属质感（logo / 按钮 / 徽章 / 装饰线） ---- */
+  --c-gold: #d9a93f;
+  --c-gold-soft: #f0c75e;
+  --c-gold-deep: #9a741f;
+
+  /* ---- 功能色 ---- */
+  --c-azure: #58a6e8;
+  --c-ember: #e8703a;
+  --c-violet: #b57be8;
+  --c-jade: #4fc98a;
+
+  /* ---- 文字 ---- */
+  --c-ink: #e8ecf6;
+  --c-ink-dim: #9aa4bd;
   /* ink-faint 由 #5f6a85 提到 #7d89a6：原值在 abyss 底上仅 3.64:1，未达 WCAG AA(4.5:1)。
      新值在 abyss/surface/surface-2/abyss-deep 上分别为 5.62 / 5.25 / 4.79 / 5.76，全底色达标，
      仍保留「最弱一级文字」的层级差（ink 16.6 → ink-dim 7.9 → ink-faint 5.6）。
      校验见 DESIGN.md + `npx @google/design.md lint` */
-  --color-ink-faint: #7d89a6;
+  --c-ink-faint: #7d89a6;
+
+  /* ---- 主题相关辅助值（浅色方案需要，深色下为默认） ---- */
+  /* 金底按钮上的文字色：深色方案用 abyss 底色，浅色方案用纸白 */
+  --c-on-gold: #070b15;
+  /* 金属渐变文字（.text-gilt）三段色 */
+  --c-gilt-1: #fdf3d7;
+  --c-gilt-2: #f0c75e;
+  --c-gilt-3: #b98a24;
+  /* 深色遮罩（弹窗 backdrop）与深色阴影基色 */
+  --c-scrim: rgba(4, 7, 15, 0.75);
+  --c-shadow: rgba(4, 7, 15, 0.65);
+  /* Hero 中心径向压暗（压住标题所在区域的亮度） */
+  --c-hero-vignette-a: rgba(7, 11, 21, 0.75);
+  /* 呼吸区文字遮罩：文字区必须始终有稳定暗底，否则原图亮部会让小字对比度跌破 AA */
+  --c-band-scrim: rgba(7, 11, 21, 0.92);
+  /* 呼吸区上下边缘渐隐：深色下渐隐=沉入墨蓝（实色），浅色下渐隐=半透明纸白
+     —— 浅色若用实色米白会在图片与页面底之间留一条水平硬边。 */
+  --c-band-fade-top: rgba(7, 11, 21, 0.9);
+  --c-band-fade-bottom: rgba(7, 11, 21, 0.9);
+  --c-band-fade-mid: rgba(7, 11, 21, 0);
+  /* 呼吸区小标语（Data is Truth）：深色用亮金，浅色用深金（浅底上亮金只有 1.86:1） */
+  --c-band-accent: #f0c75e;
+  --c-hero-vignette-b: rgba(7, 11, 21, 0.3);
+  /* 弹窗/下拉阴影强度 */
+  --c-shadow-strong: rgba(4, 7, 15, 0.6);
+  /* 季节区网格衬底线 */
+  --c-grid-line: rgba(148, 163, 199, 0.07);
+  /* 紫/史诗色文字（浅色下需更深才够对比） */
+  --c-violet-text: #b57be8;
+  /* 金色辉光强度（Hero 标题光晕 / 金底按钮投影） */
+  --c-gold-glow: rgba(217, 169, 63, 0.4);
+  --c-gold-shadow: rgba(217, 169, 63, 0.55);
+  --c-gold-glow-sm: rgba(217, 169, 63, 0.35);
+  --c-gold-glow-xs: rgba(217, 169, 63, 0.3);
+  /* 功能色辉光（词条页 / 装备区 rarity aura） */
+  --c-violet-glow: rgba(181, 123, 232, 0.24);
+  --c-violet-glow-sm: rgba(181, 123, 232, 0.16);
+  --c-azure-glow: rgba(88, 166, 232, 0.18);
+  --c-hero-shadow: rgba(0, 0, 0, 0.7);
+  --c-hero-text-shadow: 0 0 44px var(--c-gold-glow), 0 2px 26px var(--c-hero-shadow);
+  /* Hero 文字色：深色主题 = 白字（原设计）；浅色主题底图是亮天空，
+     白字靠阴影 + 局部压暗立住，墨色会与薄雾遮罩同色相撞。 */
+  --c-hero-ink: #ffffff;
+  --c-hero-ink-dim: rgba(255, 255, 255, 0.86);
+  --c-hero-ink-accent: #f0c75e;
+  /* Hero 幽灵按钮（浅底深字 / 暗底亮字） */
+  --c-hero-ghost-border: rgba(217, 169, 63, 0.4);
+  --c-hero-ghost-border-hover: rgba(217, 169, 63, 0.7);
+  --c-hero-ghost-ink: #f0c75e;
+  --c-hero-ghost-bg: rgba(217, 169, 63, 0.1);
+  --c-hero-kbd-ink: #7d89a6;
+  /* Hero 三段遮罩（顶 / 中 / 底）：深色 = 墨蓝压暗，保证白字对比度 */
+  --c-hero-veil-top: rgba(7, 11, 21, 0.45);
+  --c-hero-veil-mid: rgba(7, 11, 21, 0.55);
+  --c-hero-veil-bottom: rgba(7, 11, 21, 0.9);
+  /* 彩色进度条上的文字（浅色主题：墨色；深色主题：纸色） */
+  --c-bar-ink: #0b1120;
+  /* 立绘下缘渐隐（与卡底同色；浅色主题需更弱，否则洗白人物） */
+  --c-portrait-fade: #141d33;
+  --c-portrait-fade-mid: rgba(20, 29, 51, 0.25);
+  --c-overlay: rgba(4, 7, 15, 0.78);
+  /* 页面整体 color-scheme（原生控件：滚动条 / 表单 / 日期选择） */
+  color-scheme: dark;
+}
+
+/* ============================================================================
+   浅色方案 = 羊皮纸 + 墨蓝 + 古金
+   不是纯白：纯白会让金色失去质感，也让立绘失去「深渊」的呼应。
+   底色分四层（paper → surface → surface-2 → abyss-deep），保持深色方案的
+   「靠表面亮度差表达层级」纪律，只是方向反过来（深色是暗→亮，浅色是亮→灰）。
+   ============================================================================ */
+[data-theme="light"] {
+  --c-abyss: #f5f1e6; /* 页面底 = 羊皮纸 */
+  --c-abyss-deep: #e8e1cd; /* 更深的分区底（页脚 / 明暗交替带） */
+  --c-surface: #fffdf8; /* 卡片底（比页面底更亮 = 浮起） */
+  --c-surface-2: #ece5d3; /* 内嵌块 / 输入框 / 悬浮态 */
+
+  --c-line: rgba(74, 86, 112, 0.16);
+
+  --c-gold: #8f6a14; /* 主强调：深古金（白字在它上面 4.95:1 ✓） */
+  --c-gold-soft: #7c590e; /* 浅底上的金色文字（纸底 5.65:1 ✓） */
+  --c-gold-deep: #6f5110;
+
+  --c-azure: #1d5fa8;
+  --c-ember: #9c3f17;
+  --c-violet: #6d3fb5;
+  --c-jade: #17673f;
+
+  --c-ink: #1b2436;
+  --c-ink-dim: #4a5670;
+  --c-ink-faint: #566179;
+
+  /* 金底按钮在浅色下用纸白文字（深色下用 abyss 文字） */
+  --c-on-gold: #fffdf8;
+  /* 金属渐变文字在浅底上要「压下去」：深古金 → 焦褐 → 更深 */
+  --c-gilt-1: #f0c75e;
+  --c-gilt-2: #8f6a14;
+  --c-gilt-3: #5c3f0a;
+  /* 遮罩在浅色下用半透明墨蓝（仍是深色遮罩，压住弹窗背后的内容） */
+  --c-scrim: rgba(27, 36, 54, 0.55);
+  --c-shadow: rgba(27, 36, 54, 0.16);
+  /* 浅色主题：底图巨龙中央有高光躯体（实测亮到 155-165），白字压不住。
+     中心必须**重压**到 70 以下（白字才能到 7:1）→ 巨龙退为剪影，
+     换来"浅色页面里的深色 Hero 区块"这一层对比。 */
+  --c-hero-vignette-a: rgba(27, 36, 54, 0.62);
+  --c-band-scrim: rgba(245, 241, 230, 0.86);
+  --c-band-fade-top: rgba(245, 241, 230, 0.55);
+  --c-band-fade-bottom: rgba(245, 241, 230, 0.72);
+  --c-band-fade-mid: rgba(245, 241, 230, 0);
+  --c-band-accent: #36425a;
+  --c-hero-vignette-b: rgba(27, 36, 54, 0.34);
+  --c-shadow-strong: rgba(27, 36, 54, 0.14);
+  --c-grid-line: rgba(74, 86, 112, 0.09);
+  --c-violet-text: #6d3fb5;
+  --c-gold-glow: rgba(143, 106, 20, 0.28);
+  --c-gold-shadow: rgba(143, 106, 20, 0.35);
+  --c-gold-glow-sm: rgba(143, 106, 20, 0.22);
+  --c-gold-glow-xs: rgba(143, 106, 20, 0.2);
+  --c-violet-glow: rgba(109, 63, 181, 0.18);
+  --c-violet-glow-sm: rgba(109, 63, 181, 0.12);
+  --c-azure-glow: rgba(29, 95, 168, 0.14);
+  --c-hero-shadow: rgba(27, 36, 54, 0.25);
+  /* 浅色主题：Hero 底图是**亮天空**，压暗过多会吃掉建筑细节。
+     策略 = 只做轻度墨蓝薄雾（保通透）+ 标题维持白色 + 白色柔光阴影
+     （与深色主题一致，标题色不随主题反转，避免同色相撞）。
+     底部渐隐用纸白，与页面底色同源 → 天然无缝，不会切出硬边。 */
+  --c-hero-veil-top: rgba(27, 36, 54, 0.58);
+  --c-hero-veil-mid: rgba(27, 36, 54, 0.46);
+  /* 底部不能渐隐到纸白：底图是暗调巨龙，纸白渐隐会与暗图切出一条奶白硬边。
+     改用墨蓝渐隐 → 与图调一致，页面下方的浅色区块自己接续。 */
+  --c-hero-veil-bottom: rgba(27, 36, 54, 0.72);
+  /* Hero 文字阴影：浅色下底图是亮天空，阴影必须换成**白色柔光**，
+     否则墨色阴影压在亮图上等于没有；文字保持白色靠阴影与微压暗立住。 */
+  --c-hero-text-shadow: 0 0 26px rgba(7, 11, 21, 0.8), 0 2px 18px rgba(7, 11, 21, 0.65);
+  --c-hero-ink: #ffffff;
+  --c-hero-ink-dim: rgba(255, 255, 255, 0.9);
+  --c-hero-ink-accent: #ffe9a8;
+  /* 浅色主题的 Hero 是暗底区块 → 幽灵按钮与 kbd 都要**变亮** */
+  --c-hero-ghost-border: rgba(255, 233, 168, 0.55);
+  --c-hero-ghost-border-hover: rgba(255, 233, 168, 0.85);
+  --c-hero-ghost-ink: #ffe9a8;
+  --c-hero-ghost-bg: rgba(255, 233, 168, 0.12);
+  --c-hero-kbd-ink: #4a5670;
+  --c-bar-ink: #fffdf8;
+  /* 浅色：卡底是纸色，渐隐必须**弱得多**——深色下渐隐到实色是「融入夜色」，
+     浅色下渐隐到实米色会把人物腿部吃掉一半。改用半透明纸色，保留轮廓。 */
+  --c-portrait-fade: rgba(236, 229, 211, 0.72);
+  --c-portrait-fade-mid: rgba(236, 229, 211, 0.16);
+  --c-overlay: rgba(245, 241, 230, 0.86);
+
+  color-scheme: light;
+}
+
+@theme inline {
+  /* 底色：aion2hub 式深蓝黑，非纯黑 */
+  --color-abyss: var(--c-abyss);
+  --color-abyss-deep: var(--c-abyss-deep);
+  --color-surface: var(--c-surface);
+  --color-surface-2: var(--c-surface-2);
+
+  /* 描边：极细、低透明度 */
+  --color-line: var(--c-line);
+
+  /* 品牌金：金属质感（logo / 按钮 / 徽章 / 装饰线） */
+  --color-gold: var(--c-gold);
+  --color-gold-soft: var(--c-gold-soft);
+  --color-gold-deep: var(--c-gold-deep);
+
+  /* 功能色 */
+  --color-azure: var(--c-azure);
+  --color-ember: var(--c-ember);
+  --color-violet: var(--c-violet);
+  --color-jade: var(--c-jade);
+
+  /* 文字 */
+  --color-ink: var(--c-ink);
+  --color-ink-dim: var(--c-ink-dim);
+  /* ink-faint 由 #5f6a85 提到 #7d89a6：原值在 abyss 底上仅 3.64:1，未达 WCAG AA(4.5:1)。
+     新值在 abyss/surface/surface-2/abyss-deep 上分别为 5.62 / 5.25 / 4.79 / 5.76，全底色达标，
+     仍保留「最弱一级文字」的层级差（ink 16.6 → ink-dim 7.9 → ink-faint 5.6）。
+     校验见 DESIGN.md + `npx @google/design.md lint` */
+  --color-ink-faint: var(--c-ink-faint);
+
+  /* 金底按钮文字色（深色=深字，浅色=纸白） */
+  --color-on-gold: var(--c-on-gold);
+
+  /* 彩色进度条/色块上的文字（深色=纸白，浅色=墨色） */
+  --color-bar-ink: var(--c-bar-ink);
 
   /* 动效缓动（premium 标准：expo-out） */
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
@@ -70,26 +273,36 @@ html {
 }
 
 body {
-  background: var(--color-abyss);
-  color: var(--color-ink);
+  background: var(--c-abyss);
+  color: var(--c-ink);
 }
 
 ::selection {
   background: rgba(217, 169, 63, 0.3);
   color: #fff;
 }
+[data-theme="light"] ::selection {
+  background: rgba(143, 106, 20, 0.24);
+  color: #1b2436;
+}
 
 /* 英雄区背景：多层径向光晕（金 + 蓝），呼应 aion2hub 的"深色渐变/噪点"处理
-   P0：移除低透明度紫色层（避免 AI 模板痕迹清单里的紫调光斑） */
+   P0：移除低透明度紫色层（避免 AI 模板痕迹清单里的紫调光斑）
+   浅色方案：金色晕改为更淡的暖金，蓝色晕在纸底上几乎不可见 → 保留但极淡 */
 .hero-glow {
   background:
     radial-gradient(1100px 480px at 50% -8%, rgba(217, 169, 63, 0.16), transparent 62%),
     radial-gradient(820px 400px at 82% 14%, rgba(88, 166, 232, 0.1), transparent 60%);
 }
+[data-theme="light"] .hero-glow {
+  background:
+    radial-gradient(1100px 480px at 50% -8%, rgba(212, 175, 90, 0.22), transparent 64%),
+    radial-gradient(820px 400px at 82% 14%, rgba(150, 190, 230, 0.16), transparent 62%);
+}
 
 /* 金色渐变文字（AION 2 标题 / 详情页强调） */
 .text-gilt {
-  background: linear-gradient(180deg, #fdf3d7 0%, #f0c75e 46%, #b98a24 100%);
+  background: linear-gradient(180deg, var(--c-gilt-1) 0%, var(--c-gilt-2) 46%, var(--c-gilt-3) 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -168,6 +381,14 @@ html.js .skel {
   );
   background-size: 200% 100%;
   animation: skel-sweep 1.8s linear infinite;
+}
+[data-theme="light"] html.js .skel {
+  background: linear-gradient(
+    100deg,
+    rgba(74, 86, 112, 0.06) 32%,
+    rgba(74, 86, 112, 0.15) 50%,
+    rgba(74, 86, 112, 0.06) 68%
+  );
 }
 html.js .skel-img {
   opacity: 0;

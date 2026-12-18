@@ -28,7 +28,7 @@ const inputCls =
 const labelCls = "mb-1.5 block text-xs text-ink-dim";
 /** 区号下拉：与输入框同族，宽度随内容（首项 = 默认区号） */
 const selectCls =
-  "shrink-0 rounded-lg border border-line bg-surface-2/70 px-2 py-2 text-sm text-ink [color-scheme:dark] transition-colors focus:border-gold/60 focus:outline-none focus:ring-1 focus:ring-gold/40";
+  "shrink-0 rounded-lg border border-line bg-surface-2/70 px-2 py-2 text-sm text-ink transition-colors focus:border-gold/60 focus:outline-none focus:ring-1 focus:ring-gold/40";
 
 /**
  * 注册弹窗（U2a 邮箱线）。
@@ -208,11 +208,11 @@ export function RegisterModal({
         aria-label="关闭注册"
         tabIndex={open ? 0 : -1}
         onClick={close}
-        className="absolute inset-0 bg-abyss-deep/75 backdrop-blur-sm"
+        className="absolute inset-0 bg-[var(--c-overlay)] backdrop-blur-sm"
       />
 
       {rendered && (
-        <div className="relative w-full max-w-md rounded-2xl border border-line bg-surface p-6 shadow-[0_24px_60px_rgba(4,7,15,0.65)] md:p-7">
+        <div className="relative w-full max-w-md rounded-2xl border border-line bg-surface p-6 shadow-[0_24px_60px_var(--c-shadow)] md:p-7">
         {/* 头部 */}
         <div className="flex items-start justify-between">
           <div>
@@ -254,7 +254,7 @@ export function RegisterModal({
                 onClick={() => setChannel(c)}
                 className={`rounded-full py-1.5 text-xs transition-colors ${
                   channel === c
-                    ? "bg-gold font-semibold text-abyss"
+                    ? "bg-gold font-semibold text-on-gold"
                     : "text-ink hover:text-gold-soft"
                 }`}
               >
@@ -410,7 +410,7 @@ export function RegisterModal({
             type={result?.ok ? "button" : "submit"}
             disabled={submitting}
             onClick={result?.ok ? close : undefined}
-            className="rounded-full bg-gold py-2.5 text-sm font-semibold text-abyss transition-all hover:bg-gold-soft hover:shadow-[0_0_18px_rgba(217,169,63,0.35)] disabled:opacity-60"
+            className="rounded-full bg-gold py-2.5 text-sm font-semibold text-on-gold transition-all hover:bg-gold-soft hover:shadow-[0_0_18px_var(--c-gold-glow-sm)] disabled:opacity-60"
           >
             {submitting
               ? "注册中…"

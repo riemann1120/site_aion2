@@ -167,7 +167,7 @@ export function SearchClient({
         </span>
         <button
           type="submit"
-          className="shrink-0 rounded-full bg-gold px-5 py-2 text-xs font-semibold text-abyss transition-all hover:bg-gold-soft hover:shadow-[0_0_18px_rgba(217,169,63,0.35)]"
+          className="shrink-0 rounded-full bg-gold px-5 py-2 text-xs font-semibold text-on-gold transition-all hover:bg-gold-soft hover:shadow-[0_0_18px_var(--c-gold-glow-sm)]"
         >
           搜索
         </button>

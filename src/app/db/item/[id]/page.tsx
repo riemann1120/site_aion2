@@ -61,25 +61,25 @@ const rarityTones: Record<string, RarityTone> = {
     chip: "border-gold/40 bg-gold/15 text-gold-soft",
     frame: "border-gold/40",
     aura: "from-gold/25 via-gold/5",
-    glow: "shadow-[0_0_44px_rgba(217,169,63,0.2)]",
+    glow: "shadow-[0_0_44px_var(--c-gold-glow)]",
   },
   神话: {
-    chip: "border-violet/50 bg-violet/15 text-[#d8b4fe]",
+    chip: "border-violet/50 bg-violet/15 text-violet-text",
     frame: "border-violet/50",
     aura: "from-violet/30 via-violet/8",
-    glow: "shadow-[0_0_44px_rgba(181,123,232,0.24)]",
+    glow: "shadow-[0_0_44px_var(--c-violet-glow)]",
   },
   史诗: {
     chip: "border-violet/40 bg-violet/10 text-violet",
     frame: "border-violet/40",
     aura: "from-violet/25 via-violet/6",
-    glow: "shadow-[0_0_44px_rgba(181,123,232,0.18)]",
+    glow: "shadow-[0_0_44px_var(--c-violet-glow-sm)]",
   },
   稀有: {
     chip: "border-azure/40 bg-azure/15 text-azure",
     frame: "border-azure/40",
     aura: "from-azure/25 via-azure/6",
-    glow: "shadow-[0_0_44px_rgba(88,166,232,0.18)]",
+    glow: "shadow-[0_0_44px_var(--c-azure-glow)]",
   },
 };
 
@@ -394,7 +394,7 @@ async function ItemDetails({ params }: { params: Promise<{ id: string }> }) {
                 {item.related.map((r) => {
                   const rel = r.id ? items.find((i) => i.id === r.id) : undefined;
                   const rowCls =
-                    "flex flex-wrap items-center gap-2 rounded-lg border border-line/60 bg-abyss/40 px-4 py-2.5";
+                    "flex flex-wrap items-center gap-2 rounded-lg border border-line/60 bg-[var(--c-overlay)] px-4 py-2.5";
                   return (
                     <li key={r.name}>
                       {rel ? (
