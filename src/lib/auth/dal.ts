@@ -102,6 +102,7 @@ export async function findUserByUsername(
  */
 export async function getSessionUserByAuthId(
   authId: number,
+  opts?: { includeBanned?: boolean },
 ): Promise<SessionUser | null> {
   const result = await db
     .select({
@@ -120,6 +121,8 @@ export async function getSessionUserByAuthId(
   if (!result[0]) return null;
 
   const row = result[0];
+  /* 封禁即失效：默认只返回 active（会话读侧统一走这里；includeBanned 仅后台/诊断用） */
+  if (!opts?.includeBanned && row.status !== "active") return null;
   return {
     id: row.id,
     username: row.username,

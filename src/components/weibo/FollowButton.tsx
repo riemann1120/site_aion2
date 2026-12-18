@@ -39,7 +39,13 @@ export function FollowButton({
       } else {
         // 回滚（同 toggleLike）；'self' 静默（自关 = 无意义，UI 层判不显示）
         setFollowing(prev);
-        setMessage(res.error === "self" ? null : "操作失败，请重试");
+        setMessage(
+          res.error === "self"
+            ? null
+            : res.error === "rate-limit"
+              ? "操作过于频繁，请稍后再试"
+              : "操作失败，请重试",
+        );
       }
     } catch {
       setFollowing(prev);

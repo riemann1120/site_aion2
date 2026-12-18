@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { LoginPayload, LoginResult } from "@/app/actions/login";
 import { loginAction } from "@/app/actions/login";
@@ -26,10 +27,13 @@ export function LoginModal({
   open,
   onClose,
   onRegister,
+  next = null,
 }: {
   open: boolean;
   onClose: () => void;
   onRegister: () => void;
+  /** D15 深链回跳目标（/login?next= 或 proxy 重定向带入；仅站内相对路径生效） */
+  next?: string | null;
 }) {
   const [channel, setChannel] = useState<"email" | "phone">("email");
   const [email, setEmail] = useState("");
@@ -97,12 +101,13 @@ export function LoginModal({
   }
 
   /** 成功后 3s 倒计时自动关闭（U2d）；手动「完成」亦走 close 清计时。 */
-  function startCountdown(from = 3) {
+  function startCountdown(from = 3, onDone?: () => void) {
     let c = from;
     setCountdown(c);
     const tick = () => {
       c -= 1;
       if (c <= 0) {
+        onDone?.();
         close();
         return;
       }
@@ -131,19 +136,31 @@ export function LoginModal({
     };
   }
 
+  /** 仅允许站内相对路径（防开放重定向）：以 / 开头且非 //、不含协议。 */
+  function safeNext(n: string | null | undefined): string | null {
+    if (!n) return null;
+    if (!n.startsWith("/") || n.startsWith("//") || n.startsWith("/\\")) return null;
+    return n;
+  }
+
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setSubmitting(true);
     setIdErr(null);
-    // debug：输出提交数据
-    console.log("[LoginModal] submit:", payload());
     const res = await loginAction(payload());
-    console.log("[LoginModal] result:", res);
     setResult(res);
     setSubmitting(false);
     if (res.ok) {
-      router.refresh(); // 登录态：Nav 换头像
-      startCountdown();
+      const target = safeNext(next);
+      if (target) {
+        // D15：深链回跳（proxy.ts 拦截 / 带 next 的登录）
+        router.push(target);
+        router.refresh();
+        startCountdown();
+      } else {
+        router.refresh(); // 登录态：Nav 换头像
+        startCountdown();
+      }
     }
   }
 
@@ -353,16 +370,24 @@ export function LoginModal({
           </button>
         </form>
 
-        {/* 底部引导注册 */}
-        <p className="mt-4 border-t border-line pt-3 text-center text-xs text-ink-dim">
-          还没有账号？{" "}
-          <button
-            type="button"
-            onClick={onRegister}
-            className="rounded-sm text-gold-soft underline decoration-gold/40 underline-offset-4 transition-colors hover:text-gold hover:decoration-gold focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold/60"
+        {/* 底部引导注册 + 找回密码 */}
+        <p className="mt-4 flex items-center justify-between gap-2 border-t border-line pt-3 text-center text-xs text-ink-dim">
+          <span>
+            还没有账号？{" "}
+            <button
+              type="button"
+              onClick={onRegister}
+              className="rounded-sm text-gold-soft underline decoration-gold/40 underline-offset-4 transition-colors hover:text-gold hover:decoration-gold focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold/60"
+            >
+              立即注册
+            </button>
+          </span>
+          <Link
+            href="/recover"
+            className="rounded-sm text-ink-dim underline decoration-line underline-offset-4 transition-colors hover:text-gold-soft hover:decoration-gold/40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold/60"
           >
-            立即注册
-          </button>
+            忘记密码？
+          </Link>
         </p>
         </div>
       )}

@@ -47,16 +47,23 @@ export async function sendOtp(
   const key = `otp:${purpose}:${normalizeTarget(target)}`;
   const r = getRedis();
 
-  if (OTP_PROVIDER === "mock") {
-    // 开发期：发送固定码到 stdout（或 console 日志）
-    console.log(
-      `[OTP Mock] ${purpose} → ${JSON.stringify(target)}: ${MOCK_CODE}`,
-    );
-    await r.setex(key, OTP_TTL_SECONDS, MOCK_CODE);
-  } else {
-    // TODO: 生产通道（smtp / sms）
+  // 真实通道（smtp / sms）先投递、成功后再落 Redis：未就绪时直接抛错，
+  // 绝不把 mock 固定码写进 Redis —— 否则生产（OTP_PROVIDER 误配/未配）仍可被 888888 绕过。
+  if (OTP_PROVIDER !== "mock") {
+    // TODO: 生产通道（smtp / sms）—— 接口同形：投递成功后 setex(key, OTP_TTL_SECONDS, code)
     throw new Error(`OTP provider "${OTP_PROVIDER}" not implemented`);
   }
+
+  // 开发期 mock：固定码写 Redis + stdout（仅 mock 分支）
+  console.log(
+    `[OTP Mock] ${purpose} → ${JSON.stringify(target)}: ${MOCK_CODE}`,
+  );
+  await r.setex(key, OTP_TTL_SECONDS, MOCK_CODE);
+}
+
+/** 当前 OTP 通道是否为 mock（mock 下才允许把固定码回显给调用方/前端）。 */
+export function isMockOtpProvider(): boolean {
+  return OTP_PROVIDER === "mock";
 }
 
 /* ── 验证 OTP ─────────────────────────────────────────────── */

@@ -5,6 +5,7 @@ import { PostImages } from "./PostImages";
 import { ActionBar } from "./ActionBar";
 import { PostCardFooter } from "./PostCardFooter";
 import { DeleteButton } from "./DeleteButton";
+import { Avatar } from "./Avatar";
 
 /** D24：提及 username → vblogId 映射（PostBody 链接 /u/<vblogId> 用）。
  *  vblogId 空（未解析）→ 不入表（PostBody 回退纯文本，不连坏链）。 */
@@ -35,6 +36,7 @@ export function PostCard({
   post,
   viewerId,
   viewerUsername,
+  viewerAvatar,
   onReposted,
   onDeleted,
 }: {
@@ -42,21 +44,20 @@ export function PostCard({
   viewerId: number | null;
   /** V2.5：viewer 用户名（乐观评论展示；未登录/未查 → null） */
   viewerUsername?: string | null;
+  /** 头像：viewer 的 avatar（乐观评论展示；未登录/未查 → null） */
+  viewerAvatar?: string | null;
   /** V2.5c：转发成功 → FeedList 插到 feed 顶部（feed 槽下发；详情页可省）。 */
   onReposted?: (p: FeedPost) => void;
   /** V4：作者删除成功 → 上层移除该行（缺省 = 无删除钮；详情页/搜索页可接）。 */
   onDeleted?: (postId: number) => void;
 }) {
-  const initial = post.username.slice(0, 1).toUpperCase();
   const isRepost = post.repostOfId !== null && post.repost !== null;
 
   return (
     <article className="rounded-2xl border border-line bg-surface/70 px-4 py-3.5 md:px-5 md:py-4">
       {/* 头部 */}
       <header className="flex items-center gap-2.5">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-gold/50 bg-gold/15 text-sm font-semibold text-gold-soft">
-          {initial}
-        </span>
+        <Avatar avatar={post.avatar} username={post.username} />
         <span className="flex min-w-0 flex-col">
           <span className="flex items-center gap-1.5">
             <Link
@@ -141,6 +142,7 @@ export function PostCard({
           post={post}
           viewerId={viewerId}
           viewerUsername={viewerUsername}
+          viewerAvatar={viewerAvatar}
           onReposted={onReposted}
         />
       ) : (
@@ -156,16 +158,13 @@ export function PostCard({
  * - 点击 → 原博详情页 /weibo/<原博id>
  */
 function RepostCard({ repost }: { repost: FeedPost }) {
-  const initial = repost.username.slice(0, 1).toUpperCase();
   return (
     <Link
       href={`/weibo/${repost.id}`}
       className="mt-2.5 block rounded-xl border border-line bg-surface-2/50 px-3 py-2.5 transition-colors hover:border-gold/30"
     >
       <div className="flex items-center gap-2">
-        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-gold/40 bg-gold/10 text-[10px] font-semibold text-gold-soft">
-          {initial}
-        </span>
+        <Avatar avatar={repost.avatar} username={repost.username} size="sm" />
         <span className="min-w-0 truncate text-xs font-medium text-ink-dim">
           {repost.username}
         </span>

@@ -75,6 +75,7 @@ export const FeedList = forwardRef(function FeedList(
     initialNextCursor,
     viewerId,
     viewerUsername,
+    viewerAvatar,
     loadMoreUserId,
     loadMoreTopicId,
   }: {
@@ -83,6 +84,8 @@ export const FeedList = forwardRef(function FeedList(
     viewerId: number | null;
     /** V2.5：viewer 用户名（乐观评论展示；未登录/未查 → null） */
     viewerUsername?: string | null;
+    /** 头像：viewer 的 avatar（乐观评论展示；未登录/未查 → null） */
+    viewerAvatar?: string | null;
     /** V3：个人主页「加载更多」target userId（→ loadMoreUserPostsAction；
      *  cursor 语义：严格小于末条 id，Q2/D22）。 */
     loadMoreUserId?: number;
@@ -118,7 +121,6 @@ export const FeedList = forwardRef(function FeedList(
         : loadMoreUserId !== undefined
           ? await loadMoreUserPostsAction(loadMoreUserId, nextCursor)
           : await loadMoreAction(nextCursor);
-    console.log("[weibo] load-more:", { cursor: nextCursor, res });
     if (res.ok) {
       /* 去重：action cursor+1 严格小于末条，理论上不重复；防御性按 id 过滤 */
       const have = new Set(posts.map((p) => p.id));
@@ -168,6 +170,7 @@ export const FeedList = forwardRef(function FeedList(
           post={p}
           viewerId={viewerId}
           viewerUsername={viewerUsername}
+          viewerAvatar={viewerAvatar}
           onReposted={onReposted}
           /* V4（F11/D13）：删除钮随卡片渲染（仅作者自己的帖）；成功 → 本地移除 */
           onDeleted={(id) => setPosts((prev) => prev.filter((x) => x.id !== id))}

@@ -30,6 +30,7 @@ export function ActionBar({
   onCommented,
   onReposted,
   viewerUsername,
+  viewerAvatar,
 }: {
   post: FeedPost;
   viewerId: number | null;
@@ -41,6 +42,8 @@ export function ActionBar({
   onReposted?: (p: FeedPost) => void;
   /** V2.5：viewer 用户名（乐观评论展示；未登录/未查 → null） */
   viewerUsername?: string | null;
+  /** 头像：viewer 的 avatar（乐观评论展示；未登录/未查 → null） */
+  viewerAvatar?: string | null;
 }) {
   const router = useRouter();
   const [liked, setLiked] = useState(post.likedByMe);
@@ -56,9 +59,7 @@ export function ActionBar({
     setLiked(nextLiked);
     setLikeCount(nextCount);
 
-    console.log("[weibo] like payload:", { postId: post.id });
     const res = await toggleLikeAction(post.id);
-    console.log("[weibo] like result:", res);
     if (!res.ok) {
       // 回滚
       setLiked(!nextLiked);
@@ -85,6 +86,7 @@ export function ActionBar({
         initialCount={post.counts.comment}
         onCommented={onCommented}
         authorUsername={viewerUsername}
+        authorAvatar={viewerAvatar}
       />
       <RepostButton
         postId={post.id}
@@ -138,6 +140,7 @@ function CommentButton({
   initialCount,
   onCommented,
   authorUsername,
+  authorAvatar,
 }: {
   postId: number;
   viewerId: number | null;
@@ -146,6 +149,8 @@ function CommentButton({
   onCommented?: (c: FeedComment) => void;
   /** V2.5：乐观评论对象的用户名（viewer 侧展示；PostCard 传入） */
   authorUsername?: string | null;
+  /** 乐观评论对象的头像（viewer 的 extra.avatar；PostCard 传入） */
+  authorAvatar?: string | null;
 }) {
   const [open, setOpen] = useState(false);
   const [content, setContent] = useState("");
@@ -164,9 +169,7 @@ function CommentButton({
     fd.set("postId", String(postId));
     fd.set("content", text);
 
-    console.log("[weibo] comment payload:", { postId, chars: text.length });
     const res = await createCommentAction(fd);
-    console.log("[weibo] comment result:", res);
     if (res.ok) {
       setCount((c) => c + 1);
       setContent("");
@@ -182,7 +185,7 @@ function CommentButton({
           createdAtLabel: fmtCst(now),
           userId: viewerId ?? 0,
           username: authorUsername ?? "我",
-          avatar: null,
+          avatar: authorAvatar ?? null,
         });
       }
       router.refresh();
@@ -301,9 +304,7 @@ function RepostButton({
     fd.set("postId", String(postId));
     fd.set("content", text);
 
-    console.log("[weibo] repost payload:", { postId, chars: text.length });
     const res = await createRepostAction(fd);
-    console.log("[weibo] repost result:", res);
     if (res.ok) {
       setContent("");
       setOpen(false);

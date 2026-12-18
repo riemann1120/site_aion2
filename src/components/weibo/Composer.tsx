@@ -66,13 +66,7 @@ export function Composer({ onCreated }: { onCreated?: (p: FeedPost) => void }) {
     fd.set("visibility", visibility);
     for (const img of images) fd.append("images", img);
 
-    console.log("[weibo] payload:", {
-      chars: content.length,
-      images: images.length,
-      visibility,
-    });
     const res = await createPostAction(fd);
-    console.log("[weibo] result:", res);
     setResult(res);
 
     if (res.ok) {

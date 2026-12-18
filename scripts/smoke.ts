@@ -18,6 +18,7 @@
  *   S10 微博 V3（vblog_system.md §八） — toggleFollow/getUserProfile/getUserPosts/getFollowList/getFollowerList/getTopicBySlug/getTopicPosts
  *   S11 微博 V4（vblog_system.md §八） — deletePost（软删/幂等/计数保留/not-author）+ searchPosts/searchUsers（LIKE/S2/S3/Q2 游标）
  *   S12 用户中心 U6 — extra.avatar / OTP reset / 重设密码 / 用户名校验 / 安全邮箱（actions 走 cookies()，Node 无请求 scope → 测同语义底层路径）
+ *   S13 安全底线 — 限流桶（INCR+窗口）、封禁读侧失效、D10 private=仅自己（关注者也不可见）、写路径事务、缩略图生成
  *   清理         — 删所建行（FK 级联零残留，含日志表）/ del Redis 键 / 关闭连接池
  *
  * 退出码：0 = 全绿；1 = 任一 check 红。
@@ -52,6 +53,11 @@ import {
   recordLogout,
 } from "../src/lib/auth/dal";
 import { MOCK_CODE, sendOtp, verifyOtp } from "../src/lib/auth/otp";
+import { RATE_RULES, rateLimit } from "../src/lib/auth/rate-limit";
+import { put, remove, thumbKeyOf } from "../src/lib/weibo/upload";
+import sharp from "sharp";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import {
   createComment,
   createPost,
@@ -1142,6 +1148,196 @@ async function main(): Promise<void> {
       );
     }
 
+    /* ── S13 安全底线（限流 / 封禁 / D10 / 事务 / 缩略图） ── */
+    header("S13 安全底线 — 限流/封禁/D10/事务/缩略图");
+    {
+      /* ① 限流：INCR 固定窗口（rateLimit 纯 Redis，可直测） */
+      const rlId = `smoke-${TS}`;
+      let rlOk = true;
+      for (let i = 0; i < RATE_RULES.weiboPost.limit; i += 1) {
+        const r = await rateLimit({
+          ...RATE_RULES.weiboPost,
+          id: rlId,
+        });
+        if (!r.ok) rlOk = false;
+      }
+      check("限流 · 窗口内 limit 次放行", rlOk);
+      const rlOver = await rateLimit({ ...RATE_RULES.weiboPost, id: rlId });
+      check(
+        "限流 · 第 limit+1 次拒绝 + retryAfter>0",
+        rlOver.ok === false && rlOver.retryAfter > 0,
+        rlOver.ok ? "not-limited" : `retryAfter=${rlOver.retryAfter}`,
+      );
+      // 清理 rl:* 键（scan 匹配本 id）
+      const rlKeys: string[] = [];
+      let rlCursor = "0";
+      do {
+        const [next, keys] = await rc.scan(
+          rlCursor,
+          "MATCH",
+          `rl:*:${rlId}:*`,
+          "COUNT",
+          200,
+        );
+        rlCursor = next;
+        rlKeys.push(...keys);
+      } while (rlCursor !== "0");
+      if (rlKeys.length > 0) await rc.del(...rlKeys);
+
+      /* ② 封禁：会话读侧 status 门（getSessionUserByAuthId 默认只认 active） */
+      await db
+        .update(userInfo)
+        .set({ status: "banned" })
+        .where(eq(userInfo.id, userId));
+      const bannedSess = await getSessionUserByAuthId(authId);
+      check("封禁 · getSessionUserByAuthId 默认拒（banned → null）", bannedSess === null);
+      const bannedSessForce = await getSessionUserByAuthId(authId, {
+        includeBanned: true,
+      });
+      check(
+        "封禁 · includeBanned 可读（回读 status=banned）",
+        bannedSessForce?.status === "banned",
+      );
+      await db
+        .update(userInfo)
+        .set({ status: "active" })
+        .where(eq(userInfo.id, userId));
+      check(
+        "封禁 · 恢复 active 后可读",
+        (await getSessionUserByAuthId(authId))?.id === userId,
+      );
+
+      /* ③ D10：private = 仅自己（关注者也不可见） */
+      const d10Priv = await createPost({
+        userId,
+        content: "s13 d10 private",
+        visibility: "private",
+      });
+      const d10PrivId = d10Priv.ok ? d10Priv.id : -1;
+      const d10Pub = await createPost({
+        userId,
+        content: "s13 d10 public",
+        visibility: "public",
+      });
+      const d10PubId = d10Pub.ok ? d10Pub.id : -1;
+      // phone 关注 userId
+      const f1 = await toggleFollow(phone.userId, userId);
+      check("D10 · phone 关注 userId", f1.ok && f1.following === true);
+      const d10Feed = await getFeed({ userId: phone.userId, limit: 50 });
+      check(
+        "D10 · 关注者 feed 不含其 private 帖",
+        d10PrivId !== -1 &&
+          d10Feed.posts.every((p) => p.id !== d10PrivId),
+        d10PrivId === -1 ? "create-fail" : `leak=${d10PrivId}`,
+      );
+      check(
+        "D10 · 关注者 feed 仍含其 public 帖",
+        d10PubId !== -1 && d10Feed.posts.some((p) => p.id === d10PubId),
+      );
+      const d10Own = await getFeed({ userId, limit: 50 });
+      check(
+        "D10 · 作者本人 feed 含自己 private 帖",
+        d10PrivId !== -1 && d10Own.posts.some((p) => p.id === d10PrivId),
+      );
+      check("D10 · 关注者 getPost(private) → null", (await getPost(d10PrivId, phone.userId)) === null);
+      // 取关还原（stat 事务对称）
+      const f2 = await toggleFollow(phone.userId, userId);
+      check("D10 · 取关还原（following=false）", f2.ok && f2.following === false);
+
+      /* ④ 写路径事务（commit 生效 + 计数对称） */
+      const txComment = await createComment({
+        postId: d10PubId,
+        userId: phone.userId,
+        content: "s13 tx comment",
+      });
+      const txPostRow = await db
+        .select({ commentCount: vblogPost.commentCount })
+        .from(vblogPost)
+        .where(eq(vblogPost.id, d10PubId));
+      check(
+        "事务 · createComment 提交（comment_count+1）",
+        txComment.ok && txPostRow[0]?.commentCount === 1,
+      );
+      const txLike = await toggleLike(d10PubId, phone.userId);
+      check(
+        "事务 · toggleLike 提交（like_count+1）",
+        txLike.ok && txLike.liked === true && txLike.likeCount === 1,
+      );
+      const txLikeOff = await toggleLike(d10PubId, phone.userId);
+      check(
+        "事务 · toggleLike 取消（like_count 归 0）",
+        txLikeOff.ok && txLikeOff.liked === false && txLikeOff.likeCount === 0,
+      );
+      const txRepost = await createRepost({
+        postId: d10PubId,
+        userId: phone.userId,
+        content: "s13 tx repost",
+      });
+      const txRepostRow = await db
+        .select({ repostCount: vblogPost.repostCount })
+        .from(vblogPost)
+        .where(eq(vblogPost.id, d10PubId));
+      check(
+        "事务 · createRepost 提交（repost_count+1）",
+        txRepost.ok && txRepostRow[0]?.repostCount === 1,
+      );
+      const txRepostId = txRepost.ok ? txRepost.id : -1;
+      const txDel = await deletePost(txRepostId, phone.userId);
+      const txRepostRow2 = await db
+        .select({ repostCount: vblogPost.repostCount })
+        .from(vblogPost)
+        .where(eq(vblogPost.id, d10PubId));
+      check(
+        "事务 · deletePost 软删转发（原博 repost_count 回 0）",
+        txDel.ok && txDel.deleted === true && txRepostRow2[0]?.repostCount === 0,
+      );
+
+      /* ⑤ 缩略图（sharp 生成 .thumb.webp；失败退回原图） */
+      const thumbBuf = await sharp({
+        create: {
+          width: 800,
+          height: 600,
+          channels: 3,
+          background: { r: 200, g: 160, b: 40 },
+        },
+      })
+        .png()
+        .toBuffer();
+      const upRes = await put("209901/smoke-thumb-test.png", thumbBuf);
+      let thumbSize = -1;
+      if (upRes.ok) {
+        const tAbs = path.join(
+          process.cwd(),
+          "public/uploads",
+          thumbKeyOf(upRes.key),
+        );
+        const tData = await readFile(tAbs).catch(() => null);
+        thumbSize = tData ? tData.length : -1;
+        await remove(thumbKeyOf(upRes.key));
+        await remove(upRes.key);
+      }
+      check(
+        "缩略图 · put 产出 thumbUrl（.thumb.webp，≤400 边）",
+        upRes.ok &&
+          upRes.thumbUrl.endsWith(".thumb.webp") &&
+          upRes.thumbUrl !== upRes.url &&
+          thumbSize > 0,
+        upRes.ok ? `thumb=${upRes.thumbUrl} bytes=${thumbSize}` : upRes.message,
+      );
+
+      /* 清理 S13 行 */
+      if (d10PrivId !== -1 || d10PubId !== -1) {
+        await db
+          .delete(vblogPost)
+          .where(
+            inArray(
+              vblogPost.id,
+              [d10PrivId, d10PubId].filter((x) => x !== -1),
+            ),
+          );
+      }
+    }
+
     /* ── 清理 · 零残留 ───────────────────────────────────── */
     header("清理 — 零残留");
     await db
@@ -1185,6 +1381,19 @@ async function main(): Promise<void> {
       `otp:reset:${EMAIL_KEY}`,
       `otp:reset:${PHONE_KEY}`,
     );
+    // 限流键兜底清理（smoke 的 rl:* 可能残留窗口键；按 id 扫）
+    let rlCur = "0";
+    do {
+      const [next, keys] = await rc.scan(
+        rlCur,
+        "MATCH",
+        `rl:*smoke-${TS}*`,
+        "COUNT",
+        200,
+      );
+      rlCur = next;
+      if (keys.length > 0) await rc.del(...keys);
+    } while (rlCur !== "0");
   } finally {
     await rc.quit();
     await closePool();

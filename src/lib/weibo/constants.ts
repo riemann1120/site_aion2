@@ -42,6 +42,12 @@ export const IMAGE_EXT: Record<ImageType, string> = {
 /** 单图大小上限（字节） */
 export const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 
+/** 缩略图最长边（像素；D4 卡片缩略 w=200 的口径放大一档，兼容 retina） */
+export const THUMB_MAX_EDGE = 400;
+
+/** 缩略图 WebP 质量 */
+export const THUMB_QUALITY = 78;
+
 /** 图片存储根目录（public/uploads，Q1=A 本地磁盘起步） */
 export const UPLOAD_ROOT = "public/uploads";
 

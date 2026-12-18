@@ -4,13 +4,9 @@ import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { userInfo } from "@/lib/db/schema";
-import { getUserById } from "@/lib/auth/dal";
-import { extraAvatar } from "@/lib/auth/extra";
-import type { UserInfoExtra } from "@/lib/auth/extra";
 import { getSessionUserId } from "@/lib/auth/session";
 import { getFollowList, getFollowerList } from "@/lib/weibo/dal";
 import { FEED_PAGE_SIZE } from "@/lib/weibo/constants";
-import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
 import {
   FollowListClient,
@@ -119,23 +115,6 @@ async function ContentSlot({
   );
 }
 
-/** 登录态槽（与 weibo/page.tsx WeiboNav 同构） */
-async function ListNav() {
-  const uid = await getSessionUserId();
-  const row = uid ? await getUserById(uid) : null;
-  const user = row
-    ? {
-        id: row.id,
-        username: row.username,
-        vblogId: row.vblogId,
-        role: row.role as "user" | "admin",
-        status: row.status as "active" | "banned",
-        avatar: extraAvatar(row.extra as UserInfoExtra | null | undefined),
-        securityEmail: row.securityEmail ?? null,
-      }
-    : null;
-  return <Nav user={user} />;
-}
 
 export default async function FollowListPage({
   params,
@@ -144,9 +123,6 @@ export default async function FollowListPage({
 }) {
   return (
     <>
-      <Suspense fallback={<Nav user={null} />}>
-        <ListNav />
-      </Suspense>
       <main className="mx-auto w-full max-w-3xl flex-1 px-3 pb-16 pt-6 md:px-6">
         <Suspense fallback={<ListSkeleton />}>
           <ContentSlot params={params} />

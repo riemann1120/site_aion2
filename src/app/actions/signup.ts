@@ -27,9 +27,10 @@ import {
   findUserByUsername,
   recordLoginSuccess,
 } from "@/lib/auth/dal";
-import { MOCK_CODE, sendOtp, verifyOtp } from "@/lib/auth/otp";
+import { MOCK_CODE, isMockOtpProvider, sendOtp, verifyOtp } from "@/lib/auth/otp";
 import { hashPassword } from "@/lib/auth/password";
 import { getRequestMeta } from "@/lib/auth/request-meta";
+import { RATE_RULES, rateLimit, rateLimitMessage } from "@/lib/auth/rate-limit";
 import { createSession } from "@/lib/auth/session";
 
 export type SignupChannel = "email" | "phone";
@@ -94,14 +95,35 @@ function resolve(p: SignupPayload): Resolved | ResolveFail {
   };
 }
 
-/** 发注册验证码（U2a/U2b mock：固定码写 Redis + stdout）。 */
+/** OTP 目标分桶键（与 otp.ts normalizeTarget 同语义：邮箱小写 / 手机原样）。 */
+function otpTargetKey(t: { email?: string; phone?: string }): string {
+  return t.email ? t.email.toLowerCase() : (t.phone ?? "");
+}
+
+/**
+ * 发注册验证码（U2a/U2b mock：固定码写 Redis + stdout）。
+ * 限流：按目标 10 分钟 5 次 + 按 IP 10 分钟 20 次（RATE_RULES.otpSend / otpSendIp）。
+ * 固定码仅在 mock 通道回显（便于开发联调）；真实通道不回显。
+ */
 export async function sendSignupOtpAction(p: SignupPayload): Promise<SendOtpResult> {
   const r = resolve(p);
   if ("error" in r) return { ok: false, message: r.error };
 
-  console.log("[signup] sendOtp →", { channel: p.channel, key: r.key });
+  const meta = await getRequestMeta();
+  const [byTarget, byIp] = await Promise.all([
+    rateLimit({ ...RATE_RULES.otpSend, id: otpTargetKey(r.target) }),
+    rateLimit({ ...RATE_RULES.otpSendIp, id: meta.ip ?? "unknown" }),
+  ]);
+  if (!byTarget.ok) return { ok: false, message: rateLimitMessage(byTarget.retryAfter) };
+  if (!byIp.ok) return { ok: false, message: rateLimitMessage(byIp.retryAfter) };
+
   await sendOtp(r.target, "register");
-  return { ok: true, message: `已发送（mock 固定码 ${MOCK_CODE}）` };
+  return {
+    ok: true,
+    message: isMockOtpProvider()
+      ? `已发送（mock 固定码 ${MOCK_CODE}）`
+      : "验证码已发送",
+  };
 }
 
 /** 注册全链（双通道）：校验 → 查重 → OTP → hash → 建用户 → session。 */
@@ -116,16 +138,6 @@ export async function signupAction(p: SignupPayload): Promise<SignupResult> {
     password: p.password,
     passwordConfirm: p.passwordConfirm,
     ...(p.channel === "email" ? { email: r.key } : { phone: r.key }),
-  });
-
-  // debug：输出提交数据（规则 6）
-  console.log("[signup] payload:", {
-    channel: p.channel,
-    key: r.key,
-    username: r.username,
-    code: p.code,
-    password: p.password,
-    passwordConfirm: p.passwordConfirm,
   });
 
   if (!parsed.success) {
@@ -153,7 +165,14 @@ export async function signupAction(p: SignupPayload): Promise<SignupResult> {
     return { ok: false, field: "username", message: "该用户名已被占用" };
   }
 
-  // OTP（mock 固定码）
+  // OTP 校验失败限流（按目标 10 分钟 10 次；防 6 位码暴力枚举）
+  const vf = await rateLimit({
+    ...RATE_RULES.otpVerifyFail,
+    id: `register:${otpTargetKey(r.target)}`,
+  });
+  if (!vf.ok) {
+    return { ok: false, field: "code", message: rateLimitMessage(vf.retryAfter) };
+  }
   const codeOk = await verifyOtp(r.target, "register", p.code);
   if (!codeOk) {
     return { ok: false, field: "code", message: "验证码不正确" };
@@ -187,12 +206,5 @@ export async function signupAction(p: SignupPayload): Promise<SignupResult> {
     console.error("[signup] recordLoginSuccess failed:", e);
   }
 
-  console.log("[signup] result:", {
-    ok: true,
-    channel: p.channel,
-    username: r.username,
-    userId,
-    authId,
-  });
   return { ok: true, username: r.username, userId };
 }

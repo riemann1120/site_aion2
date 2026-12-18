@@ -1,10 +1,3 @@
-import { Suspense } from "react";
-import { getUserById } from "@/lib/auth/dal";
-import { extraAvatar } from "@/lib/auth/extra";
-import type { UserInfoExtra } from "@/lib/auth/extra";
-import { getSessionUserId } from "@/lib/auth/session";
-import type { SessionUser } from "@/lib/db/schema";
-import { Nav } from "@/components/Nav";
 import { CountdownStrip } from "@/components/CountdownStrip";
 import { Hero } from "@/components/Hero";
 import { NewsTicker } from "@/components/NewsTicker";
@@ -23,30 +16,10 @@ import { Footer } from "@/components/Footer";
  * - 数据呈现 ← 韩服 aion2.app：图标+数字统计行、数据版本戳、清爽分类
  * - P1 节奏：分区 py-16/20 + 明暗分区带 + 职业区与装备区之间一个全出血呼吸区
  */
-/** 登录态槽（U2c）：cookie → session → 用户行；Suspense 流式，壳保持静态。 */
-async function HomeNav() {
-  const uid = await getSessionUserId();
-  const row = uid ? await getUserById(uid) : null;
-  const user: SessionUser | null = row
-    ? {
-        id: row.id,
-        username: row.username,
-        vblogId: row.vblogId,
-        role: row.role as SessionUser["role"],
-        status: row.status as SessionUser["status"],
-        avatar: extraAvatar(row.extra as UserInfoExtra | null | undefined),
-        securityEmail: row.securityEmail ?? null,
-      }
-    : null;
-  return <Nav user={user} />;
-}
 
 export default function Home() {
   return (
     <>
-      <Suspense fallback={<Nav user={null} />}>
-        <HomeNav />
-      </Suspense>
       <main className="flex-1">
         <CountdownStrip />
         <Hero />

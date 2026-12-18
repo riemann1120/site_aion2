@@ -1,11 +1,12 @@
 import Link from "next/link";
 import type { ProfileResult } from "@/lib/weibo/types";
 import { FollowButton } from "./FollowButton";
+import { Avatar } from "./Avatar";
 
 /**
  * UserProfileCard（RSC，V3）：个人主页头部卡（/u/<username>）。
  *
- * - 首字母圆徽（avatar 预留，extra.avatar 暂无，同 PostCard）+ username + bio；
+ * - 头像（Avatar：用户中心 extra.avatar，缺省首字母圆徽兜底）+ username + bio；
  * - stats：微博数（user.postCount）/ 关注（followCount）/ 粉丝（followerCount）；
  *   follow/follower → 链接 /u/<username>/follow、/u/<username>/follower；
  * - FollowButton（client，乐观 toggle）：viewer ≠ self 且登录时才渲染；
@@ -20,15 +21,11 @@ export function UserProfileCard({
   viewerId: number | null;
   isSelf: boolean;
 }) {
-  const initial = profile.user.username.slice(0, 1).toUpperCase();
-
   return (
     <section className="rounded-2xl border border-line bg-surface/70 px-4 py-4 md:px-5 md:py-5">
       <div className="flex items-start gap-3.5">
-        {/* 首字母圆徽（同 PostCard 头部；avatar 预留） */}
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-gold/50 bg-gold/15 text-lg font-semibold text-gold-soft">
-          {initial}
-        </span>
+        {/* 头像（用户中心 extra.avatar；缺省首字母圆徽，同 PostCard） */}
+        <Avatar avatar={profile.user.avatar} username={profile.user.username} size="lg" />
 
         <div className="min-w-0 flex-1">
           {/* username + FollowButton */}

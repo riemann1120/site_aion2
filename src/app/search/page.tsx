@@ -1,13 +1,8 @@
-import { Suspense } from "react";
 import Link from "next/link";
 import { getUserById } from "@/lib/auth/dal";
-import { extraAvatar } from "@/lib/auth/extra";
-import type { UserInfoExtra } from "@/lib/auth/extra";
 import { getSessionUserId } from "@/lib/auth/session";
-import type { SessionUser } from "@/lib/db/schema";
 import { searchPosts, searchUsers } from "@/lib/weibo/dal";
 import { FEED_PAGE_SIZE, SEARCH_MAX_CHARS } from "@/lib/weibo/constants";
-import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
 import { SearchClient, type SearchTab } from "@/components/weibo/SearchClient";
 
@@ -43,23 +38,6 @@ function normalizeTab(raw: string | string[] | undefined): SearchTab {
   return v === "user" ? "user" : "post";
 }
 
-/** 登录态槽（与各页 Nav 同构） */
-async function SearchNav() {
-  const uid = await getSessionUserId();
-  const row = uid ? await getUserById(uid) : null;
-  const user: SessionUser | null = row
-    ? {
-        id: row.id,
-        username: row.username,
-        vblogId: row.vblogId,
-        role: row.role as SessionUser["role"],
-        status: row.status as SessionUser["status"],
-        avatar: extraAvatar(row.extra as UserInfoExtra | null | undefined),
-        securityEmail: row.securityEmail ?? null,
-      }
-    : null;
-  return <Nav user={user} />;
-}
 
 export default async function SearchPage({
   searchParams,
@@ -84,9 +62,6 @@ export default async function SearchPage({
 
   return (
     <>
-      <Suspense fallback={<Nav user={null} />}>
-        <SearchNav />
-      </Suspense>
       <main className="mx-auto w-full max-w-3xl flex-1 px-3 pb-16 pt-6 md:px-6">
         <div className="space-y-3">
           {/* 标题区（同 /weibo；shell 不 await searchParams → 移入内容槽） */}

@@ -55,7 +55,9 @@ import type {
   ToggleLikeResult,
 } from "@/lib/weibo/types";
 import { FEED_PAGE_SIZE } from "@/lib/weibo/constants";
-import { isImageSize, isImageType, makeKey, put } from "@/lib/weibo/upload";
+import { isImageSize, isImageType, makeKey, put, remove, thumbKeyOf } from "@/lib/weibo/upload";
+import { RATE_RULES, rateLimit, rateLimitMessage } from "@/lib/auth/rate-limit";
+import { getRequestMeta } from "@/lib/auth/request-meta";
 
 /** dataURL → { mime, buf }（客户端 FileReader 产出；base64 段）。 */
 function dataUrlToParts(
@@ -82,6 +84,9 @@ export async function createPostAction(
   const userId = await getSessionUserId();
   if (userId === null) return { ok: false, message: "请先登录" };
 
+  const rl = await rateLimit({ ...RATE_RULES.weiboPost, id: String(userId) });
+  if (!rl.ok) return { ok: false, message: rateLimitMessage(rl.retryAfter) };
+
   const content = String(formData.get("content") ?? "");
   if (!content.trim()) return { ok: false, message: "正文不能为空" };
   if (content.trim().length > POST_MAX_CHARS) {
@@ -93,41 +98,71 @@ export async function createPostAction(
   const visibility: PostVisibility =
     rawVis === "private" ? "private" : "public";
 
-  // 图片：≤4；每图 dataURL → Buffer → upload.put
+  // 图片：≤4；每图 dataURL → Buffer → upload.put（先全部校验，再落盘）
   const entries = formData
     .getAll("images")
     .filter((v): v is string => typeof v === "string" && v.startsWith("data:"));
   if (entries.length > POST_MAX_IMAGES) {
     return { ok: false, message: `图片最多 ${POST_MAX_IMAGES} 张` };
   }
-  const images: string[] = [];
+  const partsList: { mime: ImageType; buf: Buffer }[] = [];
   for (const dataUrl of entries) {
     const parts = dataUrlToParts(dataUrl);
     if (!parts) {
       return { ok: false, message: "图片格式或大小不合法（jpeg/png/webp/gif，≤5MB）" };
     }
-    const key = makeKey(parts.mime);
-    const up = await put(key, parts.buf);
-    if (!up.ok) return up;
-    images.push(up.url);
+    partsList.push(parts);
   }
+  const images: string[] = [];
+  const thumbUrls: string[] = [];
+  const keys: string[] = [];
+  try {
+    for (const parts of partsList) {
+      const key = makeKey(parts.mime);
+      const up = await put(key, parts.buf);
+      if (!up.ok) {
+        await cleanupUploads(keys);
+        return up;
+      }
+      keys.push(up.key);
+      images.push(up.url);
+      thumbUrls.push(up.thumbUrl);
+    }
 
-  const res = await createPost({
-    userId,
-    content,
-    visibility,
-    images,
-  });
-  if (!res.ok) return res;
+    const res = await createPost({
+      userId,
+      content,
+      visibility,
+      images,
+      thumbUrls,
+    });
+    if (!res.ok) {
+      await cleanupUploads(keys);
+      return res;
+    }
 
-  // read-your-own-writes：updateTag（Server Action 专用；同响应重渲染）
-  updateTag("vblog-feed");
-  /* V2.5c：取完整原创行回客户端 → feed 顶部乐观插入，免整页 refresh
-     （FeedList 为 "use client"，posts 在本地 state，router.refresh/updateTag
-     不回填 → 旧行为「发帖后不更新，要刷新页面」）。新帖无评论 → latestComments
-     undefined → 裸 ActionBar（合理）。 */
-  const post = (await getPost(res.id, userId)) ?? undefined;
-  return { ok: true, id: res.id, post };
+    // read-your-own-writes：updateTag（Server Action 专用；同响应重渲染）
+    updateTag("vblog-feed");
+    /* V2.5c：取完整原创行回客户端 → feed 顶部乐观插入，免整页 refresh
+       （FeedList 为 "use client"，posts 在本地 state，router.refresh/updateTag
+       不回填 → 旧行为「发帖后不更新，要刷新页面」）。新帖无评论 → latestComments
+       undefined → 裸 ActionBar（合理）。 */
+    const post = (await getPost(res.id, userId)) ?? undefined;
+    return { ok: true, id: res.id, post };
+  } catch (e) {
+    // DB 异常等：清理已落盘文件，不留孤儿图
+    await cleanupUploads(keys);
+    throw e;
+  }
+}
+
+/** 批量删除已写入的 upload key（含缩略图；失败静默，清理是尽力而为）。 */
+async function cleanupUploads(keys: string[]): Promise<void> {
+  for (const k of keys) {
+    await remove(k);
+    const tk = thumbKeyOf(k);
+    if (tk !== k) await remove(tk);
+  }
 }
 
 /* ── V2：点赞 / 评论 / 转发 ───────────────────────────────── */
@@ -148,6 +183,9 @@ export async function toggleLikeAction(
   const userId = await getSessionUserId();
   if (userId === null) return { ok: false, liked: false, likeCount: 0 };
 
+  const rl = await rateLimit({ ...RATE_RULES.weiboLike, id: String(userId) });
+  if (!rl.ok) return { ok: false, liked: false, likeCount: 0 };
+
   const res = await toggleLike(postId, userId);
   if (res.ok) updateTag("vblog-feed");
   return res;
@@ -161,6 +199,9 @@ export async function createCommentAction(
 ): Promise<CreateCommentResult> {
   const userId = await getSessionUserId();
   if (userId === null) return { ok: false, message: "请先登录" };
+
+  const rl = await rateLimit({ ...RATE_RULES.weiboComment, id: String(userId) });
+  if (!rl.ok) return { ok: false, message: rateLimitMessage(rl.retryAfter) };
 
   const postId = readPostId(formData);
   if (postId === null) return { ok: false, message: "postId 不合法" };
@@ -185,6 +226,9 @@ export async function createRepostAction(
 ): Promise<CreateRepostResult> {
   const userId = await getSessionUserId();
   if (userId === null) return { ok: false, message: "请先登录" };
+
+  const rl = await rateLimit({ ...RATE_RULES.weiboRepost, id: String(userId) });
+  if (!rl.ok) return { ok: false, message: rateLimitMessage(rl.retryAfter) };
 
   const postId = readPostId(formData);
   if (postId === null) return { ok: false, message: "postId 不合法" };
@@ -220,6 +264,9 @@ export async function toggleFollowAction(
 ): Promise<ToggleFollowResult> {
   const userId = await getSessionUserId();
   if (userId === null) return { ok: false, following: false, error: "auth" };
+
+  const rl = await rateLimit({ ...RATE_RULES.weiboFollow, id: String(userId) });
+  if (!rl.ok) return { ok: false, following: false, error: "rate-limit" };
 
   const res = await toggleFollow(userId, followeeId);
   if (res.ok) updateTag("vblog-feed");
@@ -356,6 +403,10 @@ export async function deletePostAction(
 export async function searchPostsAction(
   q: string,
 ): Promise<LoadMoreResult> {
+  const meta = await getRequestMeta();
+  const rl = await rateLimit({ ...RATE_RULES.search, id: meta.ip ?? "unknown" });
+  if (!rl.ok) return { ok: false, message: rateLimitMessage(rl.retryAfter) };
+
   const viewerId = (await getSessionUserId()) ?? undefined;
   const query = q.trim().slice(0, SEARCH_MAX_CHARS);
   const { posts, nextCursor } = await searchPosts(query, viewerId, {
@@ -375,6 +426,10 @@ export async function loadMoreSearchAction(
   q: string,
   cursor: number,
 ): Promise<LoadMoreResult> {
+  const meta = await getRequestMeta();
+  const rl = await rateLimit({ ...RATE_RULES.search, id: meta.ip ?? "unknown" });
+  if (!rl.ok) return { ok: false, message: rateLimitMessage(rl.retryAfter) };
+
   const viewerId = (await getSessionUserId()) ?? undefined;
   const query = q.trim().slice(0, SEARCH_MAX_CHARS);
   const { posts, nextCursor } = await searchPosts(query, viewerId, {
@@ -399,6 +454,10 @@ export type LoadMoreSearchUsersResult =
 export async function searchUsersAction(
   q: string,
 ): Promise<LoadMoreSearchUsersResult> {
+  const meta = await getRequestMeta();
+  const rl = await rateLimit({ ...RATE_RULES.search, id: meta.ip ?? "unknown" });
+  if (!rl.ok) return { ok: false, message: rateLimitMessage(rl.retryAfter) };
+
   const query = q.trim().slice(0, SEARCH_MAX_CHARS);
   const { users, nextCursor } = await searchUsers(query, {
     limit: FEED_PAGE_SIZE,
@@ -410,6 +469,10 @@ export async function loadMoreSearchUsersAction(
   q: string,
   cursor: number,
 ): Promise<LoadMoreSearchUsersResult> {
+  const meta = await getRequestMeta();
+  const rl = await rateLimit({ ...RATE_RULES.search, id: meta.ip ?? "unknown" });
+  if (!rl.ok) return { ok: false, message: rateLimitMessage(rl.retryAfter) };
+
   const query = q.trim().slice(0, SEARCH_MAX_CHARS);
   const { users, nextCursor } = await searchUsers(query, {
     cursor,

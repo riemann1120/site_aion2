@@ -1,6 +1,6 @@
-# 交接文档 — site_aion2（微博系统 V3 + D24 → V4）
+# 交接文档 — site_aion2（微博系统 V3 + D24 → V4 → 上线前安全底线）
 
-> **日期**：2026-12-13 · **分支**：`main`（领先 `atom/main`，待用户 push）· **HEAD**：`f82240d`（V4 + 部署包 + 文档收口，生产已部署）
+> **日期**：2026-12-18 · **分支**：`main`（领先 `atom/main`，待用户 push）· **HEAD**：`87215d8`（U6 部署包）· **工作区未提交**：28 改 + 10 新文件（安全底线 + U3/U4 余量 + 事务化 + 缩略图 + D10，smoke **139 ✓**）
 > **受众**：新会话编码 agent / 接手开发者。技术记录（md）。
 > **SSOT**：全站 = `plan.md` · 用户系统 = `user_system.md` · 微博系统 = `vblog_system.md`（本文不重复其细节，只给锚点与现状）。
 
@@ -8,12 +8,13 @@
 
 ## 一、当前状态（一句话）
 
-微博系统 **V0–V4 完成（搜索 /search + 软删 deletePostAction）**，**生产已部署**（aion2.30cm.tech，含 V4；V3+D24 基线）。
-`main` = `f82240d`（V4 + 部署包 `scripts/deploy/2026-12-13/`（零 schema）+ 文档收口，生产已部署）。**本阶段告一段落；余量 = V4 视觉/a11y + U3/U4/Q8。**
+微博系统 **V0–V4 完成**，**生产已部署**（aion2.30cm.tech，含 V4；V3+D24 基线）。**2026-12-18 完成上线前安全底线 + U3/U4 余量 + 写路径事务化 + 缩略图 + D10 口径统一（工作区未提交，待用户提交/push）**。
+`main` = `87215d8`（U6 用户中心生产升级，含 schema 0003）；工作区 = 本轮全部改动（tsc 0 / lint 0e / build 绿 / smoke 139 ✓）。**余量 = V4 视觉/a11y + `DEV_PREFILL_PASSWORD` 上线前移除。**
 
 - `origin/main`（GitHub）落后 atom —— 用户主推 atom（`https://atomgit.com/Think4Nothing/site_aion2`），origin 备用；**push 由用户自执行**。
-- 生产 = `aion2.30cm.tech`（nginx/1.24 Ubuntu，`next start`，DB `db_aion2_prod`）；生产基线 = `efd87bc`（九表迁移）。**V4 已部署（2026-12-13，部署包 `scripts/deploy/2026-12-13/`，零 schema：git pull + verify + rebuild + restart，用户执行完成）**；上次 = `2026-12-12`（V2→V3/D24，含 schema 0002）。
+- 生产 = `aion2.30cm.tech`（nginx/1.24 Ubuntu，`next start`，DB `db_aion2_prod`）；生产基线 = `efd87bc`（九表迁移）。**V4 已部署（2026-12-13）**；**U6 已部署（2026-12-14，部署包 `scripts/deploy/2026-12-14/`，含 schema 0003）**；本轮改动**尚未部署**。
 - **dev DB** = `db_aion2_platform`（`.env.local`，`db_aion2_user`，空 pepper）；live 微博基线 = 19（用户真实测试帖，勿清）。`user_info.vblog_id` NOT NULL UNIQUE，6 用户已回填（dev + prod）。
+- **Node 24 必需**：`crypto.argon2Sync`（Node 24.7+ 内置）；跑 smoke/脚本前 `export PATH="/Users/riemann/.nvm/versions/node/v24.18.0/bin:$PATH"`（Node 22 报 `argon2Sync is not a function`）。
 
 ---
 
@@ -37,7 +38,10 @@ dbfa4d0  部署包 scripts/deploy/2026-12-12（V2→V3/D24 生产升级，含 sc
 597b4ed  doc：交接文档（V3+D24 收尾 → V4 起点）
 8ca5601  doc：交接文档（V4 现状同步：搜索+软删已实现未提交，smoke 107✓）
 77b3bdf  微博 V4：搜索（/search?q= LIKE）+ 软删（deletePostAction）；V4.1 instant=false 首访修复 + SearchClient key；smoke S11（107✓）
-（部署包 scripts/deploy/2026-12-13：V4 生产升级，零 schema）← HEAD（最新提交）
+（部署包 scripts/deploy/2026-12-13：V4 生产升级，零 schema）
+8e2bf6a  U6 用户中心：/account 弹出层（头像/用户名/安全邮箱/重设密码）+ schema 0003
+87215d8  部署包 scripts/deploy/2026-12-14：U6 用户中心生产升级（含 schema 0003）← HEAD
+【工作区未提交 · 2026-12-18】安全底线（rate-limit/日志/OTP/封禁/上传清理）+ U3/U4（/recover + proxy.ts + UserProvider）+ 写路径事务化 + sharp 缩略图 + D10 口径统一；smoke S13（139✓）
 ```
 
 分叉分支 `vblog-v2`（`6255859`）、`feat/weibo-v3`（`fdeacb6`）均已 fast-forward 合回 main，可留作参考或删除。
@@ -94,6 +98,17 @@ V4 剩：视觉/a11y；`deletePostAction`（软删）已建（未提交）。
 - 数字 id = 内部主键（FK/JOIN/计数）；username = 纯显示（全局唯一约束只为防误解，不作路由）。
 - 页面 `vblog_id → user_id`（查 `vblog_id` 列）→ 走现有逻辑。@提及：`vblog_mention` 存 user_id，hydrate 查 vblog_id 供 href。
 
+### 2026-12-18 新增（工作区未提交）
+
+- **`src/proxy.ts`**（U3/D15）：matcher `/weibo/:path+`、`/u/:vblogId/follow`、`/u/:vblogId/follower`；仅 cookie `aion2_session` 存在性判断（不读 Redis）；未登录 → `/login?next=<pathname+search>`。**`/weibo` 根路径不拦**（feed 匿名可读，V2.5c）；`:path+` 而非 `:path*`（后者连根路径一起匹配）。**教训**：头注勿写 `*/`（会提前闭合块注释）。
+- **`/recover` + `actions/recover.ts` + `RecoverClient`**（U3）：邮箱/手机 + OTP → 新密码，`destroyAllSessionsOfUser` 全端失效。
+- **`/login` + `LoginLanding`**（U3/D15）：`LoginLanding` 派发 `aion2:open-login` 事件（detail `{next}`）→ Nav LoginModal 带 next 自动弹；已登录直接 redirect(next ?? "/weibo")；`instant = false`。
+- **`UserProvider` + `UserContext` + Nav 无 props**（U4/Q8）：root layout 内 Suspense 槽读会话 → Client Context；Nav 用 `useUser()`；Nav 去掉 `useSearchParams`/`usePathname`（Cache Components 下 `CLIENT_HOOK_DYNAMIC`）；`HANGING_PROMISE_REJECTION` 静默（预渲染期 `cookies()` 拒绝属正常控制流）。
+- **`src/lib/auth/rate-limit.ts`**：`RATE_RULES` 单源 + `rateLimit(rule)` + `rateLimitMessage(retryAfter)`；Redis INCR+EXPIRE 固定窗口 `rl:{bucket}:{id}:{windowIndex}`；fail-open。actions 已全接入。
+- **写路径事务化**：`createPost`/`createComment`/`toggleLike`/`createRepost`/`deletePost`/`toggleFollow` 全部 `db.transaction(async (tx) => …)`；`Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]`。
+- **缩略图**：`upload.ts` put 内 sharp → `<name>.thumb.webp`（最长边 ≤400、quality 78、`withoutEnlargement`），失败退回原图；`UploadResult.thumbUrl`、`thumbKeyOf(key)`；`CreatePostInput.thumbUrls` → `vblog_post_image.thumb_url`。
+- **D10 统一**：`getFeed` 删除 follow UNION → `visibility='public' OR (visibility='private' AND user_id = viewer)`（关注关系不拓宽可见性）。
+
 ### 常量（`src/lib/weibo/constants.ts`）
 
 `POST_MAX_CHARS=200` · `POST_MAX_IMAGES=4` · `FEED_PAGE_SIZE=20` · `FEED_COMMENT_PREVIEW=3` · `COMMENT_MAX_CHARS=1000` ·
@@ -115,10 +130,12 @@ V4 剩：视觉/a11y；`deletePostAction`（软删）已建（未提交）。
 
 feed/列表游标 = **严格小于 `id < cursor`**（cursor = 上页末条 id，天然不含本条）；`nextCursor` 仅 hasMore 时非空（到底 → null → 按钮消失）。`getComments` 例外（id ASC，`id > cursor`）。
 
-### 4.3 登录守卫与退出（V3，`2711311`）
+### 4.3 登录守卫与退出（V3，`2711311`；U3 proxy 已补）
 
 - **退出登录**：UserMenu 退出 → `router.push("/weibo")`（回退微博主页，个人页不残留）。
-- **关注/粉丝列表守卫**：`/u/<vblogId>/follow|/follower` 未登录 → 「登录后可见」（页级，防信息泄漏）。**注**：U3 proxy.ts matcher 守卫仍未做（现靠页级判断，见 §五）。
+- **关注/粉丝列表守卫**：`/u/<vblogId>/follow|/follower` 未登录 → 「登录后可见」（页级，防信息泄漏）+ **`src/proxy.ts` matcher 守卫**（未登录 → `/login?next=`）。
+- **proxy 守卫（2026-12-18 落地）**：matcher `/weibo/:path+`、`/u/:vblogId/follow`、`/u/:vblogId/follower`；仅 cookie 存在性乐观判断；真实校验在 action/DAL（`getSessionUserId` → Redis + `user_info.status='active'`）。**注意 Server Function 是 POST 到所在路由，matcher 排除的路径也会跳过 Server Function → action 内必须复验**（本轮已全部复验）。
+- **`/weibo` 根路径匿名可读**：matcher 用 `:path+`（一段以上），`/weibo` 不拦、`/weibo/<id>` 拦。
 
 ### 4.4 headless harness 探针坑（验证用）
 
@@ -150,21 +167,21 @@ feed/列表游标 = **严格小于 `id < cursor`**（cursor = 上页末条 id，
 | V4.1 首访修复 | `/search` `instant=false` + searchParams 顶层 await（脱离 PPR 流式槽，首访完整 HTML）；SearchClient `key={q\|tab}`（push 重挂载）。 | ✓ **V4（77b3bdf）** |
 | 视觉 / a11y 收尾 | 390/360/1440 视觉；`docs/` 截图基线；a11y（焦点/对比度/aria）。 | ○ 待 |
 
-> `/topic/<slug>` 已随 V3 提前建（`getTopicPosts`）。**V4 搜索/软删/smoke S11 已交付并合入 main（`77b3bdf`）；smoke 107✓ / tsc 0 / lint 0e / build 绿（`/search` = `ƒ` 动态，V4.1 instant=false）。剩：视觉/a11y（390/360/1440 + `docs/` 基线）+ U3/U4。**
+> `/topic/<slug>` 已随 V3 提前建（`getTopicPosts`）。**V4 搜索/软删/smoke S11 已交付并合入 main（`77b3bdf`）；smoke 107✓ / tsc 0 / lint 0e / build 绿（`/search` = `ƒ` 动态，V4.1 instant=false）。剩：视觉/a11y（390/360/1440 + `docs/` 基线）；U3/U4 已于 2026-12-18 完成（工作区，smoke 139✓）。**
 
 ### 5.2 U3/U4/Q8 余量（D19/D20，非阻塞）
 
-- **U3 = `src/proxy.ts` 登录守卫（待做）**：现状**无 proxy.ts、无 middleware**。`/u/*/follow|/follower` 现靠**页级**「登录后可见」判断（`2711311`），功能正确但非 proxy 乐观守卫。matcher 覆盖 `/weibo/*`、`/u/*/follow`、`/u/*/follower`；未登录 → `/login?next=`（深链回跳）。授权 = proxy 乐观（cookie 存在性）+ action/DAL 内复验（Redis GET + status='active'）。
-- **U4 = `UserProvider`（待做）**：现状无 `src/components/user/`；Nav 两态 + UserMenu 已做（U2c）。Provider/基线核查待。
-- **Q8 Nav 提升 layout（现状 per-page）**：Nav 挂各 page.tsx（HomeNav Suspense），未提升到 layout.tsx。V4 一并处理。
-- **会话读侧已就位**：`getSessionUserId()`（`src/lib/auth/session.ts`）——页面读会话靠它，不阻塞。
+- **U3 = `src/proxy.ts` 登录守卫 ✅（2026-12-18）**：matcher `/weibo/:path+`、`/u/:vblogId/follow`、`/u/:vblogId/follower`；未登录 → `/login?next=`；`/recover` 找回密码；`/login` 落地页 + `LoginLanding` 事件。授权 = proxy 乐观（cookie 存在性）+ action/DAL 内复验（Redis GET + status='active'）。
+- **U4 = `UserProvider` ✅（2026-12-18）**：`UserProvider` + `UserContext` 挂 root layout（Suspense 槽），Nav 无 props 消费 `useUser()`；`CLIENT_HOOK_DYNAMIC` / `HANGING_PROMISE_REJECTION` 已修。
+- **Q8 Nav 提升 layout ✅（2026-12-18）**：Nav 进 root layout（`UserProvider` 内），各 page.tsx 的 per-page Nav 已删。
+- **会话读侧已就位**：`getSessionUserId()`（`src/lib/auth/session.ts`）——页面读会话靠它；封禁读侧失效 + `destroyAllSessionsOfUser` 全端失效。
 
 ### 5.3 V4 状态与剩余
 
-**已交付（main = `f82240d`，绿；生产已部署）**：`deletePostAction`（软删）+ `/search?q=`（searchPosts/searchUsers，tab=post/user，SearchClient，V4.1 instant=false 首访修复）+ smoke S11 → smoke **107✓** / tsc 0 / lint 0e / build 绿（`/search` = `ƒ` 动态）。部署包 = `scripts/deploy/2026-12-13/`（零 schema，2026-12-13 用户执行部署完成）。
-**剩余**：视觉/a11y（390/360/1440 + `docs/` 基线）→（可选）U3 proxy.ts 守卫（页级守卫升级为 proxy 乐观守卫）。
+**已交付（main = `87215d8`；工作区含本轮改动，绿）**：`deletePostAction`（软删）+ `/search?q=` + smoke S11 → 107✓；**2026-12-18 安全底线 + U3/U4 + 事务化 + 缩略图 + D10 → smoke 139 ✓**。
+**剩余**：视觉/a11y（390/360/1440 + `docs/` 基线）；`DEV_PREFILL_PASSWORD` 上线前移除；本轮改动待用户提交/push + 生产部署（需 rebuild + restart，**零 schema 变更**——`vblog_post_image.thumb_url` 列在 HEAD `8e2bf6a` 已在 `schema.ts`，本轮未改 `migrations/`）。
 
-**验收门**（§8.1）：lint 0/0 · tsc 0 · build 绿（`/weibo` ◐ PPR）· smoke（S7–S10 扩展：搜索/软删回读）· 浏览器全流程（390+1440）· console `[weibo]` payload/result。
+**验收门**（§8.1）：lint 0/0 · tsc 0 · build 绿（`/weibo` ◐ PPR）· smoke（S7–S13）· 浏览器全流程（390+1440）· console `[weibo]` payload/result（已清）。
 
 ---
 
@@ -174,17 +191,22 @@ feed/列表游标 = **严格小于 `id < cursor`**（cursor = 上页末条 id，
 2. **`RepostButton` 原博计数渲染孤岛**：`FeedList.onReposted` 数据层给原博 repost +1，但 feed 内原博卡 RepostButton 本地 count state 无 render-sync effect → 该 +1 在重挂载/refresh 前不可见（数据层已对齐）。低优先。
 3. **`src/app/actions/weibo.ts` 头注**：getFollowList/getFollowerList/toggleFollowAction 注释仍写 `/u/<username>`（cosmetic，应作 `/u/<vblogId>`）。
 4. **`origin/main`（GitHub）落后 atom**：用户主推 atom；如需同步 origin，`git push origin main`（用户自定）。
+5. **`DEV_PREFILL_PASSWORD`（"1234"）预填**：LoginModal/RegisterModal 仍预填，demo 自测用；**上线前移除或 `NODE_ENV` 门控**。
+6. **Turbopack build 警告（未处理）**：`upload.ts` 的 `path.join(process.cwd(), UPLOAD_ROOT, key)` 动态文件系统访问会 trace 整个项目（仅警告，不影响产物）；可用 `path.join(/*turbopackIgnore: true*/ ...)` 消除。
+7. **`next.config.ts` 未提交改动（保留）**：`allowedDevOrigins` 加 `"hive.gamebank.io"`（dev tunnel 主机，仅 dev 生效；生产无影响）。决策 = **保留**（不 revert）。
+8. **smoke 2 个原有 unused warning**：`scripts/smoke.ts` 的 `AVATAR_MAX_BYTES` / `AVATAR_MIME`（lint 0 error，2 warning）；可顺手删。
 
 ---
 
 ## 七、常用命令
 
 ```bash
-# 验证链
+# 验证链（Node 24 必需）
+export PATH="/Users/riemann/.nvm/versions/node/v24.18.0/bin:$PATH"
 npx tsc --noEmit && npm run lint && npm run build
-npm run smoke                      # = node --env-file=.env.local --import tsx scripts/smoke.ts（S7–S11，107✓）
+npm run smoke                      # = node --env-file=.env.local --import tsx scripts/smoke.ts（S7–S13，139✓）
 # dev
-npm run dev                        # http://127.0.0.1:3000/weibo（allowedDevOrigins=127.0.0.1/localhost）
+npm run dev                        # http://127.0.0.1:3000/weibo（allowedDevOrigins=127.0.0.1/localhost/hive.gamebank.io）
 # 迁移（幂等）
 npm run migrate:0002               # D24 user_info.vblog_id（ADD→回填→NOT NULL→UNIQUE）
 # DB（dev = db_aion2_platform）
@@ -198,12 +220,12 @@ git rev-list --count atom/main..main            # = 0 即已 push
 
 ## 八、交接清单（接手者核对）
 
-- [ ] `main` = `f82240d`（V4 + 部署包 + 文档，生产已部署），领先 `atom/main`（用户自 push）
-- [ ] `npx tsc --noEmit` / `npm run lint`（0e）/ `npm run build` 绿（`/weibo`、`/u/[vblogId]`、`/topic/[slug]`、`/search` = `ƒ` 动态）
-- [ ] `npm run smoke` = 107 ✓（S7–S11；S10 关注/主页/话题 + S11 软删/搜索）
-- [ ] 9 表 vblog_*（dev `db_aion2_platform` + prod `db_aion2_prod`）均已迁移；**+ `user_info.vblog_id` NOT NULL UNIQUE（dev+prod，16 用户回填）**
+- [ ] `main` = `87215d8`（U6 部署包）；**工作区未提交** = 2026-12-18 本轮（28 改 + 10 新文件，安全底线 + U3/U4 + 事务化 + 缩略图 + D10）；领先 `atom/main`（用户自 push）
+- [ ] `npx tsc --noEmit` / `npm run lint`（0e / 2 原有 warning）/ `npm run build` 绿（`/login` ƒ、`/recover` ◐、ƒ Proxy；`/weibo`、`/weibo/[id]`、`/u/[vblogId]`、`/u/[vblogId]/[kind]`、`/topic/[slug]` ◐ PPR）
+- [ ] `npm run smoke` = **139 ✓**（S7–S13；S13 = 限流/封禁/D10/事务/缩略图）
+- [ ] 9 表 vblog_*（dev `db_aion2_platform` + prod `db_aion2_prod`）均已迁移；**+ `user_info.vblog_id` NOT NULL UNIQUE（dev+prod，6 用户回填）**；`vblog_post_image.thumb_url` 列已在 schema（HEAD 已含，本轮零 schema）
 - [ ] dev live 微博 = 19（用户真实帖，勿清探针）
-- [ ] 生产已部署（aion2.30cm.tech，含 0002）；**V4 已部署（2026-12-13，部署包 `scripts/deploy/2026-12-13/`，零 schema，用户执行完成）**
-- [ ] 读 `vblog_system.md` §三（决策）/§八（分阶段）/§十二（D21–D24）/§十三（进度）
-- [ ] V4 余量：视觉/a11y（390/360/1440 + `docs/` 基线）；U3 proxy.ts / U4 UserProvider / Q8 Nav-in-layout
+- [ ] 生产已部署（aion2.30cm.tech，含 V4 + U6）；**2026-12-18 本轮尚未部署**（待用户提交/push 后 rebuild + restart，无 migrate）
+- [ ] 读 `vblog_system.md` §三（决策）/§八（分阶段）/§十二（D21–D24）/§十三（进度）；`user_system.md` §三（U3/U4 发现）/§五（安全要求）/§六（风险）
+- [ ] 余量：视觉/a11y（390/360/1440 + `docs/` 基线）；`DEV_PREFILL_PASSWORD` 上线前移除；`next.config.ts` 的 `hive.gamebank.io` 保留
 - [ ] 路由标识 = `/u/<vblogId>`（D24，vblog_id 不透明随机串，永久不可变；username 纯显示，数字 id 内部主键）

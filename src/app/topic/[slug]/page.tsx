@@ -2,12 +2,10 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getUserById } from "@/lib/auth/dal";
-import { extraAvatar } from "@/lib/auth/extra";
-import type { UserInfoExtra } from "@/lib/auth/extra";
 import { getSessionUserId } from "@/lib/auth/session";
+import { extraAvatar, type UserInfoExtra } from "@/lib/auth/extra";
 import { getTopicBySlug, getTopicPosts } from "@/lib/weibo/dal";
 import { FEED_PAGE_SIZE } from "@/lib/weibo/constants";
-import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
 import { FeedList, FeedSkeleton } from "@/components/weibo/FeedList";
 
@@ -29,23 +27,6 @@ function parseCursor(raw: string | string[] | undefined): number | undefined {
   return Number.isInteger(n) && n > 0 ? n : undefined;
 }
 
-/** 登录态槽（与 weibo/page.tsx WeiboNav 同构） */
-async function TopicNav() {
-  const uid = await getSessionUserId();
-  const row = uid ? await getUserById(uid) : null;
-  const user = row
-    ? {
-        id: row.id,
-        username: row.username,
-        vblogId: row.vblogId,
-        role: row.role as "user" | "admin",
-        status: row.status as "active" | "banned",
-        avatar: extraAvatar(row.extra as UserInfoExtra | null | undefined),
-        securityEmail: row.securityEmail ?? null,
-      }
-    : null;
-  return <Nav user={user} />;
-}
 
 /**
  * 内容槽：params/searchParams 在此消费（Suspense 内 → 壳可预渲染；同 /weibo/[id]）；
@@ -93,6 +74,7 @@ async function ContentSlot({
         initialNextCursor={feed.nextCursor}
         viewerId={viewerId ?? null}
         viewerUsername={viewerRow?.username ?? null}
+        viewerAvatar={extraAvatar(viewerRow?.extra as UserInfoExtra | null | undefined)}
         loadMoreTopicId={topic.id}
       />
 
@@ -116,9 +98,6 @@ export default async function TopicPage({
 }) {
   return (
     <>
-      <Suspense fallback={<Nav user={null} />}>
-        <TopicNav />
-      </Suspense>
       <main className="mx-auto w-full max-w-3xl flex-1 px-3 pb-16 pt-6 md:px-6">
         <Suspense fallback={<FeedSkeleton />}>
           <ContentSlot params={params} searchParams={searchParams} />

@@ -6,7 +6,7 @@
  * - initialUsers/initialNextCursor = RSC 首屏（getFollowList/getFollowerList）；
  * - 「加载更多」（V3，追加式；同 FeedList）：cursor = 已加载末条 id →
  *   loadMoreFollowAction(kind, ownerUserId, cursor) → 追加到现有列表后面。
- * - 行 = FollowUserRow：首字母圆徽（avatar 预留）+ username + bio；
+ * - 行 = FollowUserRow：头像（Avatar：用户中心 extra.avatar，缺省首字母圆徽）+ username + bio；
  *   username → /u/<username>（主页）。
  * - kind（follow/follower）+ ownerUserId（loadMore action 参数）。
  */
@@ -14,6 +14,7 @@ import { useState } from "react";
 import Link from "next/link";
 import type { FollowUserItem } from "@/lib/weibo/types";
 import { loadMoreFollowAction } from "@/app/actions/weibo";
+import { Avatar } from "./Avatar";
 
 export type FollowListKind = "follow" | "follower";
 
@@ -122,17 +123,14 @@ export function FollowListClient({
   );
 }
 
-/** 单行（首字母圆徽 + username + bio；→ /u/<vblogId>） */
+/** 单行（头像 + username + bio；→ /u/<vblogId>） */
 function FollowUserRow({ user }: { user: FollowUserItem }) {
-  const initial = user.username.slice(0, 1).toUpperCase();
   return (
     <Link
       href={`/u/${user.vblogId}`}
       className="flex items-center gap-2.5 rounded-2xl border border-line bg-surface/70 px-4 py-3 transition-colors hover:border-gold/30 md:px-5"
     >
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-gold/50 bg-gold/15 text-sm font-semibold text-gold-soft">
-        {initial}
-      </span>
+      <Avatar avatar={user.avatar} username={user.username} />
       <span className="flex min-w-0 flex-col">
         <span className="truncate text-sm font-medium text-ink">
           {user.username}

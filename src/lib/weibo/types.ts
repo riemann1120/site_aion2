@@ -160,6 +160,8 @@ export interface CreatePostInput {
   visibility: PostVisibility;
   /** put 后的 URL（actions/weibo.ts 先 upload.put 再调本 DAL） */
   images?: string[] | null;
+  /** 与 images 对齐的缩略图 URL（缺省 = 原图 url） */
+  thumbUrls?: string[] | null;
 }
 
 export type CreatePostResult =

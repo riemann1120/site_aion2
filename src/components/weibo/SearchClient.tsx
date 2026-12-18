@@ -24,6 +24,7 @@ import {
   type LoadMoreSearchUsersResult,
 } from "@/app/actions/weibo";
 import { PostCard } from "@/components/weibo/PostCard";
+import { Avatar } from "@/components/weibo/Avatar";
 import { Icon } from "@/components/icons";
 import { SEARCH_MAX_CHARS } from "@/lib/weibo/constants";
 
@@ -261,17 +262,14 @@ export function SearchClient({
   );
 }
 
-/* ── 用户行（首字母圆徽 + username + bio；→ /u/<vblogId>；同 FollowListClient 行） ── */
+/* ── 用户行（头像 + username + bio；→ /u/<vblogId>；同 FollowListClient 行） ── */
 function SearchUserRow({ user }: { user: SearchUserItem }) {
-  const initial = user.username.slice(0, 1).toUpperCase();
   return (
     <Link
       href={`/u/${user.vblogId}`}
       className="flex items-center gap-2.5 rounded-2xl border border-line bg-surface/70 px-4 py-3 transition-colors hover:border-gold/30 md:px-5"
     >
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-gold/50 bg-gold/15 text-sm font-semibold text-gold-soft">
-        {initial}
-      </span>
+      <Avatar avatar={user.avatar} username={user.username} />
       <span className="flex min-w-0 flex-col">
         <span className="truncate text-sm font-medium text-ink">
           {user.username}

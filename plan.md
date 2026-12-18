@@ -350,6 +350,14 @@
   - **生产部署包 `scripts/deploy/2026-12-13/`**（`a784010`）：V4 生产升级，**零 schema**（`git diff fdeacb6..HEAD -- schema.ts migrations/` 为空）——README + `verify-prod.ts`（只读核验：9 表 + V2/V3/V4 依赖列点名 + D24 vblog_id 沿用；自加载 `.env.local`；dev DB 演练全 ✓）。生产机：git pull → verify → build → restart（无 migrate）。**生产部署完成**（用户执行，2026-12-13）。
   - ▶ **V4 余量：视觉/a11y（390/360/1440 + `docs/` 基线）；U3 proxy.ts / U4 UserProvider / Q8 Nav-in-layout**。
 
+- **2026-12-18（第三十七轮 · 上线前安全底线 + U3/U4 余量 + 微博写路径事务化 + 缩略图 + D10 口径统一；工作区未提交）**
+  - **安全底线（任务 #2）**：限流单源 `src/lib/auth/rate-limit.ts`（`RATE_RULES` + `rateLimit` + `rateLimitMessage`，Redis INCR+EXPIRE 固定窗口 `rl:{bucket}:{id}:{windowIndex}`，fail-open）——登录/OTP/发帖/评论/点赞/转发/关注/搜索/用户名预检/安全邮箱 OTP 全接入；OTP 非 mock 分支不写 Redis（防 `888888` 绕过）；前端 `console.log` 全清（仅留 `otp.ts` mock stdout）；封禁读侧失效（`getSessionUserId` → `isActiveUser` 不通过 → 删键 + 清 cookie）；上传失败清理（原图 + 缩略图）。
+  - **U3/U4 余量（任务 #3）**：`/recover` 找回密码（`actions/recover.ts` + `RecoverClient` + `app/recover/page.tsx`）；`src/proxy.ts` 守卫（matcher `/weibo/:path+`、`/u/:vblogId/follow`、`/u/:vblogId/follower`，未登录 → `/login?next=`）；`/login` 落地页（`LoginLanding` 派发 `aion2:open-login` 事件 → Nav LoginModal 带 next 自动弹）；`UserProvider`/`UserContext` + Nav 提升 root layout（无 props，`useUser()`）。
+  - **微博写路径事务化 + 缩略图（任务 #4，D17 ACID / D4）**：`createPost`/`createComment`/`toggleLike`/`createRepost`/`deletePost`/`toggleFollow` 全 `db.transaction`；`upload.ts` put 内 sharp 生成 `<name>.thumb.webp`（最长边 ≤400、quality 78，失败退回原图），`thumbUrl` 贯通 types→action→DAL→`vblog_post_image.thumb_url`。
+  - **D10 口径统一（任务 #5）**：`getFeed` 删除 follow UNION → `visibility='public' OR (visibility='private' AND user_id = viewer)`（关注关系不拓宽可见性，private = 仅自己）；smoke S13 验证。
+  - **验证**：tsc 0 / lint 0 error（2 原有 smoke unused warning）/ build 绿（`/login` ƒ、`/recover` ◐、ƒ Proxy）/ smoke **139 ✓**（原 122；新增 S13：限流/封禁/D10/事务/缩略图）。**工作区未提交**（HEAD `87215d8`，28 改 + 10 新文件）。
+  - ▶ **下一步**：视觉/a11y 收尾（390/360/1440 + `docs/` 基线）；`DEV_PREFILL_PASSWORD` 上线前移除；提交/push 由用户执行。详见 `user_system.md` §三 U3/U4 发现、`vblog_system.md` §十三 第十五轮。
+
 ## 七、阶段交接总结（2026-12-08 收尾 · 新会话从这里读起）
 
 > 本阶段（2026-12-05 立项 → 12-08 词条详情页升级与 console 清理）暂告段落。以下为交接摘要，供新会话快速恢复上下文。

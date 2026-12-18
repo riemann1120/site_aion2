@@ -86,18 +86,18 @@ status: V0–V4 规划中（第一轮分析与规划完成）
 | D1 | Feed 模型 | **读扩散（pull）为主** | 规模小（万级用户），读时聚合关注列表 + UNION 自身微博；无需写扩散 inbox。大 V 场景留 V4。备选：推拉结合 |
 | D2 | Feed 分页 | **游标分页**（`cursor = lastSeenId`，`WHERE id < cursor ORDER BY id DESC LIMIT n`） | 无限滚动天然适配；游标 = 自增 id（单调）；无 offset 漂移 |
 | D3 | 图片存储 | **✅ Q1 = A（本地磁盘）起步 + 抽象层适配 A/B 双方案**：`upload.ts` 定接口（`put(key, file) → url` / `remove(key)`），MVP 实现 = 本地 `public/uploads/`（nginx 直出）；V3 切 OSS 只换实现不动调用方 | C（Redis 临时）弃；抽象层为 D3 定案的一部分，非可选 |
-| D4 | 图片处理 | **原图存 + `next/image` 渲染时缩放**（sharp 内置）；缩略图尺寸 `w=200`（卡片）/ `w=800`（详情） | MVP 不预生成缩略图文件；`next/image` + `images.remotePatterns`（若 OSS）或 `images.domains` |
+| D4 | 图片处理 | **原图存 + sharp 预生成缩略图**（`<name>.thumb.webp`，最长边 ≤400、quality 78，`upload.ts` put 内同步生成；失败退回原图 url）；渲染仍 `next/image` | 2026-12-18 落地：`thumbUrl` 贯通 types→action→DAL（`vblog_post_image.thumb_url`），smoke S13 验证（800×600 PNG → thumb 文件 >0 字节） |
 | D5 | 计数策略 | **冗余列**（`repost_count` / `comment_count` / `like_count`）+ 写时 `UPDATE ... +1/-1` | 避免每次 `COUNT(*)`；删除/取关时 `-1`；最终一致可接受 |
 | D6 | 评论层级 | **一级评论**（无楼中楼回复） | MVP 简化；回复 = `reply_to_comment_id` 可 NULL（预留）；楼中楼 V3 |
 | D7 | 转发模型 | **同表自引用 `repost_of_id`**（`vblog_post.repost_of_id` → 原博 id；转发行自带 `content` = 转评语，必填；`repost_count` 冗余计数）；feed 中转发显示为「转发了 @xxx：原文卡片」 | D19（第五轮拍板）：原「独立行 repost 表」方案废弃（§4.2 schema 即定案）；同表自引用省去 join，转发列表 = `idx_post_repost_of` |
 | D8 | @提及解析 | **存储时解析**：发布/评论时正则扫 `@username` → 存 `vblog_mention` 表（`post_id`, `user_id`）；渲染时高亮 | 不在渲染时 LIKE；vblog_mention 表兼做 V3 通知源 |
 | D9 | 话题解析 | **存储时解析**：正则扫 `#词#` → 存 `vblog_topic` 表（`name`, `slug`）+ `vblog_post_topic` 关联表 | 话题页 = `WHERE slug = ?` 聚合；无主持人/打榜 |
-| D10 | 可见性 | **`visibility` 列**：`public`（默认）/ `private`（仅自己）；feed/列表查询 `WHERE visibility='public' OR user_id = me` | 「仅粉丝可见」V3（需 join follow） |
+| D10 | 可见性 | **`visibility` 列**：`public`（默认）/ `private`（仅自己）；feed/列表查询 `WHERE visibility='public' OR user_id = me`（**关注关系不拓宽可见性**，2026-12-18 统一：getFeed 移除 follow UNION） | 「仅粉丝可见」V3（需 join follow，未启用） |
 | D11 | 关注模型 | **`vblog_user_follow` 表**（`follower_id` / `followee_id`，UNIQUE 复合）+ **新建 `vblog_user_follow_stat` 计数表**（`user_id` PK / `follow_count` / `follower_count`）；原则：vblog 相关一律新表，不动 user_info 四表 | ✅ Q2 定案（用户拍板：新表，不动原 user 部分） |
 | D12 | Feed 缓存 | **MVP 无 Redis feed 缓存**；直查 MySQL（索引 `(user_id, created_at DESC)`）；V3 量大再加 Redis sorted set | 万级用户单表查询足够；避免双写一致性复杂度 |
 | D13 | 删除策略 | **软删除**（`deleted_at` datetime(3) NULL）；列表查询 `WHERE deleted_at IS NULL`；保留 FK 链 | 硬删除级联清理复杂（评论/点赞/转发引用）；软删 + 定期清理 |
 | D14 | 路由前缀 | **`/weibo`**（首页 feed）/ `/weibo/<id>`（详情）/ `/u/<vblogId>`（个人主页；D24）/ `/u/<vblogId>/follow`（关注列表）/ `/u/<vblogId>/follower`（粉丝列表）/ `/topic/<slug>`（话题页） | `@` 提及链接 = `/u/<vblogId>`（href）；`#` 话题链接 = `/topic/<slug>` |
-| D15 | 登录守卫 | **`proxy.ts`**（user_system U3 余量）matcher：`/weibo/*`、`/u/*/follow`、`/u/*/follower`；未登录 → `/login?next=` | 个人主页公开可看；发布/互动需登录 |
+| D15 | 登录守卫 | **`proxy.ts`**（user_system U3 余量）matcher：`/weibo/:path+`、`/u/:vblogId/follow`、`/u/:vblogId/follower`；未登录 → `/login?next=` | ✅ 已落地（2026-12-18）。**`/weibo` 根路径不拦**（feed 匿名可读，V2.5c）；`/weibo/<id>` 拦截。`:path+` 而非 `:path*`（后者连根路径一起匹配）。个人主页公开可看；发布/互动需登录 |
 | D16 | 表名前缀 | **vblog 子系统全部新表以 `vblog_` 前缀**（9 表：`vblog_post` / `vblog_comment` / `vblog_post_like` / `vblog_user_follow` / `vblog_user_follow_stat` / `vblog_post_image` / `vblog_mention` / `vblog_topic` / `vblog_post_topic`）；user 系统四表（`auth_credential` / `user_info` / `user_login_log` / `user_logout_log`）不动 | ✅ 用户拍板（2026-12-10 第三轮）；与 D11「vblog 一律新表」同族原则 |
 | D17 | 存储选型 | **MySQL**（vs MongoDB）：九表中七表为行式 + 强 FK；feed = JOIN + 子查询 + 游标分页；计数 = ACID 事务；已有 MySQL 栈（drizzle/迁移/时间约定）。MongoDB 分片优势在万级规模用不到 | ✅ 用户拍板（第四轮）；六维对比见 info/vblog系统问题讨论.pdf §03 |
 | D18 | 站点集成 | **Q6–Q9 全拍板**：Q6 `/u/<username>` 归 vblog（user_system 贡献 user_info）；Q7 Nav links 加「微博」+ UserMenu 加「我的主页」；Q8 Nav 提升到 `layout.tsx`（RootNav，删 page.tsx HomeNav）；Q9 独立子产品 + 复用站点视觉系统（abyss/gold/line/rounded-2xl） | ✅ 用户拍板（第四轮）；详见 info/vblog系统问题讨论.pdf §05–06 |
@@ -515,7 +515,7 @@ Tab：微博 | 用户
 - **卡片**：`rounded-2xl border border-line bg-surface`（同首页区块卡）
 - **按钮**：金色主按钮（`bg-gold text-abyss`）；次按钮（`border-gold/40 text-gold-soft`）
 - **链接**：金色下划线扫入（`after:scale-x` hover）
-- **头像**：圆徽（`rounded-full border border-gold/50 bg-gold/15`）或图片（`next/image`）
+- **头像**：统一 `components/weibo/Avatar.tsx`（`rounded-full border border-gold/50 bg-gold/15` 圆徽）：有 `extra.avatar`（用户中心上传的 dataURL）→ `<img>` 渲染（`object-cover`，lazy）；无 → 首字母圆徽兜底。Feed 卡片 / 详情页 / 评论 / 评论预览 / 个人主页卡 / 关注·粉丝列表 / 搜索结果用户行均用此组件；乐观评论头像由 `viewerAvatar`（`extraAvatar(viewerRow.extra)`）逐层透传（WeiboBoard → FeedList → PostCard → PostCardFooter → ActionBar）。
 - **时间**：`text-ink-faint text-xs`（`fmtCst`）
 - **@提及 / #话题**：`text-gold-soft hover:underline`
 - **无限滚动**：`IntersectionObserver` + `SmartImage` 骨架屏占位
@@ -610,7 +610,7 @@ SELECT post_id, 'comment' FROM vblog_comment WHERE user_id = :me AND post_id IN 
 
 - **`actions/weibo.ts`（"use server"）**：createPostAction — session 复验（无 session → 拒「请先登录」）→ FormData（content ≤200 / images dataURL ≤4）→ dataURL→Buffer（MIME/size 兜底）→ upload.put → createPost → `updateTag("vblog-feed")`（read-your-own-writes，同响应重渲染）。bodySizeLimit=3MB（next.config experimental.serverActions；base64 ×1.37，2MB×1.37≈2.7MB > 默认 1MB）。
 - **`/weibo` 页（App Shell + Suspense，R4/D19）**：壳静态；登录态槽（Nav）/Composer/feed 各 Suspense 流式。**坑**：cacheComponents 下 `export const dynamic="force-dynamic"` 与 `searchParams` 在壳层 await 均报错（blocking-prerender-runtime）→ searchParams 移入 Suspense 内 FeedSlot 消费；壳不阻塞。产出 ◐ PPR。
-- **`components/weibo/`**：Composer（"use client"；textarea+实时计数、FileReader→dataURL、图片缩略可删、错误内联提示、console `[weibo]` payload/result；成功清空 + refresh）、FeedList（空态 + 「加载更多」?cursor=，V2 改无限滚动）、PostCard（首字母圆徽 + fmtCst + PostBody + PostImages + 底栏计数）、PostBody（@/# 金色高亮 `<a>`，S5）、PostImages（1 图 aspect-4/3、2–4 图网格；S5 URL 校验）。
+- **`components/weibo/`**：Composer（"use client"；textarea+实时计数、FileReader→dataURL、图片缩略可删、错误内联提示、console `[weibo]` payload/result；成功清空 + refresh）、FeedList（空态 + 「加载更多」?cursor=，V2 改无限滚动）、PostCard（Avatar 头像 + fmtCst + PostBody + PostImages + 底栏计数）、PostBody（@/# 金色高亮 `<a>`，S5）、PostImages（1 图 aspect-4/3、2–4 图网格；S5 URL 校验）。
 - **Nav**：links 加「微博」/weibo（首页 href `#top`→`/#top` 修跨页锚点）。
 - **验证（headless harness + 真浏览器语义）**：登录态（Redis mint session）→ Composer 出现；发布文字帖 → feed 即时可见（refresh）；配图链（canvas PNG → dataURL → put → DB → `/uploads/` 服务渲染）；DAL 侧 createPost/getFeed（id=34 链）；smoke 56 ✓；build ◐。
 - **坑（harness）**：headless 后台标签 rAF 饥饿 → Suspense `$RC` 不跑（双 header/骨架不消失假象）；修 = `Page.enable` + `addScriptToEvaluateOnNewDocument`（rAF→setTimeout）+ reload，或手动 `$RV($RB)` 补完成。探针先建 shim 再导航。
@@ -662,7 +662,7 @@ SELECT post_id, 'comment' FROM vblog_comment WHERE user_id = :me AND post_id IN 
 | S4 | 图片校验 | type（jpeg/png/webp/gif）、size ≤5MB、文件名随机（`randomBytes(8).hex`）；数量 ≤ POST_MAX_IMAGES（常量） |
 | S5 | XSS | React 默认转义；@/# 高亮渲染为 `<a>`（非 `dangerouslySetInnerHTML`）；URL 属性校验（`/uploads/` 前缀或 OSS 域名白名单） |
 | S6 | CSRF | Server Actions `allowedOrigins`（生产已配）；action 内复验会话 |
-| S7 | 限流 | Redis INCR + EXPIRE：发布（`weibo:post:{userId}` 60s ≤5）、评论（`weibo:cmt:{userId}` 30s ≤10）、点赞（`weibo:like:{userId}` 1s ≤3）— V4 接入 |
+| S7 | 限流 | Redis INCR + EXPIRE（规则单源 `src/lib/auth/rate-limit.ts` `RATE_RULES`，fail-open）：发帖 10/60s、评论 20/60s、点赞 30/60s、转发 10/60s、关注/取关 20/60s、搜索 60/60s（按 IP，LIKE 无索引防扫表） | ✅ 已接入（2026-12-18）；smoke S13 验证窗口内 limit 次放行 + 第 limit+1 次拒 `retryAfter>0` |
 | S8 | 计数一致 | 写时 `UPDATE vblog_post SET like_count = like_count + 1`；删除/取关 `-1`；GREATEST(0, …) 防负 |
 | S9 | 时间 | 新表 `datetime(3)` + `CURRENT_TIMESTAMP(3)`；显示 `fmtCst` |
 | S10 | FK CASCADE | vblog_*（post/comment/like/follow/image）→ `user_info.id` CASCADE；vblog_comment/like/image/mention → `vblog_post.id` CASCADE |
@@ -837,6 +837,16 @@ SELECT post_id, 'comment' FROM vblog_comment WHERE user_id = :me AND post_id IN 
   - ✅ **verify-prod.ts 自加载 .env.local**（`53815a5`，生产机修）：`npx tsx` 不自动读 `.env.local`（项目惯例 `node --env-file=.env.local --import tsx`）→ 脚本在 DATABASE_URL 缺席时从仓库根 `.env.local` 解析 KEY=***（零依赖，不覆盖 runtime env；`--env-file` 形式仍优先）。裸 `npx tsx` 实测全 ✓。**坑：须在仓库根（process.cwd()）跑**。
   - ✅ **生产部署完成**（用户执行）：git pull → migrate:0002 → build → restart。
   - ▶ **下一步**：V4（`/search?q=` LIKE + `deletePostAction` 软删 + 视觉/a11y）；U3 proxy.ts 守卫 / U4 UserProvider / Q8 Nav-in-layout 余量。
+
+- **2026-12-18（第十五轮 · 上线前安全底线 + U3/U4 余量 + 写路径事务化 + 缩略图 + D10 口径统一；工作区未提交）**
+  - ✅ **安全底线（任务 #2）**：① 限流单源 `src/lib/auth/rate-limit.ts`（`RATE_RULES` + `rateLimit` + `rateLimitMessage`，Redis INCR+EXPIRE 固定窗口 `rl:{bucket}:{id}:{windowIndex}`，fail-open）——登录/OTP/发帖/评论/点赞/转发/关注/搜索/用户名预检/安全邮箱 OTP 全接入；② OTP 非 mock 分支不写 Redis（直接 throw，防 `888888` 绕过）；③ 前端 `console.log` 全清（weibo 详情/FeedList/ActionBar/Composer 的 payload/result 日志；仅留 `otp.ts` mock stdout）；④ 封禁读侧失效（`getSessionUserId` → `isActiveUser` 不通过 → 删键 + 清 cookie）；⑤ 上传失败清理（`cleanupUploads` 同时删原图 + 缩略图）。
+  - ✅ **微博写路径事务化（任务 #4，D17 ACID 落地）**：`createPost`（post → image → mention → topic upsert → post_topic → post_count+1）、`createComment`（comment + comment_count+1）、`toggleLike`（uk_like toggle + like_count ±1，ER_DUP_ENTRY 幂等）、`createRepost`（转发行 + 原博 repost_count+1）、`deletePost`（软删 + 原博 repost_count-1）、`toggleFollow`（uk_follow toggle + follow/follower stat GREATEST）全部 `db.transaction(async (tx) => …)`；`bumpFollowStat(tx, …)` 走 tx；`Tx` 类型 = `Parameters<Parameters<typeof db.transaction>[0]>[0]`。
+  - ✅ **缩略图（任务 #4，D4）**：`upload.ts` put 内 sharp 生成 `<name>.thumb.webp`（最长边 ≤400、quality 78、`withoutEnlargement`），失败退回原图 url；`UploadResult.thumbUrl` + `thumbKeyOf(key)`；`CreatePostInput.thumbUrls` 贯通 action → DAL → `vblog_post_image.thumb_url`；清理时 `remove(k)` + `remove(thumbKeyOf(k))`。
+  - ✅ **D10 口径统一（任务 #5）**：`getFeed` 删除 follow UNION，改为 `visibility='public' OR (visibility='private' AND user_id = viewer)`——**关注关系不拓宽可见性**，private = 仅自己；smoke S13 验证（关注者 feed 不含 private、含 public；作者 feed 含 private；`getPost(priv, 关注者)` null；取关还原）。
+  - ✅ **U3/U4 余量（任务 #3）**：`/recover` 找回密码（`actions/recover.ts` + `RecoverClient` + `app/recover/page.tsx`）；`src/proxy.ts` 守卫（matcher `/weibo/:path+`、`/u/:vblogId/follow`、`/u/:vblogId/follower`，未登录 → `/login?next=`）；`/login` 落地页（`LoginLanding` 派发 `aion2:open-login` 事件 → Nav LoginModal 带 next 自动弹）；`UserProvider`/`UserContext` + Nav 提升 root layout（无 props，`useUser()`）。
+  - ✅ **smoke S13（139 ✓，原 122）**：限流窗口 / 封禁读侧 / D10 关注者不可见 private / 事务（评论·点赞·转发·软删回补）/ 缩略图（800×600 PNG → `.thumb.webp` 落盘 >0 字节）回读；清理段 SCAN 删 `rl:*smoke-*` 键；`public/uploads/209901` 空目录已删。
+  - ✅ **验证**：tsc 0 / lint 0 error（2 原有 smoke unused warning）/ build 绿（`/weibo`、`/weibo/[id]`、`/u/[vblogId]`、`/u/[vblogId]/[kind]`、`/topic/[slug]` ◐ PPR；`/login` ƒ、`/recover` ◐；ƒ Proxy）/ smoke 139 ✓。**工作区未提交**（HEAD `87215d8`，28 改 + 10 新文件）。
+  - ▶ **下一步**：视觉/a11y 收尾（390/360/1440 + `docs/` 基线）；`DEV_PREFILL_PASSWORD` 上线前移除；提交/push 由用户执行。
 
 ---
 

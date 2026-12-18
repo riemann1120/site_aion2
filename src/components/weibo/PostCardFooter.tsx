@@ -18,12 +18,15 @@ export function PostCardFooter({
   post,
   viewerId,
   viewerUsername,
+  viewerAvatar,
   onReposted,
 }: {
   post: FeedPost;
   viewerId: number | null;
   /** V2.5：viewer 用户名（乐观评论展示；未登录/未查 → null） */
   viewerUsername?: string | null;
+  /** 头像：viewer 的 avatar（乐观评论展示；未登录/未查 → null） */
+  viewerAvatar?: string | null;
   /** V2.5c：转发成功 → FeedList 插到 feed 顶部（上抛自 ActionBar）。 */
   onReposted?: (p: FeedPost) => void;
 }) {
@@ -50,6 +53,7 @@ export function PostCardFooter({
         }}
         onReposted={onReposted}
         viewerUsername={viewerUsername}
+        viewerAvatar={viewerAvatar}
       />
       <CommentPreview
         postId={post.id}

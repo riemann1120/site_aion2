@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import type { FeedComment } from "@/lib/weibo/types";
+import { Avatar } from "./Avatar";
 
 /**
  * CommentPreview（"use client"，V2.5）：feed 卡片底部评论预览。
@@ -57,9 +58,7 @@ export function CommentPreview({
       <ul className="mt-1.5 space-y-1.5">
         {shown.map((c) => (
           <li key={c.id} className="flex items-start gap-2">
-            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-gold/40 bg-gold/10 text-[9px] font-semibold text-gold-soft">
-              {c.username.slice(0, 1).toUpperCase()}
-            </span>
+            <Avatar avatar={c.avatar} username={c.username} size="xs" />
             <div className="min-w-0 flex-1">
               <div className="flex items-baseline gap-1.5">
                 <span className="shrink-0 text-[11px] font-medium text-ink-dim">

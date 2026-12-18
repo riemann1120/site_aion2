@@ -1,14 +1,9 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { getUserById } from "@/lib/auth/dal";
-import { extraAvatar } from "@/lib/auth/extra";
-import type { UserInfoExtra } from "@/lib/auth/extra";
 import { getSessionUserId } from "@/lib/auth/session";
-import type { SessionUser } from "@/lib/db/schema";
 import { getComments, getPost, getReposts } from "@/lib/weibo/dal";
 import { FEED_PAGE_SIZE } from "@/lib/weibo/constants";
-import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
 import { CommentList } from "@/components/weibo/CommentList";
 import { FeedList, FeedSkeleton } from "@/components/weibo/FeedList";
@@ -44,9 +39,6 @@ export default async function WeiboPostPage({
 }) {
   return (
     <>
-      <Suspense fallback={<Nav user={null} />}>
-        <WeiboNav />
-      </Suspense>
       <main className="mx-auto w-full max-w-3xl flex-1 px-3 pb-16 pt-6 md:px-6">
         {/* 面包屑 */}
         <nav className="mb-4 text-xs text-ink-faint">
@@ -69,23 +61,6 @@ export default async function WeiboPostPage({
   );
 }
 
-/** 登录态槽（与 /weibo 页同构） */
-async function WeiboNav() {
-  const uid = await getSessionUserId();
-  const row = uid ? await getUserById(uid) : null;
-  const user: SessionUser | null = row
-    ? {
-        id: row.id,
-        username: row.username,
-        vblogId: row.vblogId,
-        role: row.role as SessionUser["role"],
-        status: row.status as SessionUser["status"],
-        avatar: extraAvatar(row.extra as UserInfoExtra | null | undefined),
-        securityEmail: row.securityEmail ?? null,
-      }
-    : null;
-  return <Nav user={user} />;
-}
 
 /** Skeleton：近似最终版式（卡片 + 评论列表），避免布局跳动 */
 function PostDetailSkeleton() {
@@ -122,14 +97,6 @@ async function PostDetail({
     getReposts(postId, uid || null, { cursor, limit: FEED_PAGE_SIZE }),
   ]);
   if (!post) notFound();
-
-  console.log("[weibo] detail:", {
-    postId,
-    viewer: uid,
-    cursor: cursor ?? null,
-    comments: commentsRes.comments.length,
-    reposts: repostsRes.posts.length,
-  });
 
   return (
     <div className="space-y-6">

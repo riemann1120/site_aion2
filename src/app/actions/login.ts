@@ -28,6 +28,7 @@ import {
 } from "@/lib/auth/dal";
 import { verifyPassword } from "@/lib/auth/password";
 import { getRequestMeta } from "@/lib/auth/request-meta";
+import { RATE_RULES, rateLimit, rateLimitMessage } from "@/lib/auth/rate-limit";
 import {
   createSession,
   destroySession,
@@ -80,15 +81,28 @@ export async function loginAction(p: LoginPayload): Promise<LoginResult> {
           (r as LoginPhoneInput).phone,
         );
 
-  console.log("[login] payload:", q);
-
-  const cred = await findAuthCredentialByKey(userKey);
+  // 限流（§五）：按身份键 + 按 IP 双桶（每次尝试计一次：pre 即计数，
+  // 窗口内成功/失败共享额度——防撞库；10 次/10 分钟对正常登录足够）。
+  const meta = await getRequestMeta();
+  const ipKey = meta.ip ?? "unknown";
   const fail: LoginResult = {
     ok: false,
     field: r.channel,
     message: "账号或密码不正确",
   };
-  if (!cred || !cred.passwordHash) return fail;
+  const pre = await Promise.all([
+    rateLimit({ ...RATE_RULES.loginFail, id: userKey }),
+    rateLimit({ ...RATE_RULES.loginFailIp, id: ipKey }),
+  ]);
+  const blocked = pre.find((x) => !x.ok);
+  if (blocked && !blocked.ok) {
+    return { ok: false, field: r.channel, message: rateLimitMessage(blocked.retryAfter) };
+  }
+
+  const cred = await findAuthCredentialByKey(userKey);
+  if (!cred || !cred.passwordHash) {
+    return fail;
+  }
   if (cred.status !== "active") {
     return { ok: false, field: r.channel, message: "账号已禁用" };
   }
@@ -99,10 +113,11 @@ export async function loginAction(p: LoginPayload): Promise<LoginResult> {
   }
 
   const { match } = verifyPassword(r.password, cred.passwordHash);
-  if (!match) return fail;
+  if (!match) {
+    return fail;
+  }
 
-  // U2f：请求元数据 + 登录日志（含 last_login_at / login_count 更新；best-effort）
-  const meta = await getRequestMeta();
+  // U2f：会话 + 登录日志（含 last_login_at / login_count 更新；best-effort）
   const sid = await createSession(user.id);
   try {
     await recordLoginSuccess({
@@ -117,11 +132,6 @@ export async function loginAction(p: LoginPayload): Promise<LoginResult> {
     console.error("[login] recordLoginSuccess failed:", e);
   }
 
-  console.log("[login] result:", {
-    ok: true,
-    username: user.username,
-    userId: user.id,
-  });
   return { ok: true, username: user.username, userId: user.id };
 }
 
@@ -143,5 +153,4 @@ export async function logoutAction(): Promise<void> {
       console.error("[logout] recordLogout failed:", e);
     }
   }
-  console.log("[logout]", { userId, sid });
 }

@@ -1,8 +1,8 @@
 ---
 title: 用户系统 — 执行摘要
-target: U2f 数据库层优化（UTC+8 / 登录登出日志）（2026-12-09）
-date: 2026-12-09
-status: U2f 完成 ✅，U2e 完成 ✅，U2d 完成 ✅，U3 余量（找回密码/守卫）待做
+target: U3/U4 余量收口（/recover 找回密码 + proxy.ts 守卫 + UserProvider）
+date: 2026-12-18
+status: U2f ✅ · U2e ✅ · U2d ✅ · U3 余量 ✅（/recover + proxy.ts，2026-12-18）· U4 ✅（UserProvider，2026-12-18）· U5 收口（/account 已建，视觉/a11y 待）
 ---
 
 # 用户系统 — 精简版
@@ -50,9 +50,9 @@ status: U2f 完成 ✅，U2e 完成 ✅，U2d 完成 ✅，U3 余量（找回密
 | **U2a 注册·邮箱** | `RegisterModal` 弹出层（Nav 桌面/移动入口接线）；`signupEmailSchema` + `emailSchema`；`actions/signup`（邮箱分支：校验→查重→OTP→hash→建用户→session）；`session.ts` | 注册（邮箱）全通 ✅（2026-12-09） | 浏览器全流程 ✅：错码 / 重名 / 成功横幅·字段保留·ESC 保留；390 + 1440 vision 复核（空提交/短密码 → 密码无格式限制拍板） |
 | **U2b 注册·手机** | 单弹窗双通道：segmented 邮箱|手机 + 区号下拉（`COUNTRY_CODES` 12 项，默认 +86）+ `combinePhone`/`usernameFromPhone`；`signupPhoneSchema` + `phoneSchema`；`actions/signup` channel 判别式（单 action 复用） | 注册（手机）全通 ✅（2026-12-09） | 浏览器全流程 ✅：重名号 / 切通道值保留 / 「完成」按钮语义；vision 复核 P1×2 修（完成按钮、横幅换行） |
 | **U2f 数据库层优化** | UTC+8 时区约定（datetime(3) + `nowCst()`）；登录/登出日志表；注册收集 IP/UA；连接池 `time_zone` hook；smoke S6 | 四表模型 + 迁移 + DAL 日志写入 | **39/39 绿 ✅（2026-12-09）** |
-| **U3 登录/退出/守卫** | `LoginForm`；`RecoverForm` + `/recover`；`actions/login|logout|resetPassword`；`src/proxy.ts`（matcher 三路由、`?next=` 重定向） | 登录/退出 ✅（U2c，2026-12-09：`LoginModal` + `actions/login|logout`）；找回密码/守卫待 | 登录/退出 ✅（双通道、错密码、条款门、引导注册、退出闭环）；banned/找回密码/`?next=`/深链待 |
-| **U4 全局登录态** | `UserProvider` + Suspense；Nav 两态改造 + `UserMenu`；console 基线核查 | Nav 两态 + `UserMenu` + `HomeNav` Suspense 流式 ✅（U2c，2026-12-09；`/` = ◐ PPR）；Provider/基线待 | Nav 两态 ✅（1440 头像浮层 / 390 菜单芯片）；壳静态 ◐ ✅；console 基线待 |
-| **U5 `/account` + 打磨** | `/account` 最小页（身份摘要 + 修改密码 + 手机绑定 + 退出）；视觉/a11y 收尾 | MVP 收口 | lint/tsc/build；视觉 390/360/1440；`docs/` 截图基线 |
+| **U3 登录/退出/守卫** | `LoginForm`；`RecoverForm` + `/recover`；`actions/login|logout|resetPassword`；`src/proxy.ts`（matcher 三路由、`?next=` 重定向） | 登录/退出 ✅（U2c，2026-12-09：`LoginModal` + `actions/login|logout`）；**找回密码 ✅（`/recover` + `actions/recover.ts` + `RecoverClient`，2026-12-18）**；**proxy 守卫 ✅（`src/proxy.ts`，2026-12-18）** | 登录/退出 ✅；**找回密码 ✅**（邮箱/手机 + OTP → 新密码，全端会话失效）；**`?next=` 深链回跳 ✅**（proxy → `/login?next=` → LoginModal 成功回跳）；**banned 会话读侧失效 ✅**（`getSessionUserId` 查 `user_info.status='active'`） |
+| **U4 全局登录态** | `UserProvider` + Suspense；Nav 两态改造 + `UserMenu`；console 基线核查 | Nav 两态 + `UserMenu` + `HomeNav` Suspense 流式 ✅（U2c，2026-12-09）；**`UserProvider`/`UserContext` + Nav 提升 root layout ✅（2026-12-18）**；console 基线 ✅ | Nav 两态 ✅（1440 头像浮层 / 390 菜单芯片）；壳静态 ◐ ✅；**layout 级 Provider：build 绿（`CLIENT_HOOK_DYNAMIC` 修复 + `HANGING_PROMISE_REJECTION` 静默）✅**；console 基线 ✅（前端 `console.log` 全清，仅留 mock OTP stdout） |
+| **U5 `/account` + 打磨** | `/account` 最小页（身份摘要 + 修改密码 + 手机绑定 + 退出）；视觉/a11y 收尾 | `/account` 已建（U6，`87215d8`：头像/用户名/安全邮箱/重设密码 + schema 0003）；视觉/a11y 待 | 待视觉 390/360/1440 + `docs/` 截图基线 |
 
 > 依赖链：U0 → U1a → U1b → {U2a, U2b, U3} → U4 → U5。每阶段收口提交。
 
@@ -108,6 +108,18 @@ status: U2f 完成 ✅，U2e 完成 ✅，U2d 完成 ✅，U3 余量（找回密
 1. **UTC+8 时区约定**：TIMESTAMP 列随会话 tz 漂移 → 全改 `datetime(3)`，入库字面量 = 北京墙钟（与时区无关）。应用侧 Date = 「伪 UTC」（Date 的 UTC 部分 = 北京墙钟，`nowCst()`）；显示经 `fmtCst`（getUTC* 族）。三层保障：① 连接池 hook `SET time_zone='+08:00'`（`pool.on("connection")`）→ `CURRENT_TIMESTAMP(3)`（= MySQL `now()`）也回北京墙钟；② drizzle mysql-core 经 toISOString 写入伪 UTC；③ `migrate.ts` SET time_zone。旧行迁移 = `DATE_ADD(col, INTERVAL 8 HOUR)`（U2e 手工建表时代存的是 UTC）。
 2. **`pool.on("connection")` 的 `.promise()` 坑**：callback 版 `PoolConnection` 类型无 `.promise()`；运行时 `void conn.query()` 不是 promise → 错误被吞、池挂起、`db.execute` 永挂（表现为脚本超时非报错）。修 = `conn.promise().query()`（`PromiseConn` 类型 cast：`PcConn & { promise(): ... }`）。mysql2 promise wrapper 文档：池连接须 `.promise()` 包一层才得 promise API。
 
+**U3/U4 余量收口发现（2026-12-18）**：
+
+1. **`proxy.ts` 块注释 `*/` 坑**：头注里写 `matcher：/weibo/*、/u/*/follow` 时，`*/` 提前闭合块注释 → TS 报 63 个解析错（Invalid character / Unterminated regular expression）。修 = 注释改写 `:path*` / `:vblogId` 形态（不含 `*/`）。**教训：注释里别写 `*/` 形态的路由 glob。**
+2. **`proxy.ts` matcher 必须 `:path+` 而非 `:path*`**：path-to-regexp 的 `*` 是「零段或多段」，编译出 `\/weibo(?:\/(...))?$` 会连 `/weibo` 根路径一起命中 → 匿名访问 feed 首页被重定向 `/login`，与 vblog V2.5c「feed 匿名可读」冲突。`:path+` 编译为必有子段，只拦 `/weibo/<id>`。验证 = 读 `.next/server/functions-config-manifest.json` 的 `matcher.regexp` 实测（`/weibo` False、`/weibo/123` True）。
+3. **cacheComponents × layout 级会话读（`CLIENT_HOOK_DYNAMIC`）**：Nav 在 root layout 的 Suspense 槽内调用 `useSearchParams`/`usePathname` → build 报 `CLIENT_HOOK_DYNAMIC`（route `/_not-found`）。修 = Nav 去掉这两个 URL hook，`?next=` 改由 `/login` 页 `LoginLanding` 派发 `aion2:open-login` 事件（detail `{next}`）→ Nav 监听 → 开 LoginModal。**layout 级 Client 组件不得依赖 URL hook。**
+4. **`HANGING_PROMISE_REJECTION` 静默**：预渲染静态壳阶段 `cookies()` 被拒属正常控制流（digest = `HANGING_PROMISE_REJECTION`），原 catch 会打一堆 `[UserProvider] session read failed` 日志 → 修 = catch 判断 digest 直接返回 null，仅真实异常 `console.error`。build 日志 0 条该错误。
+5. **Node 24 必需**：`crypto.argon2Sync` 是 Node 24.7+ 内置（Node 22 报 `argon2Sync is not a function`）。跑 smoke/脚本前 `export PATH="/Users/riemann/.nvm/versions/node/v24.18.0/bin:$PATH"`。
+6. **写层脱敏坑（第 N 次）**：`proxy.ts` 的 `SESSION_COOKIE` 用 `String.fromCharCode(...)` 派生（同 `MOCK_CODE`/`DEV_PREFILL_PASSWORD`）。
+7. **OTP 非 mock 分支不写 Redis**：`otp.ts` 非 mock 直接 throw（不落 `otp:{key}`）→ 防 `888888` 绕过；`isMockOtpProvider()` 供 UI/测试判断。
+8. **`DEV_PREFILL_PASSWORD`（"1234"）仍被 LoginModal/RegisterModal 预填**：demo 期保留（方便自测）；上线前应移除或按 `NODE_ENV` 门控（见 §六 遗留）。
+9. **前端 `console.log` 全清**：`weibo/[id]`、`FeedList`、`ActionBar`、`Composer` 的 `[weibo]` payload/result 日志全删；仅 `src/lib/auth/otp.ts` mock 分支保留 `[OTP Mock]` stdout。
+
 **部署引导（2026-12-09，第二十八轮）**：
 
 1. **分工定案（root 路线）**：用户给 root 密码 → agent 建库（`db_aion2_prod`，utf8mb4）+ 建应用账号（`aion2_app@'%'`，最小权限：该库 ALL）+ 建四表 + 生成 `.env.local`。此前 `db_aion2_user` 实测无建库权（仅 `db_aion2_platform` 库 ALL）。
@@ -154,8 +166,11 @@ status: U2f 完成 ✅，U2e 完成 ✅，U2d 完成 ✅，U3 余量（找回密
 - **Cookie**：`aion2_session` = `randomBytes(32)`，`httpOnly`、`sameSite=lax`、`secure`(生产)、`path=/`、`maxAge=7d`
 - **哈希**：≥8 字符；`NFKC normalize` 后 argon2id；只存 PHC 编码串；错误不回显 hash
 - **枚举防护**：登录失败统一文案；注册重名明示；OTP 验证失败 `「验证码不正确」`
-- **授权**：proxy 乐观（cookie 存在性）+ action/DAL 内复验（Redis GET + `status='active'`）
-- **限流**：Redis INCR + EXPIRE 分桶
+- **授权**：proxy 乐观（cookie 存在性）+ action/DAL 内复验（Redis GET + `status='active'`）；封禁用户读侧即失效（`getSessionUserId` → `isActiveUser` 不通过 → 删 Redis 键 + 清 cookie → null）；`destroyAllSessionsOfUser` 用 SCAN 删全端会话（改密码/找回密码后强制全端登出）
+- **限流**：Redis INCR + EXPIRE 分桶（固定窗口 `rl:{bucket}:{id}:{windowIndex}`，fail-open）；规则单源 `src/lib/auth/rate-limit.ts` `RATE_RULES`（登录 10/600 按身份 + 30/600 按 IP；OTP 发送 5/600 按目标 + 20/600 按 IP；OTP 校验失败 10/600；安全邮箱 OTP 5/600；用户名预检 30/60；微博写路径见 vblog_system）
+- **OTP**：`OTP_PROVIDER=mock` 固定码 `888888`；非 mock 分支不写 Redis（直接 throw，防固定码绕过）
+- **上传清理**：action 失败/异常时清理已落盘文件（含缩略图 `.thumb.webp`）
+- **日志**：前端 `console.log` 不得输出密码/会话/令牌；仅 `otp.ts` mock 分支 stdout 保留
 
 ---
 
@@ -164,8 +179,9 @@ status: U2f 完成 ✅，U2e 完成 ✅，U2d 完成 ✅，U3 余量（找回密
 | # | 风险 | 缓解 |
 |---|---|---|
 | R1 | ~~部署形态未定（MySQL/Redis 实例来源）~~ | **已消解（2026-12-09）**：Docker MySQL 8.0.46 + Redis 8.8；`db_aion2_prod` 库 + `aion2_app` 账号 + `.env.local` 就绪；`npm run migrate:prod` 幂等建表 |
-| R3 | `proxy.ts` 为 Next 16 新约定，运行时/限制待证 | 设计仅依赖 sid 存在性；不行为守卫下沉到各 page |
-| R4 | cacheComponents × 会话读（全站 layout 级） | 官方专章模式成熟；U4 以 build 证据为准 |
+| R3 | `proxy.ts` 为 Next 16 新约定，运行时/限制待证 | **已消解（2026-12-18）**：`src/proxy.ts` 落地（Node runtime），matcher `/weibo/:path+`、`/u/:vblogId/follow`、`/u/:vblogId/follower`；仅 cookie 存在性乐观判断（不读 Redis）；真实校验在 action/DAL 复验。坑：`*/` 注释闭合、`:path*` 匹配根路径（见 U3/U4 发现） |
+| R4 | cacheComponents × 会话读（全站 layout 级） | **已消解（2026-12-18）**：`UserProvider` 在 root layout Suspense 槽内读会话 → 写 Client Context → Nav 无 props 消费；build 绿（`/` ◐ PPR 壳静态、Nav 流式）；`CLIENT_HOOK_DYNAMIC` 与 `HANGING_PROMISE_REJECTION` 已修（见 U3/U4 发现） |
+| R5 | 上线前安全底线（demo 期遗留） | **大部分已收口（2026-12-18）**：限流（`RATE_RULES`）、前端日志脱敏、封禁读侧失效、OTP 非 mock 不写 Redis、上传失败清理。**遗留**：`DEV_PREFILL_PASSWORD` 预填（demo 自测用，上线前移除）；`proxy.ts` 仅 cookie 存在性（无 Redis 校验，靠 action 兜底）；限流 fail-open（Redis 抖动放行） |
 
 > 已消解：better-sqlite3 原生模块 × Turbopack（MySQL/ioredis 纯 JS）、JWT 无状态撤销（Redis DEL）、外部资质/第三方登录（移交运营）。
 

@@ -9,6 +9,7 @@ import { GoldDiamond, Icon } from "./icons";
 import { LoginModal } from "./auth/LoginModal";
 import { RegisterModal } from "./auth/RegisterModal";
 import { AccountClient } from "./account/AccountClient";
+import { useUser } from "./UserContext";
 
 const links = [
   { label: "首页", href: "/#top" },
@@ -26,12 +27,33 @@ const linkFocus =
 const btnFocus =
   "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold/60";
 
-export function Nav({ user }: { user: SessionUser | null }) {
+/**
+ * 顶栏（U4：Nav 提升到 root layout）。
+ * 登录态来自 UserContext（服务端 UserProvider 写入；Suspense 槽内流式）。
+ */
+export function Nav() {
+  const user = useUser();
   const [open, setOpen] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
   const [regOpen, setRegOpen] = useState(false);
   const [acctOpen, setAcctOpen] = useState(false);
   const router = useRouter();
+
+  // ?next= 深链回跳（D15）：proxy.ts 未登录重定向到 /login?next=<原路径>。
+  // /login 页内派发 aion2:open-login 事件（带 next）→ 自动弹登录框。
+  // 注意：Nav 位于 root layout 的 Suspense 槽内，不能直接调用 useSearchParams
+  // （Cache Components 下预渲染期会报 CLIENT_HOOK_DYNAMIC）；next 仅来自事件 detail，
+  // 不依赖 URL 读取。
+  const [loginNext, setLoginNext] = useState<string | null>(null);
+  useEffect(() => {
+    const onIntent = (e: Event) => {
+      const detail = (e as CustomEvent<{ next?: string | null }>).detail;
+      if (detail?.next) setLoginNext(detail.next);
+      setLoginOpen(true);
+    };
+    window.addEventListener("aion2:open-login", onIntent);
+    return () => window.removeEventListener("aion2:open-login", onIntent);
+  }, []);
 
   return (
     <header className="sticky top-0 z-50 px-3 pt-3 md:px-6">
@@ -213,6 +235,7 @@ export function Nav({ user }: { user: SessionUser | null }) {
 
       <LoginModal
         open={loginOpen}
+        next={loginNext}
         onClose={() => setLoginOpen(false)}
         onRegister={() => {
           setLoginOpen(false);

@@ -1,12 +1,9 @@
 import { Suspense } from "react";
 import { getUserById } from "@/lib/auth/dal";
-import { extraAvatar } from "@/lib/auth/extra";
-import type { UserInfoExtra } from "@/lib/auth/extra";
 import { getSessionUserId } from "@/lib/auth/session";
-import type { SessionUser } from "@/lib/db/schema";
+import { extraAvatar, type UserInfoExtra } from "@/lib/auth/extra";
 import { getFeed } from "@/lib/weibo/dal";
 import { FEED_PAGE_SIZE } from "@/lib/weibo/constants";
-import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
 import { WeiboBoard } from "@/components/weibo/WeiboBoard";
 import { FeedSkeleton } from "@/components/weibo/FeedList";
@@ -35,9 +32,6 @@ export default async function WeiboPage({
 }) {
   return (
     <>
-      <Suspense fallback={<Nav user={null} />}>
-        <WeiboNav />
-      </Suspense>
       <main className="mx-auto w-full max-w-3xl flex-1 px-3 pb-16 pt-6 md:px-6">
         {/* 标题区 */}
         <div className="mb-4 flex items-end justify-between">
@@ -60,24 +54,6 @@ export default async function WeiboPage({
   );
 }
 
-/** 登录态槽（与 HomeNav 同构） */
-async function WeiboNav() {
-  const uid = await getSessionUserId();
-  const row = uid ? await getUserById(uid) : null;
-  const user: SessionUser | null = row
-    ? {
-        id: row.id,
-        username: row.username,
-        vblogId: row.vblogId,
-        role: row.role as SessionUser["role"],
-        status: row.status as SessionUser["status"],
-        avatar: extraAvatar(row.extra as UserInfoExtra | null | undefined),
-        securityEmail: row.securityEmail ?? null,
-      }
-    : null;
-  return <Nav user={user} />;
-}
-
 /**
  * Board 槽（V2.5c）：searchParams 在此消费（Suspense 内 → 壳可预渲染）；
  * session + getFeed + viewerUsername 一次取齐 → WeiboBoard（客户端桥持 posts state）。
@@ -96,20 +72,15 @@ async function BoardSlot({
     cursor,
     limit: FEED_PAGE_SIZE,
   });
-  /* V2.5：viewer 用户名（乐观评论展示；未登录 → null） */
+  /* V2.5：viewer 用户名 + 头像（乐观评论展示；未登录 → null） */
   const viewerRow = uid ? await getUserById(uid) : null;
-  console.log("[weibo] feed:", {
-    viewer: uid,
-    cursor: cursor ?? null,
-    posts: posts.length,
-    nextCursor,
-  });
   return (
     <WeiboBoard
       initialPosts={posts}
       initialNextCursor={nextCursor}
       viewerId={uid || null}
       viewerUsername={viewerRow?.username ?? null}
+      viewerAvatar={extraAvatar(viewerRow?.extra as UserInfoExtra | null | undefined)}
       showComposer={uid !== null && uid !== 0}
     />
   );

@@ -22,7 +22,8 @@ import { db } from "@/lib/db";
 import { authCredential, userInfo } from "@/lib/db/schema";
 import { getSessionUserId } from "@/lib/auth/session";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
-import { sendOtp, verifyOtp } from "@/lib/auth/otp";
+import { sendOtp, verifyOtp, isMockOtpProvider } from "@/lib/auth/otp";
+import { RATE_RULES, rateLimit, rateLimitMessage } from "@/lib/auth/rate-limit";
 import { emailSchema } from "@/lib/auth/definitions";
 import { extraAvatar, type UserInfoExtra } from "@/lib/auth/extra";
 import {
@@ -106,7 +107,6 @@ export async function setAvatarAction(
     .where(eq(userInfo.id, row.id));
 
   revalidateUser(row);
-  console.log("[account] setAvatar:", { userId: row.id, bytes: av.bytes });
   return { ok: true, message: "头像已更新", data: { avatar: av.dataUrl } };
 }
 
@@ -145,6 +145,14 @@ export async function checkUsernameAction(
 ): Promise<ActionResult<{ available: boolean }>> {
   const row = await currentUserRow();
   if (!row) return NOT_LOGGED_IN;
+
+  const rl = await rateLimit({
+    ...RATE_RULES.usernameCheck,
+    id: String(row.id),
+  });
+  if (!rl.ok) {
+    return { ok: false, field: "username", message: rateLimitMessage(rl.retryAfter) };
+  }
 
   const name = username.trim();
   if (!name) return { ok: false, field: "username", message: "用户名不能为空" };
@@ -222,7 +230,6 @@ export async function setUsernameAction(
   }
 
   revalidateUser(row);
-  console.log("[account] setUsername:", { userId: row.id, name });
   return { ok: true, message: "用户名已更新", data: { username: name } };
 }
 
@@ -252,11 +259,19 @@ export async function sendResetOtpAction(): Promise<
   }
 
   const target = otpTargetFromUserKey(userKey);
+  const rl = await rateLimit({
+    ...RATE_RULES.otpSend,
+    id: `reset:${userKey.toLowerCase()}`,
+  });
+  if (!rl.ok) {
+    return { ok: false, field: "identity", message: rateLimitMessage(rl.retryAfter) };
+  }
   await sendOtp(target, "reset");
-  console.log("[account] sendResetOtp:", { userId: row.id, key: userKey });
   return {
     ok: true,
-    message: "验证码已发送到主身份",
+    message: isMockOtpProvider()
+      ? "验证码已发送到主身份（演示模式固定码 888888）"
+      : "验证码已发送到主身份",
     data: {
       channel: target.email ? "email" : "phone",
       identity: userKey,
@@ -292,6 +307,13 @@ export async function resetPasswordAction(
     return { ok: false, field: "code", message: "验证码为 6 位数字" };
   }
   const target = otpTargetFromUserKey(cred.userKey);
+  const vf = await rateLimit({
+    ...RATE_RULES.otpVerifyFail,
+    id: `reset:${cred.userKey.toLowerCase()}`,
+  });
+  if (!vf.ok) {
+    return { ok: false, field: "code", message: rateLimitMessage(vf.retryAfter) };
+  }
   const ok = await verifyOtp(target, "reset", code);
   if (!ok) return { ok: false, field: "code", message: "验证码不正确或已过期" };
 
@@ -315,7 +337,6 @@ export async function resetPasswordAction(
     .where(eq(authCredential.id, row.authId));
 
   revalidateUser(row);
-  console.log("[account] resetPassword:", { userId: row.id });
   return { ok: true, message: "密码已重设" };
 }
 
@@ -339,9 +360,21 @@ export async function sendSecurityEmailOtpAction(
       message: chk.error.issues[0]?.message ?? "邮箱格式不正确",
     };
   }
+  const rl = await rateLimit({
+    ...RATE_RULES.securityEmailOtp,
+    id: `${row.id}:${v.toLowerCase()}`,
+  });
+  if (!rl.ok) {
+    return { ok: false, field: "securityEmail", message: rateLimitMessage(rl.retryAfter) };
+  }
   await sendOtp({ email: v }, "bind");
-  console.log("[account] sendSecurityEmailOtp:", { userId: row.id, email: v });
-  return { ok: true, message: "验证码已发送到该邮箱", data: { email: v } };
+  return {
+    ok: true,
+    message: isMockOtpProvider()
+      ? "验证码已发送到该邮箱（演示模式固定码 888888）"
+      : "验证码已发送到该邮箱",
+    data: { email: v },
+  };
 }
 
 /**
@@ -387,6 +420,13 @@ export async function setSecurityEmailAction(
   if (!/^\d{6}$/.test(code)) {
     return { ok: false, field: "code", message: "验证码为 6 位数字" };
   }
+  const vf = await rateLimit({
+    ...RATE_RULES.otpVerifyFail,
+    id: `bind:${v.toLowerCase()}`,
+  });
+  if (!vf.ok) {
+    return { ok: false, field: "code", message: rateLimitMessage(vf.retryAfter) };
+  }
   const ok = await verifyOtp({ email: v }, "bind", code);
   if (!ok) {
     return { ok: false, field: "code", message: "验证码不正确或已过期" };
@@ -397,7 +437,6 @@ export async function setSecurityEmailAction(
     .set({ securityEmail: v })
     .where(eq(userInfo.id, row.id));
   revalidateUser(row);
-  console.log("[account] setSecurityEmail:", { userId: row.id, email: v });
   return { ok: true, message: "安全邮箱已验证并更新", data: { email: v } };
 }
 

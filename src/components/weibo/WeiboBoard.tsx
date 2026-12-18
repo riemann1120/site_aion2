@@ -24,12 +24,15 @@ export function WeiboBoard({
   initialNextCursor,
   viewerId,
   viewerUsername,
+  viewerAvatar,
   showComposer,
 }: {
   initialPosts: FeedPost[];
   initialNextCursor: number | null;
   viewerId: number | null;
   viewerUsername?: string | null;
+  /** 头像：viewer 的 avatar（乐观评论展示；未登录/未查 → null） */
+  viewerAvatar?: string | null;
   /** 登录态才渲染 Composer（未登录 → 仅 feed；登录入口在 Nav）。 */
   showComposer: boolean;
 }) {
@@ -53,6 +56,7 @@ export function WeiboBoard({
         initialNextCursor={initialNextCursor}
         viewerId={viewerId}
         viewerUsername={viewerUsername}
+        viewerAvatar={viewerAvatar}
       />
     </>
   );

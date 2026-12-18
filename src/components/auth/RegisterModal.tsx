@@ -166,7 +166,6 @@ export function RegisterModal({
     setEmailErr(null);
     setPhoneErr(null);
     setSending(true);
-    console.log("[RegisterModal] sendOtp:", { channel, key });
     const res = await sendSignupOtpAction(payload());
     setSendMsg(res.ok ? res.message : null);
     if (!res.ok) {
@@ -181,10 +180,7 @@ export function RegisterModal({
     setSubmitting(true);
     setEmailErr(null);
     setPhoneErr(null);
-    // debug：输出提交数据（规则 6）
-    console.log("[RegisterModal] submit:", payload());
     const res = await signupAction(payload());
-    console.log("[RegisterModal] result:", res);
     setResult(res);
     setSubmitting(false);
     if (res.ok) {
