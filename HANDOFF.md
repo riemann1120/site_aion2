@@ -224,6 +224,7 @@ git rev-list --count atom/main..main            # = 0 即已 push
 - [ ] `npx tsc --noEmit` / `npm run lint`（0e / 2 原有 warning）/ `npm run build` 绿（`/login` ƒ、`/recover` ◐、ƒ Proxy；`/weibo`、`/weibo/[id]`、`/u/[vblogId]`、`/u/[vblogId]/[kind]`、`/topic/[slug]` ◐ PPR）
 - [ ] `npm run smoke` = **139 ✓**（S7–S13；S13 = 限流/封禁/D10/事务/缩略图）
 - [ ] 9 表 vblog_*（dev `db_aion2_platform` + prod `db_aion2_prod`）均已迁移；**+ `user_info.vblog_id` NOT NULL UNIQUE（dev+prod，6 用户回填）**；`vblog_post_image.thumb_url` 列已在 schema（HEAD 已含，本轮零 schema）
+- [ ] **历史图片缩略图回填**（`scripts/backfill-thumbs.ts`，`npm run backfill:thumbs [-- --dry-run]`，幂等）：旧图补 `.thumb.webp`（≤400 边 q78）+ 回填 `thumb_url`。dev 已跑（7 张 2.5MB→~80KB）；**生产机部署后需跑一次**（`--dry-run` 先看）
 - [ ] dev live 微博 = 19（用户真实帖，勿清探针）
 - [ ] 生产已部署（aion2.30cm.tech，含 V4 + U6）；**2026-12-18 本轮尚未部署**（待用户提交/push 后 rebuild + restart，无 migrate）
 - [ ] 读 `vblog_system.md` §三（决策）/§八（分阶段）/§十二（D21–D24）/§十三（进度）；`user_system.md` §三（U3/U4 发现）/§五（安全要求）/§六（风险）

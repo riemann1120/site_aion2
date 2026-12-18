@@ -848,6 +848,12 @@ SELECT post_id, 'comment' FROM vblog_comment WHERE user_id = :me AND post_id IN 
   - ✅ **验证**：tsc 0 / lint 0 error（2 原有 smoke unused warning）/ build 绿（`/weibo`、`/weibo/[id]`、`/u/[vblogId]`、`/u/[vblogId]/[kind]`、`/topic/[slug]` ◐ PPR；`/login` ƒ、`/recover` ◐；ƒ Proxy）/ smoke 139 ✓。**工作区未提交**（HEAD `87215d8`，28 改 + 10 新文件）。
   - ▶ **下一步**：视觉/a11y 收尾（390/360/1440 + `docs/` 基线）；`DEV_PREFILL_PASSWORD` 上线前移除；提交/push 由用户执行。
 
+- **2026-12-18（第十六轮 · 历史图片缩略图回填）**
+  - ✅ **`scripts/backfill-thumbs.ts`（`npm run backfill:thumbs [-- --dry-run]`，幂等）**：对 `vblog_post_image` 中 `thumb_url` 未指向 `.thumb.webp` 的行——读原图 → sharp 生成 `<basename>.thumb.webp`（≤400 边、q78、`withoutEnlargement`）→ 写盘 → `UPDATE thumb_url`；原图保留（详情/点开看大图仍用原图）；缩略图已存在 → 只补 DB；sharp 失败/原图缺失 → skip 不中断；已是 `.thumb.webp` 且文件在 → 跳过。
+  - **动机**：V2 之前的旧图 `thumb_url` = 原图（≈1MB JPEG），Feed 卡片直接加载原图 → 登录/退出 `router.refresh()` 重取 RSC 时图片多、慢（用户体感 >3s；实测刷新本身 <1s，慢在旧图）。
+  - **dev 实测**：10 行中 7 张需补（#1–#7），`saved≈2508KB`（975KB→11KB ×2、249KB→17KB、204KB→10KB、89KB→13/12KB、1KB→0.3KB）；复跑幂等 `made=0 skipped=10`；Feed 实测 4 张首屏图全部 `thumb.webp`（400px 渲染 ok），lazy 图按需加载。
+  - ▶ **生产**：部署后跑一次 `npm run backfill:thumbs -- --dry-run` → 确认 → `npm run backfill:thumbs`（纯本地文件 + DB UPDATE，无 schema 变更）。
+
 ---
 
 *与 plan.md / user_system.md 关系：plan.md = 全站 SSOT；user_system.md = 用户系统 SSOT；本文 = 微博系统 SSOT。全站里程碑记 plan.md，微博系统实施细节、决策、阶段进度记本文。*
