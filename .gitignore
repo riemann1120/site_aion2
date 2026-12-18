@@ -52,3 +52,5 @@ cicd.md
 /scripts/_probe_*.mjs
 /scripts/tmp-*
 
+/info/*
+.workbuddy-ai/*
