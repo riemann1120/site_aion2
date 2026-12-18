@@ -18,6 +18,7 @@ import { getSessionUserId } from "@/lib/auth/session";
 import { getUserById } from "@/lib/auth/dal";
 import { extraAvatar } from "@/lib/auth/extra";
 import type { UserInfoExtra } from "@/lib/auth/extra";
+import { resolveAvatar } from "@/lib/avatar";
 import type { SessionUser } from "@/lib/db/schema";
 import { UserContextProvider } from "./UserContext";
 import { Nav } from "./Nav";
@@ -42,7 +43,11 @@ export async function getSessionUser(): Promise<SessionUser | null> {
       vblogId: row.vblogId,
       role: row.role as SessionUser["role"],
       status: row.status as SessionUser["status"],
-      avatar: extraAvatar(row.extra as UserInfoExtra | null | undefined),
+      // 读侧归一：旧 dataURL 懒转成静态 URL（已 URL 原样返回）
+      avatar: await resolveAvatar(
+        row.id,
+        extraAvatar(row.extra as UserInfoExtra | null | undefined),
+      ),
       securityEmail: row.securityEmail ?? null,
     };
   } catch (e) {

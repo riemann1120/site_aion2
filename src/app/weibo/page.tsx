@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { getUserById } from "@/lib/auth/dal";
 import { getSessionUserId } from "@/lib/auth/session";
 import { extraAvatar, type UserInfoExtra } from "@/lib/auth/extra";
+import { resolveAvatar } from "@/lib/avatar";
 import { getFeed } from "@/lib/weibo/dal";
 import { FEED_PAGE_SIZE } from "@/lib/weibo/constants";
 import { Footer } from "@/components/Footer";
@@ -80,7 +81,14 @@ async function BoardSlot({
       initialNextCursor={nextCursor}
       viewerId={uid || null}
       viewerUsername={viewerRow?.username ?? null}
-      viewerAvatar={extraAvatar(viewerRow?.extra as UserInfoExtra | null | undefined)}
+      viewerAvatar={
+        viewerRow
+          ? await resolveAvatar(
+              viewerRow.id,
+              extraAvatar(viewerRow.extra as UserInfoExtra | null | undefined),
+            )
+          : null
+      }
       showComposer={uid !== null && uid !== 0}
     />
   );

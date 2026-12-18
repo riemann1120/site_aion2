@@ -515,7 +515,7 @@ Tab：微博 | 用户
 - **卡片**：`rounded-2xl border border-line bg-surface`（同首页区块卡）
 - **按钮**：金色主按钮（`bg-gold text-abyss`）；次按钮（`border-gold/40 text-gold-soft`）
 - **链接**：金色下划线扫入（`after:scale-x` hover）
-- **头像**：统一 `components/weibo/Avatar.tsx`（`rounded-full border border-gold/50 bg-gold/15` 圆徽）：有 `extra.avatar`（用户中心上传的 dataURL）→ `<img>` 渲染（`object-cover`，lazy）；无 → 首字母圆徽兜底。Feed 卡片 / 详情页 / 评论 / 评论预览 / 个人主页卡 / 关注·粉丝列表 / 搜索结果用户行均用此组件；乐观评论头像由 `viewerAvatar`（`extraAvatar(viewerRow.extra)`）逐层透传（WeiboBoard → FeedList → PostCard → PostCardFooter → ActionBar）。
+- **头像**：统一 `components/weibo/Avatar.tsx`（`rounded-full border border-gold/50 bg-gold/15` 圆徽）：有 `extra.avatar` → `<img>` 渲染（`object-cover`，lazy）；无 → 首字母圆徽兜底。**头像存储 = 静态文件 URL**（`/uploads/avatars/<id>.webp`，sharp ≤128px WebP，约 3KB；`src/lib/avatar.ts` `resolveAvatar()` 读侧归一 + `saveAvatarFromDataUrl()` 写侧转码；旧 dataURL 懒转换 + `scripts/backfill-avatars.ts` 批量回填）——避免 dataURL 在 Feed 每条帖子/评论/转发里重复内联（曾致 `/weibo` HTML 9.6MB，现 134KB）。Feed 卡片 / 详情页 / 评论 / 评论预览 / 个人主页卡 / 关注·粉丝列表 / 搜索结果用户行均用此组件；乐观评论头像由 `viewerAvatar`（`resolveAvatar(viewerRow.id, extraAvatar(...))`）逐层透传（WeiboBoard → FeedList → PostCard → PostCardFooter → ActionBar）。
 - **时间**：`text-ink-faint text-xs`（`fmtCst`）
 - **@提及 / #话题**：`text-gold-soft hover:underline`
 - **无限滚动**：`IntersectionObserver` + `SmartImage` 骨架屏占位
@@ -853,6 +853,15 @@ SELECT post_id, 'comment' FROM vblog_comment WHERE user_id = :me AND post_id IN 
   - **动机**：V2 之前的旧图 `thumb_url` = 原图（≈1MB JPEG），Feed 卡片直接加载原图 → 登录/退出 `router.refresh()` 重取 RSC 时图片多、慢（用户体感 >3s；实测刷新本身 <1s，慢在旧图）。
   - **dev 实测**：10 行中 7 张需补（#1–#7），`saved≈2508KB`（975KB→11KB ×2、249KB→17KB、204KB→10KB、89KB→13/12KB、1KB→0.3KB）；复跑幂等 `made=0 skipped=10`；Feed 实测 4 张首屏图全部 `thumb.webp`（400px 渲染 ok），lazy 图按需加载。
   - ▶ **生产**：部署后跑一次 `npm run backfill:thumbs -- --dry-run` → 确认 → `npm run backfill:thumbs`（纯本地文件 + DB UPDATE，无 schema 变更）。
+
+- **2026-12-18（第十七轮 · 头像静态化：/weibo 9.6MB → 134KB）**
+  - **根因**：`extra.avatar` 存的是 base64 dataURL（121–278KB/张），Feed 每张卡片、每条评论、每个转发都原样内联一遍 → `/weibo` HTML **9.6MB**（98.6% 是头像 dataURL，60 处）、RSC payload 4.79MB；TTFB 仅 16ms（服务端不慢，是传输+解析慢）。
+  - ✅ **`src/lib/avatar.ts`**（新）：`resolveAvatar(userId, raw)` 读侧归一——已是 `/uploads/...` URL 原样返回；旧 dataURL → `saveAvatarFromDataUrl()`（sharp ≤128px WebP q82、`fit:cover`）落盘 `public/uploads/avatars/<id>.webp` + 回写 `extra.avatar`（懒迁移，只发生一次）；转换失败退回 dataURL 不阻断渲染。`isAvatarUrl()` / `avatarUrlOf()` / `AVATAR_MAX_EDGE=128` / `AVATAR_QUALITY=82`。
+  - ✅ **写侧**：`setAvatarAction` 解码校验后 → `saveAvatarFromDataUrl` → `extra.avatar = url`（不再存 dataURL）；`getAvatarAction` 同走 `resolveAvatar`。
+  - ✅ **读侧全接入**：`weibo/dal.ts`（`hydrateAuthors` 批量并发归一 / `getUserProfile` / `toFollowUserItem` 改 async / `searchUsers`）、`auth/dal.ts getSessionUserByAuthId`、`UserProvider.getSessionUser`、`/weibo` `/u/[vblogId]` `/topic/[slug]` 的 `viewerAvatar`、`account/page.tsx`。
+  - ✅ **`scripts/backfill-avatars.ts`**（`npm run backfill:avatars [-- --dry-run]`，幂等）：`extra.avatar` 仍是 dataURL 的用户 → sharp 转 WebP 写盘 + `JSON_SET(extra,'$.avatar', url)`；dev 实测 3 用户（16/18/189）已迁移（121–278KB → ~3KB，128×128）。
+  - **dev 实测**：`/weibo` HTML **9,637,053 → 133,518 字节（-98.6%）**；`data:image/jpeg;base64` 计数 60 → **0**；头像 URL 30 处（浏览器只下载 3 个 webp ≈ 9KB，HTTP 缓存复用）；FCP 72ms / load 896ms；其余页：`/` 189KB、`/search` 75KB、`/u/<id>` 58KB。tsc 0 / lint 0 / build 绿 / smoke 139 ✓。
+  - ▶ **生产**：部署后跑一次 `npm run backfill:avatars -- --dry-run` → `npm run backfill:avatars`（纯本地文件 + DB UPDATE，无 schema 变更）；之后访问 `/weibo` 即降为百 KB 级。
 
 ---
 

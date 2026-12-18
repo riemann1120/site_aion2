@@ -1,11 +1,12 @@
 /**
  * Avatar（RSC）：用户头像圆徽。
  *
- * - 有 avatar（用户中心上传的 dataURL，extra.avatar）→ 圆图（object-cover，圆形裁切）；
+ * - 有 avatar → 圆图（object-cover，圆形裁切）；
  * - 无 avatar（null / 空）→ 首字母圆徽兜底（原行为）。
  *
- * 头像数据由服务端 hydrate（FeedPost.avatar / UserProfile.avatar / FollowUserItem.avatar）
- * 下发，与用户中心设置同源（user_info.extra.avatar）。
+ * avatar 由服务端 hydrate 归一（src/lib/avatar.ts resolveAvatar）：
+ * 现行是静态文件 URL（/uploads/avatars/<id>.webp，几 KB，浏览器缓存复用）；
+ * 旧数据 dataURL 会在首次读取时懒转换。与用户中心设置同源（user_info.extra.avatar）。
  */
 
 export function Avatar({

@@ -51,6 +51,7 @@ import {
 } from "drizzle-orm";
 import { db } from "../db";
 import { fmtCst, nowCst } from "../db/time";
+import { isAvatarUrl, resolveAvatar } from "../avatar";
 import {
   userInfo,
   vblogComment,
@@ -208,11 +209,15 @@ export async function getUserProfile(
   if (!u) return null;
 
   const extra = u.extra as Record<string, unknown> | null;
+  const rawAvatar = extra?.avatar ? String(extra.avatar) : null;
   const user: UserProfile = {
     id: u.id,
     username: u.username,
     vblogId: u.vblogId,
-    avatar: extra?.avatar ? String(extra.avatar) : null,
+    // 读侧归一：旧 dataURL 懒转成静态 URL（已 URL 原样返回）
+    avatar: rawAvatar && isAvatarUrl(rawAvatar)
+      ? rawAvatar
+      : await resolveAvatar(u.id, rawAvatar),
     bio: extra?.bio ? String(extra.bio) : null,
     postCount: 0, // 下方补
   };
@@ -545,7 +550,7 @@ export async function getFollowList(
   const page = hasMore ? rows.slice(0, limit) : rows;
   const nextCursor = hasMore && page.length > 0 ? page[page.length - 1].id : null;
 
-  return { users: page.map(toFollowUserItem), nextCursor };
+  return { users: await Promise.all(page.map(toFollowUserItem)), nextCursor };
 }
 
 /**
@@ -585,23 +590,27 @@ export async function getFollowerList(
   const page = hasMore ? rows.slice(0, limit) : rows;
   const nextCursor = hasMore && page.length > 0 ? page[page.length - 1].id : null;
 
-  return { users: page.map(toFollowUserItem), nextCursor };
+  return { users: await Promise.all(page.map(toFollowUserItem)), nextCursor };
 }
 
 /** follow 行 → FollowUserItem（avatar/bio = extra；游标分页用） */
-function toFollowUserItem(r: {
+async function toFollowUserItem(r: {
   userId: number;
   username: string;
   vblogId: string;
   extra: unknown;
   createdAt: Date;
-}): import("./types").FollowUserItem {
+}): Promise<import("./types").FollowUserItem> {
   const extra = r.extra as Record<string, unknown> | null;
+  const rawAvatar = extra?.avatar ? String(extra.avatar) : null;
   return {
     userId: r.userId,
     username: r.username,
     vblogId: r.vblogId,
-    avatar: extra?.avatar ? String(extra.avatar) : null,
+    // 读侧归一：旧 dataURL 懒转成静态 URL
+    avatar: rawAvatar && isAvatarUrl(rawAvatar)
+      ? rawAvatar
+      : await resolveAvatar(r.userId, rawAvatar),
     bio: extra?.bio ? String(extra.bio) : null,
     createdAt: r.createdAt,
     createdAtLabel: fmtCst(r.createdAt),
@@ -712,16 +721,21 @@ export async function searchUsers(
   const nextCursor = hasMore && page.length > 0 ? page[page.length - 1].id : null;
 
   return {
-    users: page.map((r) => {
-      const extra = r.extra as Record<string, unknown> | null;
-      return {
-        userId: r.id,
-        username: r.username,
-        vblogId: r.vblogId,
-        avatar: extra?.avatar ? String(extra.avatar) : null,
-        bio: extra?.bio ? String(extra.bio) : null,
-      };
-    }),
+    users: await Promise.all(
+      page.map(async (r) => {
+        const extra = r.extra as Record<string, unknown> | null;
+        const rawAvatar = extra?.avatar ? String(extra.avatar) : null;
+        return {
+          userId: r.id,
+          username: r.username,
+          vblogId: r.vblogId,
+          avatar: rawAvatar && isAvatarUrl(rawAvatar)
+            ? rawAvatar
+            : await resolveAvatar(r.id, rawAvatar),
+          bio: extra?.bio ? String(extra.bio) : null,
+        };
+      }),
+    ),
     nextCursor,
   };
 }
@@ -1347,7 +1361,7 @@ async function latestCommentsByPost(
   return map;
 }
 
-/** 作者批量（id → { username, avatar }；avatar = extra.avatar，可空） */
+/** 作者批量（id → { username, avatar }；avatar = 静态 URL，旧 dataURL 懒迁移） */
 async function hydrateAuthors(ids: number[]): Promise<Map<number, AuthorRow>> {
   const map = new Map<number, AuthorRow>();
   if (ids.length === 0) return map;
@@ -1359,14 +1373,19 @@ async function hydrateAuthors(ids: number[]): Promise<Map<number, AuthorRow>> {
     })
     .from(userInfo)
     .where(inArray(userInfo.id, ids));
-  for (const u of rows) {
-    const extra = u.extra as Record<string, unknown> | null;
-    map.set(u.id, {
-      id: u.id,
-      username: u.username,
-      avatar: extra?.avatar ? String(extra.avatar) : null,
-    });
-  }
+  // 并发归一：每个作者的头像若还是旧 dataURL → 懒转成静态 URL（写盘+回写，只发生一次）
+  const entries = await Promise.all(
+    rows.map(async (u) => {
+      const extra = u.extra as Record<string, unknown> | null;
+      const rawAvatar = extra?.avatar ? String(extra.avatar) : null;
+      const avatar =
+        rawAvatar && isAvatarUrl(rawAvatar)
+          ? rawAvatar
+          : await resolveAvatar(u.id, rawAvatar);
+      return [u.id, { id: u.id, username: u.username, avatar }] as const;
+    }),
+  );
+  for (const [id, author] of entries) map.set(id, author);
   return map;
 }
 

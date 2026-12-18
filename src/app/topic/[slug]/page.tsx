@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getUserById } from "@/lib/auth/dal";
 import { getSessionUserId } from "@/lib/auth/session";
 import { extraAvatar, type UserInfoExtra } from "@/lib/auth/extra";
+import { resolveAvatar } from "@/lib/avatar";
 import { getTopicBySlug, getTopicPosts } from "@/lib/weibo/dal";
 import { FEED_PAGE_SIZE } from "@/lib/weibo/constants";
 import { Footer } from "@/components/Footer";
@@ -52,6 +53,12 @@ async function ContentSlot({
     limit: FEED_PAGE_SIZE,
   });
   const viewerRow = viewerId ? await getUserById(viewerId) : null;
+  const viewerAvatar = viewerRow
+    ? await resolveAvatar(
+        viewerRow.id,
+        extraAvatar(viewerRow.extra as UserInfoExtra | null | undefined),
+      )
+    : null;
 
   return (
     <div className="space-y-3">
@@ -74,7 +81,7 @@ async function ContentSlot({
         initialNextCursor={feed.nextCursor}
         viewerId={viewerId ?? null}
         viewerUsername={viewerRow?.username ?? null}
-        viewerAvatar={extraAvatar(viewerRow?.extra as UserInfoExtra | null | undefined)}
+        viewerAvatar={viewerAvatar}
         loadMoreTopicId={topic.id}
       />
 

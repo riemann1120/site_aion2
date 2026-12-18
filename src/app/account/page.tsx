@@ -4,6 +4,7 @@ import { getSessionUserId } from "@/lib/auth/session";
 import { getUserById } from "@/lib/auth/dal";
 import { extraAvatar } from "@/lib/auth/extra";
 import type { UserInfoExtra } from "@/lib/auth/extra";
+import { resolveAvatar } from "@/lib/avatar";
 import type { UserRole, UserStatus } from "@/lib/db/schema";
 import { AccountPageClient } from "@/components/account/AccountPageClient";
 
@@ -36,7 +37,10 @@ export default async function AccountPage() {
     vblogId: row.vblogId,
     role: row.role as UserRole,
     status: row.status as UserStatus,
-    avatar: extraAvatar(row.extra as UserInfoExtra | null | undefined),
+    avatar: await resolveAvatar(
+      row.id,
+      extraAvatar(row.extra as UserInfoExtra | null | undefined),
+    ),
     securityEmail: row.securityEmail,
   };
 

@@ -18,6 +18,7 @@ import { nowCst } from "../db/time";
 import { generateVblogId } from "./vblog-id";
 import { extraAvatar } from "./extra";
 import type { UserInfoExtra } from "./extra";
+import { resolveAvatar } from "../avatar";
 import {
   authCredential,
   userLoginLog,
@@ -130,7 +131,10 @@ export async function getSessionUserByAuthId(
     role: row.role as SessionUser["role"],
     status: row.status as SessionUser["status"],
     securityEmail: row.securityEmail ?? null,
-    avatar: extraAvatar(row.extra as UserInfoExtra | null | undefined),
+    avatar: await resolveAvatar(
+      row.id,
+      extraAvatar(row.extra as UserInfoExtra | null | undefined),
+    ),
   };
 }
 

@@ -26,6 +26,7 @@ import { sendOtp, verifyOtp, isMockOtpProvider } from "@/lib/auth/otp";
 import { RATE_RULES, rateLimit, rateLimitMessage } from "@/lib/auth/rate-limit";
 import { emailSchema } from "@/lib/auth/definitions";
 import { extraAvatar, type UserInfoExtra } from "@/lib/auth/extra";
+import { resolveAvatar, saveAvatarFromDataUrl } from "@/lib/avatar";
 import {
   AVATAR_MAX_BYTES,
   AVATAR_MIME,
@@ -87,7 +88,9 @@ function otpTargetFromUserKey(
 /**
  * 头像上传（client FileReader → dataURL，与 weibo/upload.ts 同源）。
  * MIME ∈ AVATAR_MIME；原始字节 ≤ AVATAR_MAX_BYTES（dataURL 反推）。
- * 存 user_info.extra.avatar（JSON patch，保 bio 等其它键）。
+ * 存盘：sharp 压成 ≤128px WebP → public/uploads/avatars/<id>.webp；
+ * 存 user_info.extra.avatar = 静态 URL（JSON patch，保 bio 等其它键）。
+ * （不再是 base64 dataURL：避免 Feed 里每条帖子/评论重复内联几十 KB → 页面膨胀）
  */
 export async function setAvatarAction(
   dataUrl: string,
@@ -98,8 +101,13 @@ export async function setAvatarAction(
   const av = decodeAvatarDataUrl(dataUrl);
   if (!av.ok) return { ok: false, field: "avatar", message: av.message };
 
+  const url = await saveAvatarFromDataUrl(row.id, av.dataUrl);
+  if (!url) {
+    return { ok: false, field: "avatar", message: "头像处理失败，请换一张图片" };
+  }
+
   const extra = (row.extra ?? {}) as UserInfoExtra;
-  extra.avatar = av.dataUrl;
+  extra.avatar = url;
 
   await db
     .update(userInfo)
@@ -107,7 +115,7 @@ export async function setAvatarAction(
     .where(eq(userInfo.id, row.id));
 
   revalidateUser(row);
-  return { ok: true, message: "头像已更新", data: { avatar: av.dataUrl } };
+  return { ok: true, message: "头像已更新", data: { avatar: url } };
 }
 
 /** dataURL → 原始字节（≤ AVATAR_MAX_BYTES；与 lib/weibo/upload.ts 同语义）。 */
@@ -442,8 +450,12 @@ export async function setSecurityEmailAction(
 
 /* ── 读取（页面槽用） ───────────────────────────────────── */
 
-/** 当前会话用户的头像 dataURL（无会话 / 无头像 → null）。 */
+/** 当前会话用户的头像地址（静态 URL；无会话 / 无头像 → null）。 */
 export async function getAvatarAction(): Promise<string | null> {
   const row = await currentUserRow();
-  return row ? extraAvatar(row.extra as UserInfoExtra | null | undefined) : null;
+  if (!row) return null;
+  return resolveAvatar(
+    row.id,
+    extraAvatar(row.extra as UserInfoExtra | null | undefined),
+  );
 }
