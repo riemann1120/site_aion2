@@ -24,16 +24,21 @@
   /* 文字 */
   --color-ink: #e8ecf6;
   --color-ink-dim: #9aa4bd;
-  --color-ink-faint: #5f6a85;
+  /* ink-faint 由 #5f6a85 提到 #7d89a6：原值在 abyss 底上仅 3.64:1，未达 WCAG AA(4.5:1)。
+     新值在 abyss/surface/surface-2/abyss-deep 上分别为 5.62 / 5.25 / 4.79 / 5.76，全底色达标，
+     仍保留「最弱一级文字」的层级差（ink 16.6 → ink-dim 7.9 → ink-faint 5.6）。
+     校验见 DESIGN.md + `npx @google/design.md lint` */
+  --color-ink-faint: #7d89a6;
 
   /* 动效缓动（premium 标准：expo-out） */
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 
   /* ---- 字阶（P2：流式字号 + 统一字重/行高/字距，取代散落的 text-3xl/6xl） ----
-     hero  52→76px  首屏主标题（Cinzel）
-     band  30→48px  呼吸区大字报
+     hero  52→76px  首屏主标题（Cinzel）—— 仅 Hero.tsx
+     band  30→48px  呼吸区大字报 —— 仅 BreathBand.tsx（全站唯一"居中大字报"表面）
      h2    28→36px  章节标题
-     h3    20px     卡片标题 */
+     h3    20px     卡片标题
+     约束：hero/band 是**专用字阶**，不得挪用（见 DESIGN.md Layout 节）。 */
   --text-hero: clamp(3.25rem, 2.4rem + 3.4vw, 4.75rem);
   --text-hero--line-height: 1.08;
   --text-hero--letter-spacing: 0.03em;

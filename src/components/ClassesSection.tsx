@@ -18,10 +18,41 @@ const cardHover =
 /**
  * 职业区（台服职业口径 × aion2hub "Two factions" 叙事）
  * 立绘 = 台服职业原画（public/images/classes/*.webp）
- * P1：整区改为 abyss-deep 色带 + 上下发丝线，打破同色堆叠
- * P2：立绘/纹章接入 SmartImage 骨架屏；hover 金色发丝线；卡名统一 text-h3
+ *
+ * 第三十九轮（P1 · bento 混排）：修 Slop Diagnostic tell ③ Feature-tile grid。
+ * 原布局 = 5 列等大卡 ×9 + 1 张虚线「补位卡」→ 10 格完全等权，
+ * 既没有主角（tell ③），补位卡本身又是典型模板元素（虚线框 + "敬请期待"）。
+ * 本轮改为：
+ *   - 前 2 个职业（剑星/守护星）**跨列大卡**（立绘更大、文字更大）→ 视觉主角
+ *   - 其余 7 个职业按 **2/3/4 列阶梯**混排（不是统一 5 列）
+ *   - 删除虚线「补位卡」：改用 SectionTitle 右侧的「全部职业 →」承担"更多"入口
+ *     （DESIGN.md：不要用装饰性虚线框占位表达"未来内容"）
+ *   - 拳星（未上线）保持弱化（opacity-70 + 待上线角标），但不再是"最后一张"
+ *
+ * 第四十轮（移动端尺寸统一）：bento 混排只保留在 md+ 桌面断点。
+ * 移动端（grid-cols-2）下大卡 aspect-[4/3] + 小卡 aspect-[3/4] 导致
+ * 同为 171px 宽却高度差 91px（171x171 vs 171x262），视觉像两张不同组件，
+ * 且纵向被裁切的角色立绘更像「上传失败」。移动端改为 **9 张全部等尺寸**
+ * （统一 aspect-[3/4]），网格从 2 列改 3 列使 9 张正好 3×3 收口，
+ * 字号统一 text-h3；桌面端阶梯混排不变（md: 断点覆盖）。
  */
 export function ClassesSection() {
+  /* 阶梯跨度：前两张大卡各 6 列（桌面一行两张）；其余按 4/4/4 → 3/3/3/3 分配，
+     使网格行高与卡片宽度不同时出现，避免 5 列等大栅格的均质感。 */
+  const spans = [
+    "md:col-span-6",
+    "md:col-span-6",
+    "md:col-span-4",
+    "md:col-span-4",
+    "md:col-span-4",
+    "md:col-span-3",
+    "md:col-span-3",
+    "md:col-span-3",
+    "md:col-span-3",
+  ];
+  /* 大卡（i<2）立绘更高、字号更大 —— 仅 md+ 生效 */
+  const big = (i: number) => i < 2;
+
   return (
     <section id="classes" className="border-y border-line/70 bg-surface/60">
       <div className="mx-auto w-full max-w-7xl px-4 py-16 md:px-6 md:py-20">
@@ -34,76 +65,99 @@ export function ClassesSection() {
             cta="全部职业"
           />
         </Reveal>
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-          {classes.map((c, i) => (
-            <Reveal key={c.name} delay={(i % 5) * 80}>
-              <a
-                href="#"
-                className={`group relative block h-full overflow-hidden rounded-xl border border-line bg-surface-2 transition-all duration-500 ease-out-expo hover:border-gold/50 motion-safe:hover:-translate-y-0.5 ${cardHover} ${
-                  c.unreleased ? "opacity-70" : ""
-                }`}
-              >
-                {/* 立绘 / 纹章（顶部对齐，下缘渐隐入卡底） */}
-                <div className="relative aspect-[3/4] w-full overflow-hidden bg-abyss/60">
-                  {c.emblem ? (
-                    <>
-                      {/* 纹章卡：职业徽记 + 角色色晕（拳星仅有 256px 纹章素材） */}
-                      <div className="absolute inset-0 bg-gradient-to-b from-gold/20 via-transparent to-transparent" />
+
+        {/* 移动端 3 列 → 9 张正好 3×3；md+ 回到 12 列 bento 混排 */}
+        <div className="grid grid-cols-3 gap-3 md:grid-cols-12 md:gap-4">
+          {classes.map((c, i) => {
+            const isBig = big(i);
+            return (
+              <Reveal key={c.name} delay={(i % 5) * 80} className={spans[i]}>
+                <a
+                  href="#"
+                  className={`group relative block h-full overflow-hidden rounded-xl border border-line bg-surface-2 transition-all duration-500 ease-out-expo hover:border-gold/50 motion-safe:hover:-translate-y-0.5 ${cardHover} ${
+                    c.unreleased ? "opacity-70" : ""
+                  }`}
+                >
+                  {/* 立绘 / 纹章（顶部对齐，下缘渐隐入卡底）
+                      移动端统一 aspect-[3/4]；桌面端大卡 aspect-[4/3]、小卡 aspect-[3/4] */}
+                  <div
+                    className={`relative w-full overflow-hidden bg-abyss/60 ${
+                      isBig ? "aspect-[3/4] md:aspect-[4/3]" : "aspect-[3/4]"
+                    }`}
+                  >
+                    {c.emblem ? (
+                      <>
+                        {/* 纹章卡：职业徽记 + 角色色晕（拳星仅有 256px 纹章素材） */}
+                        <div className="absolute inset-0 bg-gradient-to-b from-gold/20 via-transparent to-transparent" />
+                        <SmartImage
+                          src={`/images/classes/${c.img}.webp`}
+                          alt={c.name}
+                          wrapperClassName="absolute inset-0 m-auto h-3/5 w-3/5"
+                          imgClassName="h-full w-full object-contain opacity-90"
+                        />
+                      </>
+                    ) : (
                       <SmartImage
                         src={`/images/classes/${c.img}.webp`}
                         alt={c.name}
-                        wrapperClassName="absolute inset-0 m-auto h-3/5 w-3/5"
-                        imgClassName="h-full w-full object-contain opacity-90"
+                        wrapperClassName="absolute inset-0"
+                        imgClassName="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.04]"
                       />
-                    </>
-                  ) : (
-                    <SmartImage
-                      src={`/images/classes/${c.img}.webp`}
-                      alt={c.name}
-                      wrapperClassName="absolute inset-0"
-                      imgClassName="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.04]"
-                    />
-                  )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-surface-2 via-surface-2/25 to-transparent" />
-                  {c.unreleased && (
-                    <span className="absolute right-2.5 top-2.5 rounded-full border border-line bg-abyss/80 px-2 py-0.5 text-[10px] text-ink-faint backdrop-blur-sm">
-                      待上线
-                    </span>
-                  )}
-                </div>
-                {/* 底部信息条 */}
-                <div className="relative -mt-9 px-4 pb-4">
-                  <p className="text-h3 font-medium text-ink group-hover:text-gold-soft">
-                    {c.name}
-                  </p>
-                  <div className="mt-2 flex items-center gap-2">
-                    <span
-                      className={`rounded border bg-abyss/60 px-2 py-0.5 text-[10px] backdrop-blur-sm ${roleTone[c.role]}`}
-                    >
-                      {c.role}
-                    </span>
-                    <span className="text-[11px] text-ink-faint">
-                      {c.desc}
-                    </span>
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-t from-surface-2 via-surface-2/25 to-transparent" />
+                    {c.unreleased && (
+                      <span className="absolute right-2.5 top-2.5 rounded-full border border-line bg-abyss/80 px-2 py-0.5 text-[10px] text-ink-faint backdrop-blur-sm">
+                        待上线
+                      </span>
+                    )}
                   </div>
-                </div>
-              </a>
-            </Reveal>
-          ))}
-          {/* 补位卡：占满 5×2 网格。高度交给内层 aspect 容器——
-              同行有职业卡时 flex-1 拉伸对齐行高；3 列下独占一行时由 aspect 撑出完整卡高 */}
-          <Reveal delay={4 * 80}>
-            <a
-              href="#"
-              className={`group flex h-full w-full flex-col overflow-hidden rounded-xl border border-dashed border-line bg-surface-2/40 transition-all duration-500 ease-out-expo hover:border-gold/40 motion-safe:hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold/60`}
-            >
-              <div className="flex aspect-[3/4] w-full flex-1 flex-col items-center justify-center gap-3">
-                <GoldDiamond className="h-6 w-6 text-gold/40 transition-colors group-hover:text-gold" />
-                <p className="text-sm text-ink-faint">更多职业敬请期待</p>
-              </div>
-            </a>
-          </Reveal>
+                  {/* 底部信息条：大卡的职业名更大、定位描述单独成行（桌面端） */}
+                  <div
+                    className={`relative -mt-9 px-4 pb-4 ${isBig ? "md:px-5 md:pb-5" : ""}`}
+                  >
+                    <p
+                      className={`font-medium text-ink transition-colors group-hover:text-gold-soft ${
+                        isBig ? "text-h3 md:text-h2" : "text-h3"
+                      }`}
+                    >
+                      {c.name}
+                    </p>
+                    {/* 定位条：移动端窄卡（111px）内徽章与描述同行必然折行 →
+                        改为「徽章与描述各自独占一行」，徽章不折行，描述 truncate；
+                        md+ 恢复徽章 + 描述同行。 */}
+                    <div
+                      className={`mt-2 flex flex-col items-start gap-1.5 md:flex-row md:items-center md:gap-2 ${
+                        isBig ? "md:mt-3" : ""
+                      }`}
+                    >
+                      <span
+                        className={`shrink-0 whitespace-nowrap rounded border bg-abyss/60 px-2 py-0.5 text-[10px] backdrop-blur-sm ${roleTone[c.role]}`}
+                      >
+                        {c.role}
+                      </span>
+                      <span
+                        className={`block max-w-full truncate text-[11px] text-ink-faint ${
+                          isBig ? "md:inline" : ""
+                        }`}
+                      >
+                        {c.desc}
+                      </span>
+                    </div>
+                  </div>
+                </a>
+              </Reveal>
+            );
+          })}
         </div>
+
+        {/* 「更多职业」入口：不再用虚线占位卡（模板元素），
+            改为一行克制的引导 —— 指向 SectionTitle 的「全部职业 →」。 */}
+        <Reveal delay={200}>
+          <p className="mt-6 flex items-center justify-center gap-2 text-center text-xs text-ink-faint">
+            <GoldDiamond className="h-3 w-3 text-gold/40" />
+            更多职业陆续开放 —— 点击「全部职业」查看完整列表
+          </p>
+        </Reveal>
       </div>
     </section>
   );

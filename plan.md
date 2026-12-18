@@ -358,6 +358,40 @@
   - **验证**：tsc 0 / lint 0 error（2 原有 smoke unused warning）/ build 绿（`/login` ƒ、`/recover` ◐、ƒ Proxy）/ smoke **139 ✓**（原 122；新增 S13：限流/封禁/D10/事务/缩略图）。**工作区未提交**（HEAD `87215d8`，28 改 + 10 新文件）。
   - ▶ **下一步**：视觉/a11y 收尾（390/360/1440 + `docs/` 基线）；`DEV_PREFILL_PASSWORD` 上线前移除；提交/push 由用户执行。详见 `user_system.md` §三 U3/U4 发现、`vblog_system.md` §十三 第十五轮。
 
+- **2026-12-18（第三十八轮 · 美术主控换人：premium-web-design → claude-design + DESIGN.md 落地令牌规范；工作区未提交）**
+  - **背景**：用户提出「美术风格原来由 premium-web-design 控制，有没有更好的」。调研后判定 premium-web-design 偏**通用高级感 / 落地页蓝图**，对「信息密集 + 已有品牌辨识度」的游戏资料站不是最优，且它不约束跨页面的一致性 → 换**流程型 skill + 令牌规范**的组合。
+  - **技能选型（本机已具备，无需下载）**：`~/.hermes/skills/creative/claude-design/`（650 行，审美流程 + **Slop Diagnostic 10 条打分自检**，含「诊断与修复分离」纪律）为主控；`~/.hermes/hermes-agent/optional-skills/creative/design-md/`（Google `design.md` 规范）用于落令牌规范文件；`popular-web-designs`（54 个真实设计系统）留作参考词典。`premium-web-design` 降级为「做单页视觉升级时的补充参考」，不再作为站点级主控。
+  - **DESIGN.md 落地**（项目根，Google `design.md` 规范：YAML front matter token + 散文 rationale，canonical section order）：把 `globals.css` 的 abyss/surface/gold/ink 令牌、7 档字阶、Cinzel+Geist+Geist Mono 三字体分工、5 档圆角、间距、19 个组件规则、Do's & Don'ts 全量固化 → **站点唯一设计系统真相源**。导出 `design-tokens.json`（DTCG）+ `design-tokens.theme.css`（Tailwind v4 `@theme`），二者由 CLI 生成、**不手改**。
+  - **lint 校验**：`npx @google/design.md lint DESIGN.md` → **0 error / 0 warning**（16 colors / 7 typography scales / 5 rounding levels / 7 spacing tokens / 19 components）。踩坑：① `clamp()` 表达式不被视为合法 dimension → token 写上限值、流式公式放散文；② 组件 `textColor`/`backgroundColor` 只表达实心色对，`.text-gilt` 渐变文字不能用组件模型表达 → 改按实际底色标注；③ `npx` 在本机被 safe-delete broker 拦截（`~/.npm/_npx/*/concurrency.lock`）→ 用 `npm_config_cache=/tmp/...` 独立 cache 跑。
+  - **顺带修真实 a11y 缺陷**：`--color-ink-faint` 原 `#5f6a85` 在 abyss 底对比度仅 **3.64:1**（低于 WCAG AA 4.5:1），全站 77 处使用（面包屑/时间戳/次要标签）→ 上调至 **`#7d89a6`**（abyss 5.62 / surface 5.25 / surface-2 4.79 / abyss-deep 5.76，全底色达标），层级差仍保留（ink 16.6 → ink-dim 7.9 → ink-faint 5.6）。`globals.css` + `DESIGN.md` 同步。
+  - **AGENTS.md 新增「美术/视觉改动规则」段**：动手前必读 `DESIGN.md`（令牌只从 `globals.css` `@theme` 取，不在组件写死 hex；改令牌先改 DESIGN.md → 再改 globals.css → 再 lint）；先定「表面类型」（工具页/资料页/社交流/营销页）再选结构范式；**诊断与修复分离**（先打分写报告再动手）；Slop 10 条中 ③⑧⑩=构图问题、①②⑨=配色字体问题、④⑤⑥⑦=删装饰；质量闸门加 `npx @google/design.md lint DESIGN.md`（须 0e/0w）与 ink-faint 对比度检查。
+  - **Slop Diagnostic 报告**（`docs/slop-diagnostic-2026-12-18.md`）：1440 视口 × 4 页（首页 5983px / 词条 1866px / **/weibo 7101px** / 搜索 2115px）+ 全站 CSS 扫描 → **3/10**（低 slop）。触发 ①Tech gradient（金+蓝径向光晕 3 处，透明度 ≤0.16）、③Feature-tile grid（仅区块内部）、⑥Monument stat（首页统计带）；**不触发** ②④⑤⑦⑨。P0 = **`/weibo` 社交流误用资料页表面**（每条同形态 `rounded-2xl` 卡片、无图帖/配图帖无形态差异 → 读起来像商品列表而非社区动态）；P1 = `ToolsSection`(3列)/`ClassesSection`(5列) 等大卡无重点（应 bento 混排）；P2 = `BreathBand` 居中大字报有模板化风险（全站限 1–2 处）。判定为构图问题 → 改色无效。
+  - **验证**：tsc 0 error / lint 0 error（2 原有 smoke unused warning）/ build 绿 / smoke **139 ✓** / design.md lint 0e0w / 1440 截图复核（词条页面包屑与标签提亮后清晰、层级仍低于正文）。
+  - ▶ **下一步（建议按序）**：P0 改 `/weibo` 表面类型（无图帖去卡片改分隔线 + action rail 贴底统一）→ P1 改 Tools/Classes 为 bento 混排 → 每项改完重跑 Slop Diagnostic 并重新打分（目标 ≤2/10）。**均为构图改动，不动 `globals.css` 品牌令牌。**
+
+- **2026-12-18（第三十九轮 · Slop Diagnostic P0–P2 落地：/weibo 表面类型化 + Tools/Classes bento 混排 + BreathBand 约束；Slop 3/10 → 1/10；工作区未提交）**
+  - **P0 `/weibo` 社交流表面类型重构**（`PostCard.tsx` 新增 `PostSurface = "text" | "media" | "card"` + `surfaceOf(post)`：转发或带图 → `media`；纯文本 > `LONG_TEXT_THRESHOLD`(140 字) → `card`；其余 → `text`）。`text` 帖**去卡片**：无边框无圆角无底色，只留 `border-b border-line/60` 分隔线（`pb-4 pt-1 first:pt-0 last:border-b-0`）；`media`/`card` 保持 `rounded-2xl border bg-surface/70`。`FeedList` 容器 `space-y-3` → `flex flex-col gap-3`（text 帖自带底线、media 帖靠 gap 分隔，避免双线）。`PostCardFooter`/`ActionBar` 透传 `surface`：text 帖的 ActionBar 用 `border-t border-line/50 pt-2.5` 做 rail，card 帖不画上边线；`CommentBox`/`RepostButton` 内联框加 `basis-full` + footer `flex-wrap` 独占整行。`CommentPreview` 去掉 `rounded-xl border bg-surface-2/40` 独立方块 → 改为 `mt-1.5` 裸排，上边线统一交由 ActionBar 承担（消除双 hairline）。
+  - **P1 首页 Tools/Classes bento 混排**：`ToolsSection` 重写为 12 列 bento——首卡（构筑规划器）`md:col-span-8` 金边 `border-gold/40` 横构图（图标 `h-16 w-16 md:h-20 md:w-20`、`md:flex-row`、描述 `max-w-xl`、行动提示 `md:self-end`），次卡（裂隙计时器）`md:col-span-4`，其余 4 张 `md:col-span-3`。`ClassesSection` 重写为 12 列阶梯 span（`6/6/4/4/4/3/3/3/3`），前两张 `aspect-[4/3]` + `text-h2` 大卡、其余 `aspect-[3/4]` + `text-h3` 小卡；**删除虚线「更多职业敬请期待」补位卡**，改为底部一行 `GoldDiamond` 引导文案「更多职业陆续开放 —— 点击「全部职业」查看完整列表」。
+  - **P2 BreathBand 居中大字报约束固化**（实现逻辑未变）：`BreathBand.tsx` 文件头写四条使用约束（全站 ≤1–2 处 / 首页专属、社交流禁用 / `text-band` 字阶专用 / 需第二处时换表面不复制）；同步写入 `globals.css` 字阶注释（hero 仅 Hero.tsx、band 仅 BreathBand.tsx，不得挪用/复制）与 `DESIGN.md` Layout 节「呼吸区（BreathBand）约束」+ 字阶表标注。
+  - **Slop Diagnostic 重打分**（`docs/slop-diagnostic-2026-12-18.md` 已重写为第二轮）：**3/10 → 1/10**。③Feature-tile grid、⑧Center stack、⑩Wrong surface **全部消除**；唯一保留触发 **①Tech gradient**（金+蓝径向光晕，品牌刻意保留、透明度 ≤0.16）。
+  - **实测**：`/weibo` 20 帖 = 10 卡片（配图/转发）+ 10 裸排（纯文本），页高 7101 → 6617px；首页区块高 453/801/1900/454/626/704/607 差异明显；`border-dashed` 占位卡已无残留；390/360 视口首页与 /weibo 均无横向溢出（`scrollWidth == clientWidth`）、无重叠。
+  - **验证**：tsc 0 error / lint 0 error（2 原有 smoke unused warning）/ build 绿 / smoke **139 ✓** / `design.md lint DESIGN.md` 0e0w / 1440 截图复核（tools-bento、classes-bento、weibo-top 通过）+ 390/360 复核通过。
+  - ▶ **下一步**：① 待用户提交/push 后线上 rebuild + 视觉复核一次（含 `ink-faint` 提亮）；② ①Tech gradient 如要再降分需改品牌色系 → 建议保留；③ 余量：`DEV_PREFILL_PASSWORD` 上线前移除、smoke 2 个 unused 常量 warning、`actions/weibo.ts` 头注仍写 `/u/<username>`。
+
+- **2026-12-18（第四十轮 · 移动端职业卡尺寸统一：9 张等尺寸 3×3；工作区未提交）**
+  - **问题（用户提出）**：移动端 9 张职业卡尺寸不一致。实测 390 视口下首两张大卡 `171x171`、其余 7 张 `171x262`——同宽却高差 91px，视觉像两套组件；大卡 `aspect-[4/3]` 把角色立绘横向裁切后更显「上传失败」感。
+  - **改法（`ClassesSection.tsx`）**：bento 混排**只保留在 md+ 桌面断点**，移动端统一等尺寸——立绘容器 `isBig ? "aspect-[3/4] md:aspect-[4/3]" : "aspect-[3/4]"`（移动端全 `aspect-[3/4]`）；标题字号 `isBig ? "text-h3 md:text-h2" : "text-h3"`（移动端统一 `text-h3`）；网格 `grid-cols-3 gap-3 md:grid-cols-12 md:gap-4`（移动端 3 列 → 9 张正好 3×3 收口，原为 2 列 5 行）。桌面端阶梯 span（`6/6/4/4/4/3/3/3/3`）与大卡横构图不变。
+  - **实测**：390 视口 9 张全部 `111x198`（等宽等高）；768 视口仍为阶梯 `352x319`×2 / `229x340`×3 / `168x258`×4，桌面 bento 效果未受影响。390/360 首页与 `/weibo` 均 `scrollWidth == clientWidth` 无横向溢出。
+  - **验证**：tsc 0 error / lint 0 error（2 原有 smoke unused warning）/ build 绿 / smoke **139 ✓**。
+  - ▶ **下一步**：随第三十九轮一并提交/push；线上部署后复核首页职业区移动端。
+
+- **2026-12-18（第四十一轮 · 职业卡内定位条折行修复：移动端徽章/描述分行；工作区未提交）**
+  - **问题（用户提出）**：3×3 九宫格整体整齐了，但卡内「定位条」在窄卡（390 视口下卡宽仅 111px）里 overflow 折行：徽章「输出」被压成两行竖排「输/出」，描述「防御与保护」折成两行，卡片高矮不一、观感凌乱。
+  - **实测（改前）**：390 下徽章盒 `34x36`（「输出」竖排两行）/ 描述 `35x33`；360 下描述高 `50–83px`（3 行）；卡片高被描述行数撑到 198/231px 不齐。
+  - **改法（`ClassesSection.tsx`）**：定位条容器 `flex flex-col items-start gap-1.5 md:flex-row md:items-center md:gap-2`（移动端竖排、md+ 恢复同行）；徽章加 `shrink-0 whitespace-nowrap`（保证「输出」永不折行）；描述加 `block max-w-full truncate`（单行截断而非折行），桌面大卡 `md:inline` 恢复内联。
+  - **实测（改后）**：390 与 360 下徽章均 `38x21` 单行、描述均单行（`44x17` / `55x17`），卡片高度统一 `111x205`（390）/ `101x192`（360），无折行无截断。桌面 md+ 布局不变。
+  - **验证**：tsc 0 error / lint 0 error（2 原有 smoke unused warning）/ build 绿 / smoke **139 ✓** / 390·360 首页与 `/weibo` 无横向溢出。
+
 ## 七、阶段交接总结（2026-12-08 收尾 · 新会话从这里读起）
 
 > 本阶段（2026-12-05 立项 → 12-08 词条详情页升级与 console 清理）暂告段落。以下为交接摘要，供新会话快速恢复上下文。

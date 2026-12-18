@@ -8,6 +8,12 @@ import { Avatar } from "./Avatar";
 /**
  * CommentPreview（"use client"，V2.5）：feed 卡片底部评论预览。
  *
+ * 第三十九轮（P0 表面类型化）：评论预览从"独立圆角方块"改为**贴底轻量行**。
+ * 原实现是 `rounded-xl border bg-surface-2/40` 的独立盒子，在 text 帖（无卡片）
+ * 下方会凭空冒出一个方框，把"裸排的信息流"重新切回卡片流 —— 与 P0 目标相反。
+ * 现改为：无边框、无底色的贴底区，用 hairline 上边线与正文分隔；
+ * 空态只留一行引导文字（不占盒子）。
+ *
  * - 展示 hydrate 取的最新 ≤3 条（id DESC = 新在前）；无评论 → 「还没有评论」引导。
  * - 每条：首字母圆徽 + 用户名 + 时间（createdAtLabel，服务端 fmtCst；Date 经
  *   RSC→client 序列化会变字符串，故不用 createdAt）+ 正文（line-clamp-2）。
@@ -28,10 +34,10 @@ export function CommentPreview({
 
   if (comments.length === 0) {
     return (
-      <div className="mt-2.5 rounded-xl border border-line bg-surface-2/40 px-3 py-2">
+      <div className="mt-1.5">
         <Link
           href={`/weibo/${postId}`}
-          className="text-xs text-ink-faint transition-colors hover:text-gold-soft"
+          className="text-[11px] text-ink-faint transition-colors hover:text-gold-soft"
         >
           还没有评论 · 来说点什么
         </Link>
@@ -40,7 +46,9 @@ export function CommentPreview({
   }
 
   return (
-    <div className="mt-2.5 rounded-xl border border-line bg-surface-2/40 px-3 py-2">
+    /* 上边线由 ActionBar 的 action rail 承担（rail 已有 border-t），
+       此处不再重复画线，避免双 hairline。 */
+    <div className="mt-1.5">
       <div className="flex items-center justify-between">
         <span className="text-[11px] font-medium tracking-wide text-ink-dim">
           评论（{total}）

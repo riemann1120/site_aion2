@@ -31,6 +31,7 @@ export function ActionBar({
   onReposted,
   viewerUsername,
   viewerAvatar,
+  surface = "card",
 }: {
   post: FeedPost;
   viewerId: number | null;
@@ -44,6 +45,9 @@ export function ActionBar({
   viewerUsername?: string | null;
   /** 头像：viewer 的 avatar（乐观评论展示；未登录/未查 → null） */
   viewerAvatar?: string | null;
+  /** 第三十九轮（P0）：表面形态 —— "text" 帖无卡片包裹，rail 需自带 hairline
+   *  与正文分隔；"card" 帖已有卡片边框，rail 不再画上边线（否则双线）。 */
+  surface?: "text" | "card";
 }) {
   const router = useRouter();
   const [liked, setLiked] = useState(post.likedByMe);
@@ -72,7 +76,15 @@ export function ActionBar({
   }
 
   return (
-    <footer className="mt-3 flex items-center gap-1 text-[11px] text-ink-faint">
+    /* 第三十九轮（P0）：底栏 = 统一 action rail —— 三个互动钮排成一行，
+       右侧留白；text 帖的 rail 上缘用 hairline 与正文分隔，
+       card 帖已有卡片边框 → 不画上边线（避免双线）。
+       无论哪种形态，互动钮都是"贴底一行"，不再各自独立成块。 */
+    <footer
+      className={`mt-3 flex flex-wrap items-center gap-1 text-[11px] text-ink-faint ${
+        surface === "text" ? "border-t border-line/50 pt-2.5" : ""
+      }`}
+    >
       <LikeButton
         liked={liked}
         count={likeCount}
@@ -238,7 +250,8 @@ function CommentBox({
   onCancel: () => void;
 }) {
   return (
-    <div className="mt-2 w-full rounded-xl border border-line bg-surface-2/60 p-2.5">
+    /* 第三十九轮（P0）：评论框在 action rail 里独占整行（basis-full） */
+    <div className="mt-2 w-full basis-full rounded-xl border border-line bg-surface-2/60 p-2.5">
       <textarea
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -335,7 +348,7 @@ function RepostButton({
         {count > 0 && <span className="tabular-nums">{count}</span>}
       </button>
       {open && (
-        <div className="mt-2 w-full rounded-xl border border-line bg-surface-2/60 p-2.5">
+        <div className="mt-2 w-full basis-full rounded-xl border border-line bg-surface-2/60 p-2.5">
           <div className="mb-1.5 flex items-center gap-1.5 text-[10px] text-ink-faint">
             <GoldDiamond className="h-1.5 w-1.5" />
             转评（必填，≤{POST_MAX_CHARS} 字）

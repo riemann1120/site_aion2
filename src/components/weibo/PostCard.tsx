@@ -18,10 +18,19 @@ function mentionVblogIds(
 }
 
 /**
- * PostCard（RSC，V1 + V2）：feed 单条微博卡片。
+ * PostCard（RSC，V1 + V2；第三十九轮表面类型化）：feed 单条微博。
  *
- * - 头部：首字母圆徽（avatar 预留，extra.avatar 暂无）+ 用户名 + 时间（fmtCst）
- * - 正文：PostBody（@/# 高亮，S5）；头部链接 → /weibo/<id>（详情页，V2）
+ * 表面形态按「内容类型」分三档（Slop Diagnostic 2026-12-18 P0：
+ * 社交流误用资料页表面 —— 每条同形态卡片读起来像商品列表，不是社区动态）：
+ *   - text  纯文本帖（无图、无转发、非长文）：**去卡片**，裸排在 feed 的分隔线之间
+ *           （`<article>` 无边框无圆角，用 `<hr>` 节奏 + 紧凑行距）→ 信息流最轻的形态
+ *   - media 有图帖 / 转发帖：保留卡片（图片与嵌套原博需要边界），
+ *           `rounded-2xl border-line bg-surface/70`，与 text 帖形成形态对比
+ *   - 长文帖（content 长度 > LONG_TEXT_THRESHOLD 且无图）：仍走 text，但保留卡片
+ *           边框（长文需要阅读边界，避免大段文字"漂浮"在分隔线之间）
+ *
+ * - 头部：头像 + 用户名 + 时间（fmtCst）；链接 → /weibo/<id>（详情页，V2）
+ * - 正文：PostBody（@/# 高亮，S5）
  * - 配图：PostImages（1/2/3–4 图网格）
  * - 转发（V2，D7）：repostOfId ≠ null → 原博卡片（RepostCard，嵌套不递归）
  * - 底栏：ActionBar（V2：点赞乐观 toggle / 评论框 / 转发框；未登录置灰）
@@ -32,6 +41,21 @@ function mentionVblogIds(
  * onDeleted（V4，F11/D13）：作者自己删帖（DeleteButton）成功 → FeedList/SearchClient
  * 从本地列表移除该行（免整页 refresh；同 V2.5c 根因）。缺省 = 不渲染删除钮。
  */
+
+/** 纯文本帖的形态阈值：内容长度超过此值视为"长文"，保留卡片边框。 */
+const LONG_TEXT_THRESHOLD = 140;
+
+/** 帖子表面形态（见文件头注释）。 */
+export type PostSurface = "text" | "media" | "card";
+
+function surfaceOf(post: FeedPost): PostSurface {
+  const isRepost = post.repostOfId !== null && post.repost !== null;
+  const hasMedia = post.images.length > 0;
+  if (isRepost || hasMedia) return "media";
+  if (post.content.length > LONG_TEXT_THRESHOLD) return "card";
+  return "text";
+}
+
 export function PostCard({
   post,
   viewerId,
@@ -52,9 +76,18 @@ export function PostCard({
   onDeleted?: (postId: number) => void;
 }) {
   const isRepost = post.repostOfId !== null && post.repost !== null;
+  const surface = surfaceOf(post);
+
+  /* 表面形态 → 外层容器样式。
+     text 帖：无边框/无圆角/无底色 —— 裸排在 feed 流里，靠分隔线分节；
+     media/card 帖：常规卡片（border-line + bg-surface/70）。 */
+  const shell =
+    surface === "text"
+      ? "border-b border-line/60 pb-4 pt-1 first:pt-0 last:border-b-0"
+      : "rounded-2xl border border-line bg-surface/70 px-4 py-3.5 md:px-5 md:py-4";
 
   return (
-    <article className="rounded-2xl border border-line bg-surface/70 px-4 py-3.5 md:px-5 md:py-4">
+    <article className={shell}>
       {/* 头部 */}
       <header className="flex items-center gap-2.5">
         <Avatar avatar={post.avatar} username={post.username} />
@@ -121,7 +154,7 @@ export function PostCard({
       </header>
 
       {/* 正文 */}
-      <div className="mt-2.5">
+      <div className={surface === "text" ? "mt-2" : "mt-2.5"}>
         <PostBody
           content={post.content}
           mentionVblogIds={mentionVblogIds(post.mentions)}
@@ -144,9 +177,15 @@ export function PostCard({
           viewerUsername={viewerUsername}
           viewerAvatar={viewerAvatar}
           onReposted={onReposted}
+          surface={surface === "text" ? "text" : "card"}
         />
       ) : (
-        <ActionBar post={post} viewerId={viewerId} onReposted={onReposted} />
+        <ActionBar
+          post={post}
+          viewerId={viewerId}
+          onReposted={onReposted}
+          surface={surface === "text" ? "text" : "card"}
+        />
       )}
     </article>
   );

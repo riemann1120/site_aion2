@@ -20,6 +20,7 @@ export function PostCardFooter({
   viewerUsername,
   viewerAvatar,
   onReposted,
+  surface = "card",
 }: {
   post: FeedPost;
   viewerId: number | null;
@@ -29,6 +30,8 @@ export function PostCardFooter({
   viewerAvatar?: string | null;
   /** V2.5c：转发成功 → FeedList 插到 feed 顶部（上抛自 ActionBar）。 */
   onReposted?: (p: FeedPost) => void;
+  /** 第三十九轮（P0）：表面形态透传给 ActionBar（text 帖的 rail 画上边线）。 */
+  surface?: "text" | "card";
 }) {
   const initial = post.latestComments ?? [];
   const [localComments, setLocalComments] = useState<FeedComment[]>(initial);
@@ -54,6 +57,7 @@ export function PostCardFooter({
         onReposted={onReposted}
         viewerUsername={viewerUsername}
         viewerAvatar={viewerAvatar}
+        surface={surface}
       />
       <CommentPreview
         postId={post.id}

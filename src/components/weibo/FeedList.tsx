@@ -163,7 +163,11 @@ export const FeedList = forwardRef(function FeedList(
   }
 
   return (
-    <div className="space-y-3">
+    /* 第三十九轮（P0 表面类型化）：feed 不再统一 space-y-3——
+       text 帖（无图纯文本）自己带 border-b 分隔线，靠分隔线分节；
+       media/card 帖（有图/转发/长文）是圆角卡片，靠上下 gap 分隔。
+       混排时 gap 统一用 gap-3，text 帖的 border-b 在 gap 之内、不额外撑高。 */
+    <div className="flex flex-col gap-3">
       {posts.map((p) => (
         <PostCard
           key={p.id}

@@ -1,0 +1,375 @@
+{
+  "$schema": "https://www.designtokens.org/schemas/2025.10/format.json",
+  "$description": "深渊蓝黑底 + 金属金的游戏资料站。风格取自 AION 2 官方美术与 aion2hub： 深蓝黑（非纯黑）底色、金属金作为唯一强调色、宽字距章节标题 + 金色菱形、 大圆角细边卡片、金色胶囊徽章。信息密集优先，克制优先于炫技。\n",
+  "color": {
+    "$type": "color",
+    "primary": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.027,
+          0.043,
+          0.082
+        ],
+        "hex": "#070b15"
+      }
+    },
+    "secondary": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.051,
+          0.078,
+          0.141
+        ],
+        "hex": "#0d1424"
+      }
+    },
+    "tertiary": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.851,
+          0.663,
+          0.247
+        ],
+        "hex": "#d9a93f"
+      }
+    },
+    "neutral": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.604,
+          0.643,
+          0.741
+        ],
+        "hex": "#9aa4bd"
+      }
+    },
+    "surface": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.078,
+          0.114,
+          0.2
+        ],
+        "hex": "#141d33"
+      }
+    },
+    "surface-deep": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.016,
+          0.027,
+          0.059
+        ],
+        "hex": "#04070f"
+      }
+    },
+    "gold-soft": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.941,
+          0.78,
+          0.369
+        ],
+        "hex": "#f0c75e"
+      }
+    },
+    "gold-deep": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.604,
+          0.455,
+          0.122
+        ],
+        "hex": "#9a741f"
+      }
+    },
+    "ink": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.91,
+          0.925,
+          0.965
+        ],
+        "hex": "#e8ecf6"
+      }
+    },
+    "ink-dim": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.604,
+          0.643,
+          0.741
+        ],
+        "hex": "#9aa4bd"
+      }
+    },
+    "ink-faint": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.49,
+          0.537,
+          0.651
+        ],
+        "hex": "#7d89a6"
+      }
+    },
+    "line": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.58,
+          0.639,
+          0.78
+        ],
+        "hex": "#94a3c7",
+        "alpha": 0.14
+      }
+    },
+    "azure": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.345,
+          0.651,
+          0.91
+        ],
+        "hex": "#58a6e8"
+      }
+    },
+    "ember": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.91,
+          0.439,
+          0.227
+        ],
+        "hex": "#e8703a"
+      }
+    },
+    "violet": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.71,
+          0.482,
+          0.91
+        ],
+        "hex": "#b57be8"
+      }
+    },
+    "jade": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.31,
+          0.788,
+          0.541
+        ],
+        "hex": "#4fc98a"
+      }
+    }
+  },
+  "spacing": {
+    "$type": "dimension",
+    "xs": {
+      "$value": {
+        "value": 4,
+        "unit": "px"
+      }
+    },
+    "sm": {
+      "$value": {
+        "value": 8,
+        "unit": "px"
+      }
+    },
+    "md": {
+      "$value": {
+        "value": 16,
+        "unit": "px"
+      }
+    },
+    "lg": {
+      "$value": {
+        "value": 24,
+        "unit": "px"
+      }
+    },
+    "xl": {
+      "$value": {
+        "value": 40,
+        "unit": "px"
+      }
+    },
+    "section": {
+      "$value": {
+        "value": 64,
+        "unit": "px"
+      }
+    },
+    "section-lg": {
+      "$value": {
+        "value": 80,
+        "unit": "px"
+      }
+    }
+  },
+  "rounded": {
+    "$type": "dimension",
+    "sm": {
+      "$value": {
+        "value": 4,
+        "unit": "px"
+      }
+    },
+    "md": {
+      "$value": {
+        "value": 8,
+        "unit": "px"
+      }
+    },
+    "lg": {
+      "$value": {
+        "value": 12,
+        "unit": "px"
+      }
+    },
+    "xl": {
+      "$value": {
+        "value": 16,
+        "unit": "px"
+      }
+    },
+    "pill": {
+      "$value": {
+        "value": 9999,
+        "unit": "px"
+      }
+    }
+  },
+  "typography": {
+    "hero": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Cinzel",
+        "fontSize": {
+          "value": 4.75,
+          "unit": "rem"
+        },
+        "fontWeight": 900,
+        "letterSpacing": {
+          "value": 0.03,
+          "unit": "em"
+        },
+        "lineHeight": 1.08
+      }
+    },
+    "band": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Cinzel",
+        "fontSize": {
+          "value": 3,
+          "unit": "rem"
+        },
+        "fontWeight": 700,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "px"
+        },
+        "lineHeight": 1.22
+      }
+    },
+    "h2": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Cinzel",
+        "fontSize": {
+          "value": 2.25,
+          "unit": "rem"
+        },
+        "fontWeight": 700,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "px"
+        },
+        "lineHeight": 1.18
+      }
+    },
+    "h3": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Geist",
+        "fontSize": {
+          "value": 1.25,
+          "unit": "rem"
+        },
+        "fontWeight": 600,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "px"
+        },
+        "lineHeight": 1.3
+      }
+    },
+    "body-md": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Geist",
+        "fontSize": {
+          "value": 1,
+          "unit": "rem"
+        },
+        "fontWeight": 400,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "px"
+        },
+        "lineHeight": 1.6
+      }
+    },
+    "label": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Geist Mono",
+        "fontSize": {
+          "value": 0.75,
+          "unit": "rem"
+        },
+        "fontWeight": 500,
+        "letterSpacing": {
+          "value": 0.08,
+          "unit": "em"
+        }
+      }
+    },
+    "stat-mono": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Geist Mono",
+        "fontSize": {
+          "value": 1.5,
+          "unit": "rem"
+        },
+        "fontWeight": 600,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "px"
+        },
+        "lineHeight": 1.1
+      }
+    }
+  }
+}
