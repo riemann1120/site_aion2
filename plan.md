@@ -476,6 +476,15 @@
     - 验证：lint 0 error（仅既有 2 warning）/ tsc / build 绿；`design.md lint` 0e0w；CDP 实测 1440·390·360 双主题 0 溢出、825 默认标记、弹窗勾选持久化、开怪物 ~350 ms、深链仅 102 方块、32 图标 0 破图；截图基线 `docs/maps-baseline/`。
   - ▶ **下一步**：M3/M4（可选）——完成度增强、路线规划、首页入口卡、中文实体名回填、物品词条联动。
 
+- **2026-12-25（第四十五轮 · Guides 模块全量复刻：指南 7 篇 + 升级指南 10 篇，中英双语）**
+  - **需求（用户）**：参考 aion2hub.com 复刻 Guides 模块；Guides 菜单额外展开、再分 GUIDES 与 LEVELING；`/guides` 与 `/leveling` 均为静态文字页，全部复刻；原站英文 → 做切换按钮 + 一套中文翻译，**默认中文**。
+  - ✅ **内容管道**：参考站 17 篇 HTML 快照 → `scripts/guides/extract.py` 抽取为轻量攻略 Markdown（`src/data/guides/content/en/*.md`，约 2.1 万词）；`zh/*.md` 17 篇逐篇中文翻译（保留 `##/###/####`、`- [Lv N] **任务** —— 说明`、`- · `、`:::` 围栏、`| k | v |`、`[文字](url)` 链接）；`src/data/guides/catalog.ts` 全量中文元数据（标题/导语/摘要/徽章/更新日期/navLabel，45–50 两篇 `unreleased`）。
+  - ✅ **双语架构**：两套语言同时服务端渲染，`<html data-guides-lang="en">` + `globals.css` 的 `[data-guides-lang="en"] [data-lang="zh"]{display:none}` 切换显隐；首帧内联脚本读 `localStorage["aion2-guides-lang"]`（与主题脚本同模式，无闪烁/无 hydration mismatch/保持静态）；`lang-store.ts`（外部 store + `useSyncExternalStore`）+ `LangToggle.tsx` 胶囊按钮；全部双语 UI 用 `<span data-lang="zh">…</span><span data-lang="en">…</span>` 成对渲染；Nav/Footer 保持中文。
+  - ✅ **组件**：`src/lib/guides/markdown.ts`（轻量 Markdown → 13 种块）+ `content.ts`（构建期读文件缓存）+ `GuideContent.tsx`（h2 分节、checklist 金色 badge、callout、键值表、sources 面板、cards 渐变卡、FAQ `<details>`）+ `ArticleView.tsx`（面包屑/eyebrow/h1/lead/更新于/正文双语/继续探索）+ `GuideCard.tsx` + `related.ts`；站内链接改写：`/guides|/leveling|/maps|/weibo` 保留，`/classes*`→`/#classes`、`/tools*`→`/#tools`、`/database*`→`/#database`，其余降级纯文本，外链 `target=_blank rel=noopener noreferrer`。
+  - ✅ **路由**：`/guides`、`/guides/[slug]`（7 篇）、`/leveling`、`/leveling/[slug]`（10 篇）全部 SSG；`[slug]` 页加 `export const instant = false`（Next 16.5 params 访问的 instant 校验，同 `search`/`login`/`account`）。
+  - ✅ **Nav**：桌面「攻略」双列下拉（指南 / 升级 + 全部入口），移动端折叠面板（`aria-expanded`）；`/guides`、`/leveling` 及 17 篇正文链接全部 200。
+  - ✅ **验证**：`scripts/guides/verify.mjs` 0 error（17 篇 × 2 语言结构/badge/链接全对齐）；lint 0 error（既有 smoke 2 warning）/ tsc / build 39/39 绿；CDP **371 项全过**（7 页面 × 1440/390/360 × 深/浅 × 默认中文 / 切 EN / 刷新保持 / 切回中文；0 溢出、0 console error）；截图基线 `docs/guides-baseline/`。SSOT：`guides_system.md`。
+
 ## 七、阶段交接总结（2026-12-08 收尾 · 新会话从这里读起）
 
 > 本阶段（2026-12-05 立项 → 12-08 词条详情页升级与 console 清理）暂告段落。以下为交接摘要，供新会话快速恢复上下文。
@@ -515,3 +524,4 @@
 7. **用户系统（注册 / 登录）**：规划与实施文档 `user_system.md`（2026-12-08 立项；范围 / D1–D10 决策 / U0–U5 分阶段 / R1–R5 风险 / Q1–Q8 已拍板均在该文件；对齐 2027.01「开放注册」运营节点；U3 余量待做）。
 8. **微博系统（发布 / feed / 互动）**：规划与实施文档 `vblog_system.md`（2026-12-10 立项；裁剪后 F1–F11 核心功能 / D1–D20 决策 / 9 表数据模型 / V0–V4 分阶段 / R1–R7 风险 / Q1–Q9 已拍板均在该文件；基于已完成用户系统生长，对齐 2027.01–02 MVP）。
 9. **地图系统（世界地图 / 隐藏方块）**：规划与实施文档 `maps_system.md`（2026-12-25 立项；参考 aion2hub.com/maps 两块全移植；零后端纯静态 + localStorage；D1–D11 / M0–M4 / Q1–Q5 待拍板；与用户/微博系统解耦）。
+10. **攻略系统（Guides / Leveling，中英双语）**：实施文档 `guides_system.md`（2026-12-25 已落地；参考 aion2hub.com 17 篇全复刻；默认中文 + 切换 EN；纯静态 34 份攻略 Markdown；`scripts/guides/verify.mjs` 校验）。

@@ -11,6 +11,7 @@ import { RegisterModal } from "./auth/RegisterModal";
 import { AccountClient } from "./account/AccountClient";
 import { ThemeToggle } from "./ThemeToggle";
 import { useUser } from "./UserContext";
+import { GUIDE_ARTICLES, LEVELING_ARTICLES } from "@/data/guides/catalog";
 
 const links = [
   { label: "首页", href: "/#top" },
@@ -20,7 +21,30 @@ const links = [
   { label: "工具", href: "/#tools" },
   { label: "赛季", href: "/#season" },
   { label: "地图", href: "/maps" },
-  { label: "微博", href: "/weibo" },
+];
+
+/** 攻略下拉分组（桌面 / 移动端共用） */
+const guideGroups = [
+  {
+    key: "guides",
+    title: "指南 · Guides",
+    href: "/guides",
+    allLabel: "全部指南",
+    items: GUIDE_ARTICLES.map((a) => ({
+      href: `/guides/${a.slug}`,
+      label: a.navLabel.zh,
+    })),
+  },
+  {
+    key: "leveling",
+    title: "升级 · Leveling",
+    href: "/leveling",
+    allLabel: "全部升级指南",
+    items: LEVELING_ARTICLES.map((a) => ({
+      href: `/leveling/${a.slug}`,
+      label: a.navLabel.zh,
+    })),
+  },
 ];
 
 /** P2 统一交互语言：文本链接 = 金色下划线扫入 + 键盘焦点金环 */
@@ -39,6 +63,7 @@ export function Nav() {
   const [loginOpen, setLoginOpen] = useState(false);
   const [regOpen, setRegOpen] = useState(false);
   const [acctOpen, setAcctOpen] = useState(false);
+  const [guidesOpen, setGuidesOpen] = useState(false);
   const router = useRouter();
 
   // ?next= 深链回跳（D15）：proxy.ts 未登录重定向到 /login?next=<原路径>。
@@ -88,6 +113,59 @@ export function Nav() {
                 {l.label}
               </Link>
             ))}
+            {/* 攻略：可展开菜单（指南 / 升级两组，对齐参考站 Guides 双列下拉） */}
+            <div className="group relative">
+              <Link
+                href="/guides"
+                className={`relative inline-flex items-center gap-1 rounded-sm text-sm text-ink-dim transition-colors after:absolute after:-bottom-1 after:left-0 after:h-px after:w-full after:origin-left after:scale-x-0 after:bg-gold-soft/80 after:transition-transform after:duration-300 after:ease-out-expo hover:text-ink hover:after:scale-x-100 group-focus-within:text-ink motion-reduce:after:transition-none ${linkFocus}`}
+              >
+                攻略
+                <Icon
+                  name="chevron"
+                  className="h-3 w-3 text-gold-soft/70 transition-transform duration-200 group-hover:rotate-180 group-focus-within:rotate-180"
+                />
+              </Link>
+              <div className="pointer-events-none absolute right-0 top-full z-50 pt-2 opacity-0 transition duration-150 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
+                <div className="flex gap-1 rounded-xl border border-line bg-surface-2 p-1.5 shadow-[0_16px_40px_var(--c-shadow-strong)]">
+                  {guideGroups.map((g, gi) => (
+                    <div
+                      key={g.key}
+                      className={`min-w-[168px] px-1 ${gi > 0 ? "border-l border-line" : ""}`}
+                    >
+                      <p className="px-3 pb-1 pt-1.5 font-display text-[10px] font-semibold uppercase tracking-[0.2em] text-gold-soft/70">
+                        {g.title}
+                      </p>
+                      <ul>
+                        {g.items.map((it) => (
+                          <li key={it.href}>
+                            <Link
+                              href={it.href}
+                              className={`block whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] text-ink-dim transition-colors hover:bg-gold/10 hover:text-gold-soft ${linkFocus}`}
+                            >
+                              {it.label}
+                            </Link>
+                          </li>
+                        ))}
+                        <li>
+                          <Link
+                            href={g.href}
+                            className={`block whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] font-medium text-gold-soft/90 transition-colors hover:bg-gold/10 hover:text-gold-soft ${linkFocus}`}
+                          >
+                            {g.allLabel} →
+                          </Link>
+                        </li>
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <Link
+              href="/weibo"
+              className={`relative rounded-sm text-sm text-ink-dim transition-colors after:absolute after:-bottom-1 after:left-0 after:h-px after:w-full after:origin-left after:scale-x-0 after:bg-gold-soft/80 after:transition-transform after:duration-300 after:ease-out-expo hover:text-ink hover:after:scale-x-100 motion-reduce:after:transition-none ${linkFocus}`}
+            >
+              微博
+            </Link>
           </nav>
 
           <div className="flex items-center gap-2.5">
@@ -176,6 +254,58 @@ export function Nav() {
                 {l.label}
               </Link>
             ))}
+            {/* 攻略折叠面板（指南 / 升级两组） */}
+            <button
+              type="button"
+              onClick={() => setGuidesOpen((v) => !v)}
+              aria-expanded={guidesOpen}
+              className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm text-ink-dim hover:bg-surface hover:text-ink ${linkFocus}`}
+            >
+              <span>攻略</span>
+              <Icon
+                name="chevron"
+                className={`h-4 w-4 text-ink-faint transition-transform ${
+                  guidesOpen ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+            {guidesOpen && (
+              <div className="rounded-lg border border-line bg-surface/60 px-2 pb-2">
+                {guideGroups.map((g) => (
+                  <div key={g.key} className="pt-2">
+                    <p className="px-3 pb-1 font-display text-[10px] font-semibold uppercase tracking-[0.2em] text-gold-soft/70">
+                      {g.title}
+                    </p>
+                    <div className="grid grid-cols-2 gap-x-1">
+                      {g.items.map((it) => (
+                        <Link
+                          key={it.href}
+                          href={it.href}
+                          onClick={() => setOpen(false)}
+                          className={`rounded-lg px-3 py-1.5 text-[13px] text-ink-dim hover:bg-surface hover:text-ink ${linkFocus}`}
+                        >
+                          {it.label}
+                        </Link>
+                      ))}
+                      <Link
+                        href={g.href}
+                        onClick={() => setOpen(false)}
+                        className={`rounded-lg px-3 py-1.5 text-[13px] font-medium text-gold-soft/90 hover:bg-surface hover:text-gold-soft ${linkFocus}`}
+                      >
+                        {g.allLabel} →
+                      </Link>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+            <Link
+              href="/weibo"
+              onClick={() => setOpen(false)}
+              className={`rounded-lg px-3 py-2 text-sm text-ink-dim hover:bg-surface hover:text-ink ${linkFocus}`}
+            >
+              微博
+            </Link>
             {user ? (
               <>
                 <div className="flex items-center gap-2.5 px-3 py-2">

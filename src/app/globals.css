@@ -777,3 +777,12 @@ input::-webkit-credentials-auto-fill-button {
     animation-duration: 1.8s;
   }
 }
+
+/* 攻略模块双语切换（Guides / Leveling）：默认中文；html[data-guides-lang="en"] 时显示英文。
+   两套内容同时服务端渲染，靠属性 + CSS 显隐，切换即时、无闪烁、无 hydration mismatch。 */
+[data-guides-lang="en"] [data-lang="zh"] {
+  display: none !important;
+}
+:root:not([data-guides-lang="en"]) [data-lang="en"] {
+  display: none !important;
+}
