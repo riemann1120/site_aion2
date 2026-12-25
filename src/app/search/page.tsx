@@ -1,101 +1,213 @@
 import Link from "next/link";
-import { getUserById } from "@/lib/auth/dal";
 import { getSessionUserId } from "@/lib/auth/session";
-import { searchPosts, searchUsers } from "@/lib/weibo/dal";
-import { FEED_PAGE_SIZE, SEARCH_MAX_CHARS } from "@/lib/weibo/constants";
+import { searchThreads, searchUsers } from "@/lib/weibo/dal";
+import { SEARCH_MAX_CHARS, THREAD_PAGE_SIZE } from "@/lib/weibo/constants";
 import { Footer } from "@/components/Footer";
-import { SearchClient, type SearchTab } from "@/components/weibo/SearchClient";
+import { ThreadList } from "@/components/weibo/ThreadList";
+import { Pagination } from "@/components/weibo/Pagination";
+import { Avatar } from "@/components/weibo/Avatar";
+import { Icon } from "@/components/icons";
 
-/* ── V4：搜索页（/search?q=；§6.6；MVP LIKE） ────────────────
- *
- * q（≤SEARCH_MAX_CHARS，trim）+ tab（post | user）走 searchParams；
- * searchPosts（S2 可见性门：public OR own-private；软删过滤 S3）/
- * searchUsers（username LIKE；游标 id DESC，Q2）。
- * V4.1：searchParams 顶层 await（脱离 Suspense 槽）→ 页面整体动态渲染（非 PPR）。
- * 原因：PPR 静态壳不含内容槽，首访靠 Suspense 流式段补（落地依赖 $RV/rAF），
- * 真机首访偶发不落地 → 首屏 skeleton、须刷新。提级后首访即完整 HTML。
- * Nav 登录态槽保留 Suspense（壳内流式，无碍）。
- *
- * URL 驱动：SearchClient「搜索」→ router.push(?q=&tab=) → 本槽重取（可分享/回退）。
+/**
+ * /search?q=&tab=post|user&page= — 搜索主题标题/正文与用户名（页码分页）。
+ * 顶层 await searchParams → 整页动态渲染（首访即完整 HTML，见 V4.1 教训）。
  */
-
-export const metadata = { title: "搜索 · 微博" };
-
-/* V4.1：整段动态（instant=false）——searchParams 顶层 await 不进 App Shell，
- * 首访直接服务端完整渲染（无 Suspense 流式槽 → 无「首访 skeleton 不落地」）。
- * 代价：壳不再预渲染（/search 首屏 TTFB 略增，接受）。 */
+export const metadata = { title: "搜索 · 论坛" };
 export const instant = false;
 
-/** q 归一（trim + 截断；同 action 侧规则——首屏与翻页一致）。 */
+type SearchTab = "post" | "user";
+
+function first(raw: string | string[] | undefined): string | undefined {
+  return Array.isArray(raw) ? raw[0] : raw;
+}
+
 function normalizeQ(raw: string | string[] | undefined): string {
-  const v = Array.isArray(raw) ? raw[0] : raw;
-  return (v ?? "").trim().slice(0, SEARCH_MAX_CHARS);
+  return (first(raw) ?? "").trim().slice(0, SEARCH_MAX_CHARS);
 }
 
-/** tab 归一（post | user；非法 → post）。 */
 function normalizeTab(raw: string | string[] | undefined): SearchTab {
-  const v = Array.isArray(raw) ? raw[0] : raw;
-  return v === "user" ? "user" : "post";
+  return first(raw) === "user" ? "user" : "post";
 }
 
+function parsePage(raw: string | string[] | undefined): number {
+  const n = Number(first(raw));
+  return Number.isInteger(n) && n > 0 ? n : 1;
+}
+
+function hrefOf(q: string, tab: SearchTab, page = 1): string {
+  const sp = new URLSearchParams();
+  if (q) sp.set("q", q);
+  sp.set("tab", tab);
+  if (page > 1) sp.set("page", String(page));
+  return `/search?${sp.toString()}`;
+}
 
 export default async function SearchPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string | string[]; tab?: string | string[] }>;
+  searchParams: Promise<{
+    q?: string | string[];
+    tab?: string | string[];
+    page?: string | string[];
+  }>;
 }) {
-  /* 顶层 await：searchParams 消费脱离 Suspense 槽 → 页面整体动态渲染（非 PPR），
-     首访即完整 HTML（避免流式段不落地 → skeleton 首屏）。 */
-  const { q: rawQ, tab: rawTab } = await searchParams;
-  const q = normalizeQ(rawQ);
-  const tab = normalizeTab(rawTab);
+  const sp = await searchParams;
+  const q = normalizeQ(sp.q);
+  const tab = normalizeTab(sp.tab);
+  const page = parsePage(sp.page);
   const viewerId = (await getSessionUserId()) ?? undefined;
 
-  const postsRes = q
-    ? await searchPosts(q, viewerId, { limit: FEED_PAGE_SIZE })
-    : { posts: [], nextCursor: null };
-  const usersRes = q
-    ? await searchUsers(q, { limit: FEED_PAGE_SIZE })
-    : { users: [], nextCursor: null };
-
-  const viewerRow = viewerId ? await getUserById(viewerId) : null;
+  const threadsRes =
+    q && tab === "post"
+      ? await searchThreads(q, viewerId, { page, limit: THREAD_PAGE_SIZE })
+      : null;
+  const usersRes =
+    q && tab === "user"
+      ? await searchUsers(q, { page, limit: THREAD_PAGE_SIZE })
+      : null;
 
   return (
     <>
-      <main className="mx-auto w-full max-w-3xl flex-1 px-3 pb-16 pt-6 md:px-6">
-        <div className="space-y-3">
-          {/* 标题区（同 /weibo；shell 不 await searchParams → 移入内容槽） */}
-          <div className="mb-4 flex items-end justify-between">
-            <h1 className="text-h3 font-semibold tracking-wide text-ink">
-              搜索
-              {q && (
-                <span className="ml-2 text-base font-normal text-ink-dim">
-                  「{q}」
-                </span>
-              )}
-            </h1>
-            <Link
-              href="/weibo"
-              className="text-[11px] uppercase tracking-[0.28em] text-gold-soft/70 transition-colors hover:text-gold-soft"
+      <main className="mx-auto w-full max-w-4xl flex-1 px-3 pb-16 pt-6 md:px-6">
+        <div className="mb-4 flex items-end justify-between gap-3">
+          <h1 className="text-h3 font-semibold tracking-wide text-ink">
+            搜索
+            {q && (
+              <span className="ml-2 text-base font-normal text-ink-dim">
+                「{q}」
+              </span>
+            )}
+          </h1>
+          <Link
+            href="/forum"
+            className="text-[11px] uppercase tracking-[0.28em] text-gold-soft/70 transition-colors hover:text-gold-soft"
+          >
+            ← 论坛
+          </Link>
+        </div>
+
+        <div className="space-y-4">
+          {/* GET 表单：URL 驱动，可分享/回退 */}
+          <form action="/search" method="get" role="search" className="flex gap-2">
+            <input type="hidden" name="tab" value={tab} />
+            <label htmlFor="search-input" className="sr-only">
+              搜索主题或用户
+            </label>
+            <span className="relative min-w-0 flex-1">
+              <Icon
+                name="search"
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-faint"
+              />
+              <input
+                id="search-input"
+                name="q"
+                type="search"
+                defaultValue={q}
+                placeholder="搜索主题标题、正文或用户名…"
+                maxLength={SEARCH_MAX_CHARS}
+                autoComplete="off"
+                className="w-full rounded-full border border-line bg-surface/70 py-2 pl-10 pr-4 text-sm text-ink placeholder:text-ink-faint transition-colors focus:border-gold/50 focus:outline-none focus:ring-1 focus:ring-gold/40"
+              />
+            </span>
+            <button
+              type="submit"
+              className="shrink-0 rounded-full bg-gold px-5 py-2 text-xs font-semibold text-on-gold transition-colors hover:bg-gold-soft"
             >
-              ← 微博
-            </Link>
+              搜索
+            </button>
+          </form>
+
+          {/* Tab（主题 | 用户） */}
+          <div
+            role="tablist"
+            aria-label="搜索范围"
+            className="flex gap-1 border-b border-line"
+          >
+            {(
+              [
+                { t: "post" as const, label: "主题" },
+                { t: "user" as const, label: "用户" },
+              ] as const
+            ).map(({ t, label }) => (
+              <Link
+                key={t}
+                role="tab"
+                aria-selected={tab === t}
+                href={hrefOf(q, t)}
+                className={`-mb-px rounded-t-lg border-b-2 px-4 py-2 text-sm transition-colors ${
+                  tab === t
+                    ? "border-gold-soft font-medium text-gold-soft"
+                    : "border-transparent text-ink-dim hover:text-ink"
+                }`}
+              >
+                {label}
+              </Link>
+            ))}
           </div>
 
-          <SearchClient
-            key={`${q}|${tab}`} /* push 后 props 变 → key 变 → 重挂载重置 state（initialPosts/nextCursor 重新初始化） */
-            q={q}
-            initialTab={tab}
-            initialPosts={postsRes.posts}
-            initialNextCursor={postsRes.nextCursor}
-            initialUsers={usersRes.users}
-            initialUsersNextCursor={usersRes.nextCursor}
-            viewerId={viewerId ?? null}
-            viewerUsername={viewerRow?.username ?? null}
-          />
+          {!q ? (
+            <EmptyCard
+              title="搜索主题与用户"
+              body="输入关键词（≤50 字），按回车或点「搜索」。"
+            />
+          ) : tab === "post" ? (
+            threadsRes && threadsRes.threads.length > 0 ? (
+              <>
+                <ThreadList threads={threadsRes.threads} />
+                <Pagination
+                  page={threadsRes.page}
+                  pageCount={threadsRes.pageCount}
+                  basePath="/search"
+                  query={{ q, tab }}
+                />
+              </>
+            ) : (
+              <EmptyCard title="没有找到相关主题" body="换个关键词试试。" />
+            )
+          ) : usersRes && usersRes.users.length > 0 ? (
+            <>
+              <ul className="space-y-2.5">
+                {usersRes.users.map((u) => (
+                  <li key={u.userId}>
+                    <Link
+                      href={`/u/${u.vblogId}`}
+                      className="flex items-center gap-2.5 rounded-xl border border-line bg-surface/70 px-4 py-3 transition-colors hover:border-gold/30"
+                    >
+                      <Avatar avatar={u.avatar} username={u.username} />
+                      <span className="flex min-w-0 flex-col">
+                        <span className="truncate text-sm font-medium text-ink">
+                          {u.username}
+                        </span>
+                        <span className="truncate text-xs text-ink-dim">
+                          {u.bio ?? ""}
+                        </span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              <Pagination
+                page={usersRes.page}
+                pageCount={usersRes.pageCount}
+                basePath="/search"
+                query={{ q, tab }}
+              />
+            </>
+          ) : (
+            <EmptyCard title="没有找到相关用户" body="用户名支持部分匹配。" />
+          )}
         </div>
       </main>
       <Footer />
     </>
+  );
+}
+
+function EmptyCard({ title, body }: { title: string; body: string }) {
+  return (
+    <div className="rounded-xl border border-line bg-surface/70 px-4 py-10 text-center">
+      <p className="text-sm text-ink-dim">{title}</p>
+      <p className="mt-1.5 text-xs text-ink-faint">{body}</p>
+    </div>
   );
 }

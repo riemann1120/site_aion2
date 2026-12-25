@@ -305,7 +305,13 @@ export const vblogPost = mysqlTable(
     /** 作者 → user_info.id（级联删除，S10） */
     userId: int("user_id", { unsigned: true }).notNull(),
 
-    /** 正文（≤200，POST_MAX_CHARS；前端按上限截断/计数） */
+    /** 标题（论坛主题必填，应用层 2–80 字；旧帖迁移回填正文前 60 字） */
+    title: varchar("title", { length: 120 }).notNull(),
+
+    /** 分类（6 个固定枚举：general/guide/qa/team/trade/chat；见 constants.CATEGORIES） */
+    category: varchar("category", { length: 24 }).default("general").notNull(),
+
+    /** 正文（≤2000，POST_MAX_CHARS；前端按上限截断/计数） */
     content: text("content").notNull(),
 
     /** 可见性（Q3：public/private；MVP 全 public，列先备） */
@@ -323,6 +329,20 @@ export const vblogPost = mysqlTable(
 
     /** 配图数（0–4，测试期上限；快速判断有无图，避免 join） */
     imageCount: tinyint("image_count", { unsigned: true }).default(0).notNull(),
+
+    /** 最后回复时间（列表排序用；发帖时 = created_at，评论时更新） */
+    lastReplyAt: datetime("last_reply_at", { fsp: 3 })
+      .default(sql`CURRENT_TIMESTAMP(3)`)
+      .notNull(),
+
+    /** 最后回复人 → user_info.id（NULL = 暂无回复；用户删除 → SET NULL） */
+    lastReplyUserId: int("last_reply_user_id", { unsigned: true }),
+
+    /** 置顶（管理员用；列表置顶优先） */
+    isPinned: tinyint("is_pinned", { unsigned: true }).default(0).notNull(),
+
+    /** 锁定（预留：锁定后不可回复；本期只存列） */
+    isLocked: tinyint("is_locked", { unsigned: true }).default(0).notNull(),
 
     /** 软删时间（NULL = 未删；S3 列表过滤 deleted_at IS NULL；F11） */
     deletedAt: datetime("deleted_at", { fsp: 3 }),
@@ -344,12 +364,24 @@ export const vblogPost = mysqlTable(
     index("idx_post_created").on(t.createdAt),
     /** 转发列表（转发某原博的转发行） */
     index("idx_post_repost_of").on(t.repostOfId),
+    /** 论坛列表排序（置顶 + 最后回复） */
+    index("idx_post_list").on(t.isPinned, t.lastReplyAt),
+    /** 论坛分类筛选 + 排序 */
+    index("idx_post_category").on(t.category, t.lastReplyAt),
+    /** 最后回复人 */
+    index("idx_post_last_reply_user").on(t.lastReplyUserId),
     /** 外键：作者 */
     foreignKey({
       name: "fk_post_user",
       columns: [t.userId],
       foreignColumns: [userInfo.id],
     }).onDelete("cascade"),
+    /** 外键：最后回复人（用户删除 → SET NULL） */
+    foreignKey({
+      name: "fk_post_last_reply_user",
+      columns: [t.lastReplyUserId],
+      foreignColumns: [userInfo.id],
+    }).onDelete("set null"),
     /** 外键：转发目标（自引用，D7） */
     foreignKey({
       name: "fk_post_repost_of",
@@ -416,6 +448,9 @@ export const vblogComment = mysqlTable(
     /** 主博 → vblog_post.id（级联删除，S10） */
     postId: int("post_id", { unsigned: true }).notNull(),
 
+    /** 楼层号（1 起；同帖内唯一；事务内按 comment_count+1 分配） */
+    floor: int("floor", { unsigned: true }).notNull(),
+
     /** 评论者 → user_info.id（级联删除，S10） */
     userId: int("user_id", { unsigned: true }).notNull(),
 
@@ -439,6 +474,8 @@ export const vblogComment = mysqlTable(
   (t) => [
     /** 某主博的评论（feed 详情页） */
     index("idx_comment_post_created").on(t.postId, t.createdAt),
+    /** 楼层号同帖唯一 */
+    unique("uk_comment_post_floor").on(t.postId, t.floor),
     /** 某用户的评论史 */
     index("idx_comment_user").on(t.userId, t.createdAt),
     /** 外键：主博 */

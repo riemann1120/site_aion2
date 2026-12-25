@@ -161,10 +161,10 @@ export function Nav() {
               </div>
             </div>
             <Link
-              href="/weibo"
+              href="/forum"
               className={`relative rounded-sm text-sm text-ink-dim transition-colors after:absolute after:-bottom-1 after:left-0 after:h-px after:w-full after:origin-left after:scale-x-0 after:bg-gold-soft/80 after:transition-transform after:duration-300 after:ease-out-expo hover:text-ink hover:after:scale-x-100 motion-reduce:after:transition-none ${linkFocus}`}
             >
-              微博
+              论坛
             </Link>
           </nav>
 
@@ -300,11 +300,11 @@ export function Nav() {
               </div>
             )}
             <Link
-              href="/weibo"
+              href="/forum"
               onClick={() => setOpen(false)}
               className={`rounded-lg px-3 py-2 text-sm text-ink-dim hover:bg-surface hover:text-ink ${linkFocus}`}
             >
-              微博
+              论坛
             </Link>
             {user ? (
               <>
@@ -468,9 +468,9 @@ function UserMenu({
             onClick={async () => {
               await logoutAction();
               setOpen(false);
-              /* 退出 → 回退微博主页（个人页/列表页残留登录态内容 → 回 feed；
+              /* 退出 → 回退论坛列表页（个人页/列表页残留登录态内容 → 回列表；
                  refresh 同步 Nav 未登录态） */
-              router.push("/weibo");
+              router.push("/forum");
               router.refresh();
             }}
             className={`w-full rounded-lg px-2 py-1.5 text-left text-xs text-ink-dim transition-colors hover:bg-surface hover:text-ember ${btnFocus}`}

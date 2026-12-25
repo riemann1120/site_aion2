@@ -5,7 +5,7 @@ import type { SessionUser } from "@/lib/db/schema";
 import { AccountClient } from "./AccountClient";
 
 /**
- * /account 直达 fallback：弹出层常开，关闭 → 回微博。
+ * /account 直达 fallback：弹出层常开，关闭 → 回论坛。
  * （Nav 用户菜单直接挂 AccountClient；本页仅为深链兜底。）
  */
 export function AccountPageClient({ user }: { user: SessionUser }) {
@@ -14,7 +14,7 @@ export function AccountPageClient({ user }: { user: SessionUser }) {
     <AccountClient
       user={user}
       open
-      onClose={() => router.push("/weibo")}
+      onClose={() => router.push("/forum")}
     />
   );
 }

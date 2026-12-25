@@ -15,6 +15,13 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true, // 静态导出（output: 'export'）不兼容，需关闭
   partialPrefetching: true,
+  // 旧微博路由 308 重定向到论坛（保留历史链接）
+  async redirects() {
+    return [
+      { source: "/weibo", destination: "/forum", permanent: true },
+      { source: "/weibo/:id", destination: "/forum/:id", permanent: true },
+    ];
+  },
   // Server Actions CSRF：反向代理（x-forwarded-host = 上游视角 127.0.0.1:3000）
   // 与浏览器 origin（公网域名）不等 → abort。信任公网域名（host 形态，无 scheme）。
   // 根修可选：代理转发公网 host 进 x-forwarded-host（nginx: proxy_set_header X-Forwarded-Host $host）。

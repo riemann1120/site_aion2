@@ -1,5 +1,5 @@
 /**
- * 微博系统共享类型（vblog_system.md §四/§五）。
+ * 论坛（原微博）共享类型。
  *
  * "use server" 文件（dal.ts）只能导出 async 函数（TS71011），类型一律住这里；
  * 组件 / actions / dal 三方共用。
@@ -7,7 +7,7 @@
 
 import type { PostVisibility } from "@/lib/db/schema";
 
-/* ── FeedPost（PostCard / 详情页载荷） ─────────────────────── */
+/* ── 主题 / 帖子载荷 ──────────────────────────────────────── */
 
 export interface FeedPostImage {
   url: string;
@@ -33,20 +33,25 @@ export interface FeedPostCounts {
   like: number;
 }
 
-/** PostCard 全量载荷（RSC props；组件不触碰 DAL 内部类型） */
+/** 主题详情载荷（/forum/[id] 主楼；RSC props） */
 export interface FeedPost {
   id: number;
+  title: string;
+  category: string;
   content: string;
   visibility: PostVisibility;
   createdAt: Date;
   createdAtLabel: string;
   userId: number;
   username: string;
+  /** vblog 路由标识：作者链接 /u/<vblogId> */
+  vblogId: string;
   avatar: string | null;
-  /* ── 转发（D7：repost_of_id 自引用；原博卡片随 V2） ── */
   repostOfId: number | null;
+  isPinned: boolean;
+  isLocked: boolean;
   counts: FeedPostCounts;
-  /* ── viewer 互动状态（S8：hydrate 时算） ── */
+  /* ── viewer 互动状态 ── */
   likedByMe: boolean;
   repostedByMe: boolean;
   commentedByMe: boolean;
@@ -54,23 +59,72 @@ export interface FeedPost {
   images: FeedPostImage[];
   topics: FeedPostTopic[];
   mentions: FeedPostMention[];
-  /** V2：转发原博（hydrate；仅 repostOfId ≠ null 时非空） */
+  /** 转发原帖（仅 repostOfId ≠ null 时非空；一层） */
   repost?: FeedPost | null;
-  /** V2.5：最新 N 条评论预览（hydrate 时算；feed 卡片内联展示；无评论 = 空数组） */
-  latestComments?: FeedComment[];
 }
 
-/* ── FeedComment（CommentList / feed 预览载荷） ─────────────── */
-
+/** 楼层（原评论；floor = 楼层号，1 起） */
 export interface FeedComment {
   id: number;
   postId: number;
+  floor: number;
   content: string;
   createdAt: Date;
   createdAtLabel: string;
   userId: number;
   username: string;
+  /** vblog 路由标识：作者链接 /u/<vblogId> */
+  vblogId: string;
   avatar: string | null;
+}
+
+/* ── 列表页载荷（ThreadRow） ──────────────────────────────── */
+
+export interface ThreadAuthor {
+  userId: number;
+  username: string;
+  vblogId: string;
+  avatar: string | null;
+}
+
+/** 主题列表行（/forum、/topic、/search、个人主页共用） */
+export interface ThreadSummary {
+  id: number;
+  title: string;
+  category: string;
+  tags: FeedPostTopic[];
+  author: ThreadAuthor;
+  counts: {
+    comment: number;
+    like: number;
+    repost: number;
+  };
+  imageCount: number;
+  isPinned: boolean;
+  isLocked: boolean;
+  visibility: PostVisibility;
+  /** 非空 = 这是转发主题（列表带「转」标） */
+  repostOfId: number | null;
+  createdAt: Date;
+  createdAtLabel: string;
+  lastReplyAt: Date;
+  lastReplyAtLabel: string;
+  lastReplyUserId: number | null;
+  lastReplyUsername: string | null;
+}
+
+export interface ThreadListResult {
+  threads: ThreadSummary[];
+  total: number;
+  page: number;
+  pageCount: number;
+}
+
+export interface FloorsResult {
+  comments: FeedComment[];
+  total: number;
+  page: number;
+  pageCount: number;
 }
 
 /* ── DAL 内部行类型（hydrate 用） ──────────────────────────── */
@@ -78,6 +132,8 @@ export interface FeedComment {
 export interface PostRow {
   id: number;
   userId: number;
+  title: string;
+  category: string;
   content: string;
   /** schema 列 = varchar(16)（string）；hydrate 时收窄为 PostVisibility */
   visibility: string;
@@ -86,6 +142,10 @@ export interface PostRow {
   commentCount: number;
   likeCount: number;
   imageCount: number;
+  isPinned: number;
+  isLocked: number;
+  lastReplyAt: Date;
+  lastReplyUserId: number | null;
   createdAt: Date;
   updatedAt: Date;
   deletedAt: Date | null;
@@ -94,6 +154,7 @@ export interface PostRow {
 export interface AuthorRow {
   id: number;
   username: string;
+  vblogId: string;
   avatar: string | null;
 }
 
@@ -107,7 +168,7 @@ export interface UserProfile {
   postCount: number;
 }
 
-/* ── V3：个人主页 / 关注列表载荷 ──────────────────────────── */
+/* ── 个人主页 / 关注列表载荷 ──────────────────────────────── */
 
 export interface FollowUserItem {
   userId: number;
@@ -137,27 +198,15 @@ export interface FollowListResult {
   nextCursor: number | null;
 }
 
-/* ── DAL 结果形状 ──────────────────────────────────────────── */
-
-export interface FeedResult {
-  posts: FeedPost[];
-  nextCursor: number | null;
-}
-
-export interface CommentsResult {
-  comments: FeedComment[];
-  nextCursor: number | null;
-}
-
-export interface RepostsResult {
-  posts: FeedPost[];
-  nextCursor: number | null;
-}
+/* ── 写路径入参 / 结果 ─────────────────────────────────────── */
 
 export interface CreatePostInput {
   userId: number;
+  title: string;
+  category: string;
   content: string;
-  visibility: PostVisibility;
+  /** 显式标签（裸词，不含 #；0–3 个） */
+  tags?: string[] | null;
   /** put 后的 URL（actions/weibo.ts 先 upload.put 再调本 DAL） */
   images?: string[] | null;
   /** 与 images 对齐的缩略图 URL（缺省 = 原图 url） */
@@ -165,7 +214,7 @@ export interface CreatePostInput {
 }
 
 export type CreatePostResult =
-  | { ok: true; id: number; post?: FeedPost }
+  | { ok: true; id: number }
   | { ok: false; message: string };
 
 export interface CreateCommentInput {
@@ -175,7 +224,7 @@ export interface CreateCommentInput {
 }
 
 export type CreateCommentResult =
-  | { ok: true; id: number }
+  | { ok: true; id: number; floor: number }
   | { ok: false; message: string };
 
 export interface ToggleLikeResult {
@@ -184,7 +233,7 @@ export interface ToggleLikeResult {
   likeCount: number;
 }
 
-/** V3：关注/取关（toggle）；following = toggle 后状态（true = 已关注） */
+/** 关注/取关（toggle）；following = toggle 后状态（true = 已关注） */
 export interface ToggleFollowResult {
   ok: boolean;
   following: boolean;
@@ -192,26 +241,23 @@ export interface ToggleFollowResult {
 }
 
 export interface CreateRepostInput {
-  postId: number; // 原博 id（repostOfId）
+  postId: number; // 原主题 id（repostOfId）
   userId: number;
-  content: string; // 转评语（必填；≤200，POST_MAX_CHARS）
+  content: string; // 转评语（必填；≤REPOST_MAX_CHARS）
 }
 
 export type CreateRepostResult =
-  | { ok: true; id: number; post?: FeedPost }
+  | { ok: true; id: number }
   | { ok: false; message: string };
 
-/* ── V4：软删（F11/D13） ───────────────────────────────────── */
-
-/** deletePostAction 结果：ok = 调用成功；deleted = 是否真删（重复删 → false）；
- *  error：auth（未登录）/ not-author（非作者，按钮本不显示，兜底）/ not-found。 */
+/** 软删（作者本人） */
 export interface DeletePostResult {
   ok: boolean;
   deleted: boolean;
   error?: string;
 }
 
-/* ── V4：搜索（§6.6；MVP LIKE） ────────────────────────────── */
+/* ── 搜索（/search?q=） ───────────────────────────────────── */
 
 /** 搜索用户行（username LIKE；/search?tab=user） */
 export interface SearchUserItem {
@@ -223,8 +269,9 @@ export interface SearchUserItem {
   bio: string | null;
 }
 
-/** searchUsers 结果（游标 = user_info.id，id DESC） */
 export interface SearchUsersResult {
   users: SearchUserItem[];
-  nextCursor: number | null;
+  total: number;
+  page: number;
+  pageCount: number;
 }

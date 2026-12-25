@@ -29,6 +29,13 @@
       "when": 1797200000000,
       "tag": "0003_u6_user_info",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1797400000000,
+      "tag": "0004_forum",
+      "breakpoints": true
     }
   ]
 }

@@ -13,6 +13,8 @@
     "migrate:weibo": "node --env-file=.env.local --import tsx scripts/deploy/2026-12-10/migrate.ts",
     "migrate:0002": "node --env-file=.env.local --import tsx scripts/migrate-0002-vblog-id.ts",
     "migrate:0003": "node --env-file=.env.local --import tsx scripts/migrate-0003-u6.ts",
+    "migrate:forum": "node --env-file=.env.local --import tsx scripts/deploy/2026-12-25/migrate.ts",
+    "backfill:forum": "node --env-file=.env.local --import tsx scripts/deploy/2026-12-25/backfill.ts",
     "backfill:thumbs": "node --env-file=.env.local --import tsx scripts/backfill-thumbs.ts",
     "backfill:avatars": "node --env-file=.env.local --import tsx scripts/backfill-avatars.ts"
   },

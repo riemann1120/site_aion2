@@ -1,97 +1,67 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getUserById } from "@/lib/auth/dal";
 import { getSessionUserId } from "@/lib/auth/session";
-import { extraAvatar, type UserInfoExtra } from "@/lib/auth/extra";
-import { resolveAvatar } from "@/lib/avatar";
-import { getTopicBySlug, getTopicPosts } from "@/lib/weibo/dal";
-import { FEED_PAGE_SIZE } from "@/lib/weibo/constants";
+import { getThreads, getTopicBySlug } from "@/lib/weibo/dal";
+import { THREAD_PAGE_SIZE } from "@/lib/weibo/constants";
 import { Footer } from "@/components/Footer";
-import { FeedList, FeedSkeleton } from "@/components/weibo/FeedList";
-
-/* ── V3：话题页（/topic/<slug>） ─────────────────────────────
- *
- * slug = encodeURIComponent(name)（uk_topic_slug；PostBody 话题链接 → /topic/<slug>）；
- * getTopicBySlug(slug) → 话题头（name/postCount；无 → notFound）；
- * getTopicPosts(topicId, viewerId) → public OR own-private（S2）+ 软删过滤（S3）；
- * 游标 id < cursor（id DESC，Q2）；「加载更多」= loadMoreTopicPostsAction（client）。
- *
- * App Shell（R4/D19，同 /weibo）：壳静态；Nav / 内容槽各走 Suspense 流式。
- */
-
-export const metadata = { title: "话题 · 微博" };
-
-function parseCursor(raw: string | string[] | undefined): number | undefined {
-  const v = Array.isArray(raw) ? raw[0] : raw;
-  const n = Number(v);
-  return Number.isInteger(n) && n > 0 ? n : undefined;
-}
-
+import { ThreadList } from "@/components/weibo/ThreadList";
+import { Pagination } from "@/components/weibo/Pagination";
 
 /**
- * 内容槽：params/searchParams 在此消费（Suspense 内 → 壳可预渲染；同 /weibo/[id]）；
- * slug → topic 头 + feed；viewerId（D24 RSC 取）。
+ * /topic/<slug> — 标签主题列表（复用 vblog_topic / vblog_post_topic，页码分页）。
+ * slug = encodeURIComponent(name)；App Shell 壳静态，内容槽在 Suspense 内读参数。
  */
+export const metadata = { title: "标签 · 论坛" };
+
+function parsePage(raw: string | string[] | undefined): number {
+  const v = Array.isArray(raw) ? raw[0] : raw;
+  const n = Number(v);
+  return Number.isInteger(n) && n > 0 ? n : 1;
+}
+
 async function ContentSlot({
   params,
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ cursor?: string | string[] }>;
+  searchParams: Promise<{ page?: string | string[] }>;
 }) {
   const { slug } = await params;
-  const { cursor: rawCursor } = await searchParams;
-  const cursor = parseCursor(rawCursor);
+  const { page: rawPage } = await searchParams;
+  const page = parsePage(rawPage);
   const viewerId = (await getSessionUserId()) ?? undefined;
 
   const topic = await getTopicBySlug(slug);
   if (!topic) notFound();
 
-  const feed = await getTopicPosts(topic.id, viewerId, {
-    cursor,
-    limit: FEED_PAGE_SIZE,
+  const { threads, pageCount } = await getThreads({
+    tagId: topic.id,
+    viewerId,
+    page,
+    limit: THREAD_PAGE_SIZE,
   });
-  const viewerRow = viewerId ? await getUserById(viewerId) : null;
-  const viewerAvatar = viewerRow
-    ? await resolveAvatar(
-        viewerRow.id,
-        extraAvatar(viewerRow.extra as UserInfoExtra | null | undefined),
-      )
-    : null;
 
   return (
     <div className="space-y-3">
-      {/* 标题区（同 /weibo；shell 不 await params → 移入内容槽）；
-          标题 = topic.name（已含两侧 #；slug = encodeURIComponent(name) 不再包 #） */}
       <div className="mb-4 flex items-end justify-between">
         <h1 className="text-h3 font-semibold tracking-wide text-ink">
           {topic.name}
         </h1>
         <Link
-          href="/weibo"
+          href="/forum"
           className="text-[11px] uppercase tracking-[0.28em] text-gold-soft/70 transition-colors hover:text-gold-soft"
         >
-          ← 微博
+          ← 论坛
         </Link>
       </div>
 
-      <FeedList
-        initialPosts={feed.posts}
-        initialNextCursor={feed.nextCursor}
-        viewerId={viewerId ?? null}
-        viewerUsername={viewerRow?.username ?? null}
-        viewerAvatar={viewerAvatar}
-        loadMoreTopicId={topic.id}
+      <ThreadList threads={threads} />
+      <Pagination
+        page={page}
+        pageCount={pageCount}
+        basePath={`/topic/${slug}`}
       />
-
-      {feed.posts.length === 0 && (
-        <div className="rounded-2xl border border-line bg-surface/70 px-4 py-8 text-center md:px-5">
-          <p className="text-sm text-ink-dim">
-            {topic.name} 还没有微博。
-          </p>
-        </div>
-      )}
     </div>
   );
 }
@@ -101,12 +71,12 @@ export default async function TopicPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ cursor?: string | string[] }>;
+  searchParams: Promise<{ page?: string | string[] }>;
 }) {
   return (
     <>
-      <main className="mx-auto w-full max-w-3xl flex-1 px-3 pb-16 pt-6 md:px-6">
-        <Suspense fallback={<FeedSkeleton />}>
+      <main className="mx-auto w-full max-w-5xl flex-1 px-3 pb-16 pt-6 md:px-6">
+        <Suspense fallback={<div className="h-40" aria-hidden />}>
           <ContentSlot params={params} searchParams={searchParams} />
         </Suspense>
       </main>

@@ -13,7 +13,12 @@
  *     词内不含 #；长度不满足则视为普通文本（不提取）。
  */
 
-import { TOPIC_LEN_MAX, TOPIC_LEN_MIN } from "./constants";
+import {
+  TAG_MAX_CHARS,
+  TAG_MIN_CHARS,
+  TOPIC_LEN_MAX,
+  TOPIC_LEN_MIN,
+} from "./constants";
 
 /** USERNAME_RE（与 definitions.ts 对齐）：中文/字母/数字/_/- */
 const USERNAME_CHARS = "[\\p{L}\\p{N}_-]+";
@@ -65,4 +70,26 @@ export function topicName(word: string): string {
 /** 话题 slug（Q4：encodeURIComponent(name)） */
 export function topicSlug(word: string): string {
   return encodeURIComponent(topicName(word));
+}
+
+/**
+ * 显式标签归一（发帖表单的标签输入）：
+ * 去掉首尾空白与两侧 #；长度 2–16；不含空白与 #；不合法返回 null。
+ */
+export function normalizeTagWord(raw: string): string | null {
+  const word = raw.trim().replace(/^#+/, "").replace(/#+$/, "").trim();
+  if (word.length < TAG_MIN_CHARS || word.length > TAG_MAX_CHARS) return null;
+  if (/[#\s]/.test(word)) return null;
+  return word;
+}
+
+/** 标签输入串（空格 / 逗号 / 顿号分隔）→ 归一后的裸词数组（去重保序；最多 max 个） */
+export function parseTagInput(raw: string, max: number): string[] {
+  const out: string[] = [];
+  for (const piece of raw.split(/[\s,，、]+/)) {
+    const w = normalizeTagWord(piece);
+    if (w && !out.includes(w)) out.push(w);
+    if (out.length >= max) break;
+  }
+  return out;
 }

@@ -1,82 +1,60 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getUserById } from "@/lib/auth/dal";
 import { getSessionUserId } from "@/lib/auth/session";
-import { extraAvatar, type UserInfoExtra } from "@/lib/auth/extra";
-import { resolveAvatar } from "@/lib/avatar";
-import { getUserProfile, getUserPosts } from "@/lib/weibo/dal";
-import { FEED_PAGE_SIZE } from "@/lib/weibo/constants";
+import { getThreads, getUserProfile } from "@/lib/weibo/dal";
+import { THREAD_PAGE_SIZE } from "@/lib/weibo/constants";
 import { Footer } from "@/components/Footer";
 import { UserProfileCard } from "@/components/weibo/UserProfileCard";
-import { FeedList, FeedSkeleton } from "@/components/weibo/FeedList";
-
-/* ── V3：个人主页（/u/<vblogId>） ────────────────────────────
- *
- * D24（vblog_id）：路由标识 = vblog_id（不透明串）；显示名仍 username。
- * D24：登录态在 RSC 取（getSessionUserId → viewer）；
- * getUserProfile(vblogId, viewerId) → user + stats + isFollowing；
- * getUserPosts(targetUserId, viewerId) → public OR own-private（S2）；
- * 关注按钮 = UserProfileCard → FollowButton（client，toggleFollowAction）；
- * follow/follower 计数 → /u/<vblogId>/follow、/u/<vblogId>/follower（链接，
- * 列表页 = 登录守卫，action 层复验）。
- *
- * App Shell（R4/D19，同 /weibo）：壳静态；Nav / 内容槽各走 Suspense 流式。
- */
-
-export const metadata = { title: "个人主页 · 微博" };
-
-function parseCursor(raw: string | string[] | undefined): number | undefined {
-  const v = Array.isArray(raw) ? raw[0] : raw;
-  const n = Number(v);
-  return Number.isInteger(n) && n > 0 ? n : undefined;
-}
-
+import { ThreadList } from "@/components/weibo/ThreadList";
+import { Pagination } from "@/components/weibo/Pagination";
 
 /**
- * 内容槽（V3）：params + searchParams 消费 → profile + feed；
- * viewerUsername（FeedList 乐观评论展示）。
+ * /u/<vblogId> — 个人主页（用户卡片 + 他的主题列表，页码分页）。
+ * 路由标识 = vblog_id（不透明串）；显示名仍 username。
  */
+export const metadata = { title: "个人主页 · 论坛" };
+
+function parsePage(raw: string | string[] | undefined): number {
+  const v = Array.isArray(raw) ? raw[0] : raw;
+  const n = Number(v);
+  return Number.isInteger(n) && n > 0 ? n : 1;
+}
+
 async function ContentSlot({
   params,
   searchParams,
 }: {
   params: Promise<{ vblogId: string }>;
-  searchParams: Promise<{ cursor?: string | string[] }>;
+  searchParams: Promise<{ page?: string | string[] }>;
 }) {
   const { vblogId } = await params;
-  const { cursor: rawCursor } = await searchParams;
-  const cursor = parseCursor(rawCursor);
+  const { page: rawPage } = await searchParams;
+  const page = parsePage(rawPage);
   const viewerId = (await getSessionUserId()) ?? undefined;
 
   const profile = await getUserProfile(vblogId, viewerId);
   if (!profile) notFound();
 
-  const feed = await getUserPosts(profile.user.id, viewerId, {
-    cursor,
-    limit: FEED_PAGE_SIZE,
+  const { threads, pageCount } = await getThreads({
+    userId: profile.user.id,
+    viewerId,
+    page,
+    limit: THREAD_PAGE_SIZE,
   });
   const isSelf = viewerId !== undefined && viewerId === profile.user.id;
-  const viewerRow = viewerId ? await getUserById(viewerId) : null;
-  const viewerAvatar = viewerRow
-    ? await resolveAvatar(
-        viewerRow.id,
-        extraAvatar(viewerRow.extra as UserInfoExtra | null | undefined),
-      )
-    : null;
 
   return (
     <div className="space-y-3">
-      {/* 标题区（同 /weibo；shell 不 await params → 移入内容槽） */}
       <div className="mb-4 flex items-end justify-between">
         <h1 className="text-h3 font-semibold tracking-wide text-ink">
           {profile.user.username}
         </h1>
         <Link
-          href="/weibo"
+          href="/forum"
           className="text-[11px] uppercase tracking-[0.28em] text-gold-soft/70 transition-colors hover:text-gold-soft"
         >
-          ← 微博
+          ← 论坛
         </Link>
       </div>
 
@@ -86,48 +64,12 @@ async function ContentSlot({
         isSelf={isSelf}
       />
 
-      <FeedList
-        initialPosts={feed.posts}
-        initialNextCursor={feed.nextCursor}
-        viewerId={viewerId ?? null}
-        viewerUsername={viewerRow?.username ?? null}
-        viewerAvatar={viewerAvatar}
-        loadMoreUserId={profile.user.id}
+      <ThreadList threads={threads} />
+      <Pagination
+        page={page}
+        pageCount={pageCount}
+        basePath={`/u/${vblogId}`}
       />
-
-      {feed.posts.length === 0 && (
-        <EmptyState isSignedIn={viewerId !== undefined} isSelf={isSelf} />
-      )}
-    </div>
-  );
-}
-
-/** 空态（个人主页无微博） */
-function EmptyState({
-  isSignedIn,
-  isSelf,
-}: {
-  isSignedIn: boolean;
-  isSelf: boolean;
-}) {
-  if (isSelf) {
-    return (
-      <div className="rounded-2xl border border-line bg-surface/70 px-4 py-8 text-center md:px-5">
-        <p className="text-sm text-ink-dim">还没有发过微博。</p>
-        <Link
-          href="/weibo"
-          className="mt-2 inline-block text-xs text-gold-soft underline decoration-gold/40 underline-offset-2 hover:text-gold"
-        >
-          去发第一条 →
-        </Link>
-      </div>
-    );
-  }
-  return (
-    <div className="rounded-2xl border border-line bg-surface/70 px-4 py-8 text-center md:px-5">
-      <p className="text-sm text-ink-dim">
-        {isSignedIn ? "这个用户还没有发布微博。" : "这个用户还没有发布微博。"}
-      </p>
     </div>
   );
 }
@@ -137,12 +79,12 @@ export default async function ProfilePage({
   searchParams,
 }: {
   params: Promise<{ vblogId: string }>;
-  searchParams: Promise<{ cursor?: string | string[] }>;
+  searchParams: Promise<{ page?: string | string[] }>;
 }) {
   return (
     <>
-      <main className="mx-auto w-full max-w-3xl flex-1 px-3 pb-16 pt-6 md:px-6">
-        <Suspense fallback={<FeedSkeleton />}>
+      <main className="mx-auto w-full max-w-5xl flex-1 px-3 pb-16 pt-6 md:px-6">
+        <Suspense fallback={<div className="h-48" aria-hidden />}>
           <ContentSlot params={params} searchParams={searchParams} />
         </Suspense>
       </main>

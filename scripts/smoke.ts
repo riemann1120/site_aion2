@@ -12,11 +12,11 @@
  *   S4 登录路径  — 查凭据 → 验密码 → status 门 → 会话摘要
  *   S5 OTP mock  — 邮箱/手机 发+验 / 错码拒 / TTL
  *   S6 登录登出日志（U2f） — recordLoginSuccess/recordLogout 回读 + UTC+8 漂移 + 级联
- *   S7 微博系统 V0（vblog_system.md §八） — getFeed/getPost：软删过滤、Q2 游标、S2 可见性、likedByMe、FK 级联
- *   S8 微博 V1（vblog_system.md §八） — createPost：@提及/#话题解析落库、topic post_count、超限拒、FK 级联
- *   S9 微博 V2（vblog_system.md §八） — toggleLike/createComment/createRepost：计数 ±1、toggle 回读、转发行自引用、错误路径
- *   S10 微博 V3（vblog_system.md §八） — toggleFollow/getUserProfile/getUserPosts/getFollowList/getFollowerList/getTopicBySlug/getTopicPosts
- *   S11 微博 V4（vblog_system.md §八） — deletePost（软删/幂等/计数保留/not-author）+ searchPosts/searchUsers（LIKE/S2/S3/Q2 游标）
+ *   S7 论坛 V0 — getThreads/getPost：软删过滤、分页、S2 可见性、likedByMe、FK 级联
+ *   S8 论坛 V1 — createPost：标题/分类/标签 + @提及/#话题解析落库、topic post_count、超限拒、FK 级联
+ *   S9 论坛 V2 — toggleLike/createComment/createRepost：计数 ±1、楼层号、toggle 回读、转发行自引用、错误路径
+ *   S10 论坛 V3 — toggleFollow/getUserProfile/getThreads/getFollowList/getFollowerList/getTopicBySlug
+ *   S11 论坛 V4 — deletePost（软删/幂等/计数保留/not-author）+ searchThreads/searchUsers（LIKE/S2/S3/分页）
  *   S12 用户中心 U6 — extra.avatar / OTP reset / 重设密码 / 用户名校验 / 安全邮箱（actions 走 cookies()，Node 无请求 scope → 测同语义底层路径）
  *   S13 安全底线 — 限流桶（INCR+窗口）、封禁读侧失效、D10 private=仅自己（关注者也不可见）、写路径事务、缩略图生成
  *   清理         — 删所建行（FK 级联零残留，含日志表）/ del Redis 键 / 关闭连接池
@@ -63,17 +63,14 @@ import {
   createPost,
   createRepost,
   deletePost,
-  getComments,
-  getFeed,
+  getFloors,
   getFollowList,
   getFollowerList,
   getPost,
-  getReposts,
+  getThreads,
   getTopicBySlug,
-  getTopicPosts,
-  getUserPosts,
   getUserProfile,
-  searchPosts,
+  searchThreads,
   searchUsers,
   toggleFollow,
   toggleLike,
@@ -84,12 +81,7 @@ import {
   usernameFromPhone,
 } from "../src/lib/auth/definitions";
 import { extraAvatar } from "../src/lib/auth/extra";
-import {
-  AVATAR_MAX_BYTES,
-  AVATAR_MIME,
-  USERNAME_MAX,
-  USERNAME_MIN,
-} from "../src/lib/auth/constants";
+import { USERNAME_MAX, USERNAME_MIN } from "../src/lib/auth/constants";
 
 /* ── 小工具 ─────────────────────────────────────────────────── */
 
@@ -428,42 +420,37 @@ async function main(): Promise<void> {
     header("S7 微博系统 V0 — feed/游标/互动状态");
     const s7UserIds = [userId, phone.userId];
 
-    // 直接插 3 条主博（S2 用户）+ 1 条软删（同用户）
+    // 直接插 3 条主题（S2 用户）+ 1 条软删（同用户）
     const s7Posts = await db
       .insert(vblogPost)
       .values([
-        { userId, content: "s7 post A", visibility: "public" },
-        { userId, content: "s7 post B", visibility: "public" },
-        { userId, content: "s7 post C", visibility: "public" },
-        { userId, content: "s7 post D", visibility: "public", deletedAt: nowCst() },
+        { userId, title: "s7 post A", content: "s7 post A", visibility: "public" },
+        { userId, title: "s7 post B", content: "s7 post B", visibility: "public" },
+        { userId, title: "s7 post C", content: "s7 post C", visibility: "public" },
+        { userId, title: "s7 post D", content: "s7 post D", visibility: "public", deletedAt: nowCst() },
       ])
       .$returningId();
     const s7PostIds = s7Posts.map((r) => r.id);
     const [idA, , idC] = s7PostIds.slice(0, 3);
     const idD = s7PostIds[3];
-    check("插入 4 条主博（3 可见 + 1 软删）", s7PostIds.length === 4);
+    check("插入 4 条主题（3 可见 + 1 软删）", s7PostIds.length === 4);
 
-    // getFeed：S3 软删过滤（D 不在）+ Q2 游标（id DESC）
-    // 全站流：取本页前 3 条（id DESC），cursor = 第 3 条；第 2 页须严格更旧。
-    const feed1 = await getFeed({ userId, limit: 3 });
-    const f1contents = feed1.posts.map((p) => p.content);
+    // getThreads：S3 软删过滤（D 不在）+ 页码分页（sort=new，id DESC）
+    const list1 = await getThreads({ viewerId: userId, userId, sort: "new", limit: 2, page: 1 });
+    const l1titles = list1.threads.map((t) => t.title);
     check(
-      "getFeed 首屏（软删过滤，id DESC）",
-      feed1.posts.length === 3 && f1contents.includes("s7 post C"),
-      `order=${f1contents.join(">")}`,
+      "getThreads 首屏（软删过滤，id DESC）",
+      list1.threads.length === 2 && l1titles.includes("s7 post C"),
+      `order=${l1titles.join(">")}`,
     );
-    check("getFeed 首屏 nextCursor", feed1.nextCursor !== null);
+    check("getThreads 页码分页 total/pageCount", list1.total === 3 && list1.pageCount === 2);
 
-    const feed2 = await getFeed({
-      userId,
-      cursor: feed1.nextCursor ?? undefined,
-      limit: 3,
-    });
-    const f1max = Math.max(...feed1.posts.map((p) => p.id));
+    const list2 = await getThreads({ viewerId: userId, userId, sort: "new", limit: 2, page: 2 });
+    const l1min = Math.min(...list1.threads.map((t) => t.id));
     check(
-      "getFeed 游标翻页（cursor < 见更旧）",
-      feed2.posts.every((p) => p.id < f1max),
-      `f2=${feed2.posts.map((p) => p.id).join(",")}`,
+      "getThreads 第 2 页（更旧，与第 1 页不重叠）",
+      list2.threads.length === 1 && list2.threads.every((t) => t.id < l1min),
+      `p2=${list2.threads.map((t) => t.id).join(",")}`,
     );
 
     // getPost：单条回读 + my-interaction 状态（无互动 → false）
@@ -501,37 +488,43 @@ async function main(): Promise<void> {
     await db
       .insert(vblogPostLike)
       .values({ postId: idC, userId });
-    const feed3 = await getFeed({ userId, limit: 3 });
-    const postC = feed3.posts.find((p) => p.content === "s7 post C");
+    const postC = await getPost(idC, userId);
     check(
-      "getFeed likedByMe 回读",
+      "getPost likedByMe 回读",
       postC?.likedByMe === true && postC?.counts.like === 0,
       postC ? `liked=${postC.likedByMe}` : "missing",
     );
 
-    // getFeed：全站流 — phone.userId（非作者、无关注）也看得到 userId 的 public 帖
-    const feedAll = await getFeed({ userId: phone.userId, limit: 50 });
-    const seenPostA = feedAll.posts.find((p) => p.content === "s7 post A");
+    // getThreads：全站流 — phone.userId（非作者、无关注）也看得到 userId 的 public 帖
+    const listAll = await getThreads({ viewerId: phone.userId, limit: 50 });
+    const seenPostA = listAll.threads.find((t) => t.id === idA);
     check(
-      "getFeed 全站流（他用户可见 public）",
+      "getThreads 全站流（他用户可见 public）",
       seenPostA !== undefined,
       seenPostA ? `seen=${seenPostA.id}` : "missing",
     );
-    // private 不外泄：新建 private 帖（userId），phone 视角不出现（内容唯一）
+    // private 不外泄：新建帖后直接置 private（发帖器已移除可见性开关，列保留兼容旧数据）
     const privRes = await createPost({
       userId,
+      title: "s7 smoke private",
+      category: "general",
       content: "s7 smoke private",
-      visibility: "private",
     });
     const privId = privRes.ok ? privRes.id : -1;
-    const feedPriv = await getFeed({ userId: phone.userId, limit: 50 });
+    if (privId !== -1) {
+      await db
+        .update(vblogPost)
+        .set({ visibility: "private" })
+        .where(eq(vblogPost.id, privId));
+    }
+    const listPriv = await getThreads({ viewerId: phone.userId, limit: 50 });
     check(
-      "getFeed 全站流（private 他用户不可见）",
+      "getThreads 全站流（private 他用户不可见）",
       privId !== -1 &&
-        feedPriv.posts.every((p) => p.content !== "s7 smoke private"),
+        listPriv.threads.every((t) => t.title !== "s7 smoke private"),
       privId === -1
         ? "create-fail"
-        : `leak=${feedPriv.posts.find((p) => p.content === "s7 smoke private")?.id ?? "none"}`,
+        : `leak=${listPriv.threads.find((t) => t.title === "s7 smoke private")?.id ?? "none"}`,
     );
 
     // 清理：S7 行（FK 级联零残留）
@@ -542,27 +535,39 @@ async function main(): Promise<void> {
       .select({ n: count() })
       .from(vblogPost)
       .where(inArray(vblogPost.userId, s7UserIds));
-    check("S7 微博行清零（FK 级联）", Number(leftPosts[0]?.n ?? -1) === 0);
+    check("S7 主题行清零（FK 级联）", Number(leftPosts[0]?.n ?? -1) === 0);
 
-    /* ── S8 微博 V1（vblog_system.md §八） — createPost/图/话题/提及 ── */
-    header("S8 微博 V1 — 发布/图/话题/提及回读");
+    /* ── S8 论坛 V1 — createPost / 分类 / 标签 / 话题 / 提及 ── */
+    header("S8 论坛 V1 — 发布/分类/标签/话题/提及回读");
     {
-      // 发布：正文含 @提及 + #话题（4–32 字）
+      // 发布：标题 + 分类 + 显式标签 + 正文含 @提及 + #话题（4–32 字）
       const s8Content =
         `s8 smoke @${USERNAME_E} #永恒之塔2攻略# 测试发布`;
       const res = await createPost({
         userId,
+        title: "s8 smoke title",
+        category: "guide",
+        tags: ["测试标签"],
         content: s8Content,
-        visibility: "public",
       });
       check("createPost ok", res.ok === true, res.ok ? `id=${res.id}` : res.message);
       const s8Id = res.ok ? res.id : -1;
 
-      // getPost 回读：topics/mentions 解析
+      // getPost 回读：标题 / 分类
+      const s8Post = await getPost(s8Id, userId);
+      check(
+        "getPost 标题/分类回读",
+        s8Post?.title === "s8 smoke title" && s8Post?.category === "guide",
+        s8Post ? `${s8Post.category} ${s8Post.title}` : "missing",
+      );
+
+      // getPost 回读：topics（显式标签 + 正文 #话题#）/ mentions 解析
       const post = await getPost(s8Id, userId);
       check(
-        "getPost topics 回读",
-        post?.topics.length === 1 && post.topics[0]?.name === "#永恒之塔2攻略#",
+        "getPost topics 回读（显式标签 + 正文 #话题#）",
+        post?.topics.length === 2 &&
+          post.topics.some((t) => t.name === "#永恒之塔2攻略#") &&
+          post.topics.some((t) => t.name === "#测试标签#"),
         post ? `topics=${post.topics.map((t) => t.name).join(",")}` : "missing",
       );
       check(
@@ -594,13 +599,21 @@ async function main(): Promise<void> {
         `n=${mentionRows.length}`,
       );
 
-      // 正文超限拒（201 字）
+      // 正文超限拒（2001 字）+ 标题超限拒（81 字）
       const longRes = await createPost({
         userId,
-        content: "长".repeat(201),
-        visibility: "public",
+        title: "s8 smoke long body",
+        category: "general",
+        content: "长".repeat(2001),
       });
-      check("createPost 超限拒", longRes.ok === false, longRes.ok ? "ok" : longRes.message);
+      check("createPost 正文超限拒", longRes.ok === false, longRes.ok ? "ok" : longRes.message);
+      const longTitle = await createPost({
+        userId,
+        title: "长".repeat(81),
+        category: "general",
+        content: "s8 smoke long title",
+      });
+      check("createPost 标题超限拒", longTitle.ok === false, longTitle.ok ? "ok" : longTitle.message);
 
       // 清理：S8 行（post + topic + mention；FK 级联）
       await db.delete(vblogPost).where(eq(vblogPost.id, s8Id));
@@ -614,6 +627,7 @@ async function main(): Promise<void> {
           .delete(vblogTopic)
           .where(eq(vblogTopic.name, "#永恒之塔2攻略#"));
       }
+      await db.delete(vblogTopic).where(eq(vblogTopic.name, "#测试标签#"));
       const s8Left = await db
         .select({ n: count() })
         .from(vblogPost)
@@ -621,14 +635,15 @@ async function main(): Promise<void> {
       check("S8 微博行清零", Number(s8Left[0]?.n ?? -1) === 0);
     }
 
-    /* ── S9 微博 V2（vblog_system.md §八） — 点赞/评论/转发互动闭环 ── */
-    header("S9 微博 V2 — 互动计数/转发行/回读");
+    /* ── S9 论坛 V2 — 点赞/楼层/转发互动闭环 ── */
+    header("S9 论坛 V2 — 互动计数/楼层号/转发生成新主题/回读");
     {
-      // 主博（userId）+ 他用户博（phone.userId，转发行归属校验用）
+      // 主楼（userId）+ 他用户转发归属校验
       const base = await createPost({
         userId,
+        title: "s9 smoke base",
+        category: "general",
         content: "s9 smoke base",
-        visibility: "public",
       });
       check("createPost ok", base.ok === true, base.ok ? `id=${base.id}` : base.message);
       const baseId = base.ok ? base.id : -1;
@@ -656,19 +671,26 @@ async function main(): Promise<void> {
       const c2 = await createComment({ postId: baseId, userId, content: "s9 c2" });
       check("createComment ok", c1.ok && c2.ok,
         `${c1.ok ? "ok" : c1.message} ${c2.ok ? "ok" : c2.message}`);
+      check(
+        "createComment 楼层号 1/2",
+        c1.ok && c2.ok && c1.floor === 1 && c2.floor === 2,
+        `floors=${c1.ok ? c1.floor : "?"},${c2.ok ? c2.floor : "?"}`,
+      );
       const postAfterC = await getPost(baseId, userId);
       check(
         "createComment comment_count",
         postAfterC?.counts.comment === 2,
         `n=${postAfterC?.counts.comment ?? "?"}`,
       );
-      const comments = await getComments({ postId: baseId, limit: 10 });
+      const floors = await getFloors({ postId: baseId, limit: 10 });
       check(
-        "getComments id ASC",
-        comments.comments.length === 2 &&
-          comments.comments[0]?.content === "s9 c1" &&
-          comments.comments[1]?.content === "s9 c2",
-        `order=${comments.comments.map((c) => c.content).join(">")}`,
+        "getFloors floor ASC",
+        floors.comments.length === 2 &&
+          floors.comments[0]?.content === "s9 c1" &&
+          floors.comments[0]?.floor === 1 &&
+          floors.comments[1]?.content === "s9 c2" &&
+          floors.comments[1]?.floor === 2,
+        `order=${floors.comments.map((c) => c.content).join(">")}`,
       );
 
       // createComment 错误路径：超限拒（1001 字）
@@ -693,25 +715,25 @@ async function main(): Promise<void> {
         postAfterRp?.counts.repost === 1,
         `n=${postAfterRp?.counts.repost ?? "?"}`,
       );
-      const repostFeed = await getFeed({ userId, limit: 20 });
-      const repostRow = repostFeed.posts.find((p) => p.id === repostId);
+      const repostList = await getThreads({ repostOfId: baseId, limit: 20 });
+      const repostRow = repostList.threads.find((p) => p.id === repostId);
+      const repostPost = await getPost(repostId, userId);
       check(
-        "getFeed 转发行自引用",
+        "转发生成新主题（自引用 + 标题自动）",
         repostRow !== undefined &&
           repostRow.repostOfId === baseId &&
-          repostRow.content === "s9 repost comment" &&
-          repostRow.visibility === "public" &&
-          repostRow.repost?.id === baseId,
+          repostRow.title.startsWith("转发：") &&
+          repostPost?.repost?.id === baseId &&
+          repostPost?.content === "s9 repost comment",
         repostRow
-          ? `of=${repostRow.repostOfId} r=${repostRow.repost?.id ?? "?"}`
+          ? `of=${repostRow.repostOfId} title=${repostPost?.title ?? "?"}`
           : "missing",
       );
-      // getReposts：baseId 下 1 行
-      const reposts = await getReposts(baseId, userId);
+      // getThreads(repostOfId)：baseId 下 1 条
       check(
-        "getReposts 回读",
-        reposts.posts.length === 1 && reposts.posts[0]?.id === repostId,
-        `n=${reposts.posts.length}`,
+        "getThreads(repostOfId) 回读",
+        repostList.threads.length === 1 && repostList.threads[0]?.id === repostId,
+        `n=${repostList.threads.length}`,
       );
 
       // createRepost 错误路径：原博不存在
@@ -724,7 +746,7 @@ async function main(): Promise<void> {
         .select({ n: count() })
         .from(vblogPost)
         .where(inArray(vblogPost.id, [baseId, repostId]));
-      check("S9 微博行清零", Number(s9Left[0]?.n ?? -1) === 0);
+      check("S9 主题行清零", Number(s9Left[0]?.n ?? -1) === 0);
     }
 
     /* ── S10 微博 V3（vblog_system.md §八） — 关注/主页/列表 ── */
@@ -825,9 +847,9 @@ async function main(): Promise<void> {
       );
 
       // ── getUserProfile：postCount + stats ──
-      // userId 发 2 条 public 帖（S7/S8 已清，S10 新建）
-      const p1 = await createPost({ userId, content: "s10 smoke p1", visibility: "public" });
-      const p2 = await createPost({ userId, content: "s10 smoke p2", visibility: "public" });
+      // userId 发 2 条 public 主题（S7/S8 已清，S10 新建）
+      const p1 = await createPost({ userId, title: "s10 smoke p1", category: "general", content: "s10 smoke p1" });
+      const p2 = await createPost({ userId, title: "s10 smoke p2", category: "general", content: "s10 smoke p2" });
       check("createPost s10", p1.ok && p2.ok);
       const prof2 = await getUserProfile(vblogIdE, userId);
       check(
@@ -845,43 +867,42 @@ async function main(): Promise<void> {
           : "null",
       );
 
-      // ── getUserPosts：个人主页列表（public；S2 own-private）──
-      const myPosts = await getUserPosts(userId, userId, { limit: 10 });
+      // ── getThreads(userId)：个人主页主题列表（public；S2 own-private）──
+      const myPosts = await getThreads({ userId, viewerId: userId, limit: 10 });
       check(
-        "getUserPosts（个人主页，public）",
-        myPosts.posts.length === 2 &&
-          myPosts.posts.every((p) => p.content.startsWith("s10 smoke")),
-        `n=${myPosts.posts.length}`,
+        "getThreads(userId)（个人主页，public）",
+        myPosts.threads.length === 2 &&
+          myPosts.threads.every((t) => t.title.startsWith("s10 smoke")),
+        `n=${myPosts.threads.length}`,
       );
-      const otherPosts = await getUserPosts(userId, phone.userId, { limit: 10 });
+      const otherPosts = await getThreads({ userId, viewerId: phone.userId, limit: 10 });
       check(
-        "getUserPosts（他用户视角，public）",
-        otherPosts.posts.length === 2,
-        `n=${otherPosts.posts.length}`,
+        "getThreads(userId)（他用户视角，public）",
+        otherPosts.threads.length === 2,
+        `n=${otherPosts.threads.length}`,
       );
 
-      // ── getTopicBySlug / getTopicPosts：话题页 ──
-      // 先建一条带话题的帖（topic 行由 createPost upsert 建），再查 head。
+      // ── getTopicBySlug / getThreads(tagId)：标签页 ──
+      // 先建一条带话题的主题（topic 行由 createPost upsert 建），再查 head。
       const topicPost = await createPost({
         userId,
+        title: "s10 topic smoke",
+        category: "general",
         content: "s10 topic smoke #永恒之塔2攻略#",
-        visibility: "public",
       });
       check("createPost topic", topicPost.ok === true);
       const topicSlugE = topicSlug("永恒之塔2攻略");
       const topicHead = await getTopicBySlug(topicSlugE);
       check(
-        "getTopicBySlug（话题头）",
+        "getTopicBySlug（标签头）",
         topicHead !== null && topicHead.name === "#永恒之塔2攻略#",
         topicHead ? `name=${topicHead.name} n=${topicHead.postCount}` : "null",
       );
-      const topicPosts = await getTopicPosts(topicHead?.id ?? -1, userId, {
-        limit: 10,
-      });
+      const topicPosts = await getThreads({ tagId: topicHead?.id ?? -1, viewerId: userId, limit: 10 });
       check(
-        "getTopicPosts（话题帖列表）",
-        topicPosts.posts.some((p) => p.content === "s10 topic smoke #永恒之塔2攻略#"),
-        `n=${topicPosts.posts.length}`,
+        "getThreads(tagId)（标签主题列表）",
+        topicPosts.threads.some((t) => t.title === "s10 topic smoke"),
+        `n=${topicPosts.threads.length}`,
       );
 
       // ── 清理：S10 行（帖 + follow + stat + topic；topic 行防泄漏到下一轮 S8）──
@@ -903,23 +924,25 @@ async function main(): Promise<void> {
         .select({ n: count() })
         .from(vblogPost)
         .where(inArray(vblogPost.id, [p1.ok ? p1.id : -1, p2.ok ? p2.id : -1, topicPost.ok ? topicPost.id : -1]));
-      check("S10 微博行清零", Number(s10Left[0]?.n ?? -1) === 0);
+      check("S10 主题行清零", Number(s10Left[0]?.n ?? -1) === 0);
     }
 
-    /* ── S11 微博 V4（vblog_system.md §八） — deletePost（软删）+ searchPosts/searchUsers ── */
-    header("S11 微博 V4 — 软删/搜索（deletePost/searchPosts/searchUsers）");
+    /* ── S11 论坛 V4 — deletePost（软删）+ searchThreads/searchUsers ── */
+    header("S11 论坛 V4 — 软删/搜索（deletePost/searchThreads/searchUsers）");
     {
       const uniq = `s11x${String(TS).slice(-4)}`; // LIKE 唯一探针（防 dev 库他帖误命中）
-      /* ── deletePost（软删；F11/D13） ── */
+      /* ── deletePost（软删） ── */
       const d1 = await createPost({
         userId,
+        title: `s11 smoke delete ${uniq}`,
+        category: "general",
         content: `s11 smoke delete ${uniq}`,
-        visibility: "public",
       });
       const d2 = await createPost({
         userId,
+        title: `s11 smoke delete2 ${uniq}`,
+        category: "general",
         content: `s11 smoke delete2 ${uniq}`,
-        visibility: "public",
       });
       check("createPost s11（删前）", d1.ok && d2.ok);
 
@@ -946,12 +969,12 @@ async function main(): Promise<void> {
         dOk.ok === true && dOk.deleted === true,
         `ok=${dOk.ok} deleted=${dOk.deleted ?? ""}`,
       );
-      const feedAfterDel = await getFeed({ userId, limit: 50 });
+      const listAfterDel = await getThreads({ viewerId: userId, limit: 50 });
       const dId = d1.ok ? d1.id : -2;
       check(
-        "deletePost 后 feed 不出现",
-        feedAfterDel.posts.every((p) => p.id !== dId),
-        `leak=${feedAfterDel.posts.some((p) => p.id === dId)}`,
+        "deletePost 后列表不出现",
+        listAfterDel.threads.every((p) => p.id !== dId),
+        `leak=${listAfterDel.threads.some((p) => p.id === dId)}`,
       );
 
       // 计数保留（D5）：软删帖上 toggleLike 走软删门（dal.ts deletedAt → ok:false）——
@@ -986,30 +1009,29 @@ async function main(): Promise<void> {
         `ok=${dAgain.ok} deleted=${dAgain.deleted ?? ""}`,
       );
 
-      /* ── searchPosts（LIKE；S2 可见性 + S3 软删过滤） ── */
-      // 查询词 "delete2"：命中 d2（"s11 smoke delete2 ..."）；d1（"s11 smoke delete ..."，已软删）
-      // 因 "delete2" ≠ "delete" 子串天然不命中 → 软删过滤由 d1 content 自证（every !== d1）。
-      const sp1 = await searchPosts(`delete2 ${uniq}`, userId, { limit: 10 });
+      /* ── searchThreads（标题 OR 正文 LIKE；S2 可见性 + S3 软删过滤） ── */
+      // 查询词 "delete2"：命中 d2；d1（已软删）因 "delete2" ≠ "delete" 子串天然不命中。
+      const sp1 = await searchThreads(`delete2 ${uniq}`, userId, { limit: 10 });
       check(
-        "searchPosts 命中（软删已过滤）",
-        sp1.posts.some((p) => p.content === `s11 smoke delete2 ${uniq}`) &&
-          sp1.posts.every((p) => p.content !== `s11 smoke delete ${uniq}`),
-        `n=${sp1.posts.length}`,
+        "searchThreads 命中（软删已过滤）",
+        sp1.threads.some((t) => t.title === `s11 smoke delete2 ${uniq}`) &&
+          sp1.threads.every((t) => t.title !== `s11 smoke delete ${uniq}`),
+        `n=${sp1.threads.length}`,
       );
-      const sp2 = await searchPosts(`delete2 ${uniq}`, phone.userId, { limit: 10 });
+      const sp2 = await searchThreads(`delete2 ${uniq}`, phone.userId, { limit: 10 });
       check(
-        "searchPosts（他用户视角，同集）",
-        sp2.posts.some((p) => p.content === `s11 smoke delete2 ${uniq}`),
-        `n=${sp2.posts.length}`,
+        "searchThreads（他用户视角，同集）",
+        sp2.threads.some((t) => t.title === `s11 smoke delete2 ${uniq}`),
+        `n=${sp2.threads.length}`,
       );
-      const sp3 = await searchPosts("s11 smoke nonexistent", userId, { limit: 10 });
+      const sp3 = await searchThreads("s11 smoke nonexistent", userId, { limit: 10 });
       check(
-        "searchPosts 无结果（空集）",
-        sp3.posts.length === 0 && sp3.nextCursor === null,
-        `n=${sp3.posts.length}`,
+        "searchThreads 无结果（空集）",
+        sp3.threads.length === 0 && sp3.total === 0,
+        `n=${sp3.threads.length}`,
       );
 
-      /* ── searchUsers（username LIKE；Q2 游标） ── */
+      /* ── searchUsers（username LIKE；页码分页） ── */
       const su1 = await searchUsers(USERNAME_E, { limit: 10 });
       check(
         "searchUsers 命中（USERNAME_E）",
@@ -1019,24 +1041,22 @@ async function main(): Promise<void> {
       const su2 = await searchUsers("s11zzz-nomatch", { limit: 10 });
       check(
         "searchUsers 无结果（空集）",
-        su2.users.length === 0 && su2.nextCursor === null,
+        su2.users.length === 0 && su2.total === 0,
         `n=${su2.users.length}`,
       );
-      // LIMIT=1 分页：cursor 严格小于（id DESC，Q2）→ p1/p2 不重叠、p2 < cursor
-      const suP1 = await searchUsers("Smoke", { limit: 1 });
-      const suP2 = suP1.nextCursor !== null
-        ? await searchUsers("Smoke", { cursor: suP1.nextCursor, limit: 1 })
-        : { users: [], nextCursor: null };
+      // LIMIT=1 分页：页 1/2 不重叠、id DESC
+      const suP1 = await searchUsers("Smoke", { page: 1, limit: 1 });
+      const suP2 = await searchUsers("Smoke", { page: 2, limit: 1 });
       const p1Ids = suP1.users.map((u) => u.userId);
       check(
-        "searchUsers 分页（cursor 严格小于，p1/p2 不重叠）",
+        "searchUsers 分页（page 1/2 不重叠，id DESC）",
         suP1.users.length === 1 &&
-          suP1.nextCursor !== null &&
+          suP1.pageCount >= 2 &&
           suP2.users.length === 1 &&
           suP2.users[0] !== undefined &&
           !p1Ids.includes(suP2.users[0].userId) &&
-          suP2.users[0].userId < (suP1.nextCursor ?? -1),
-        `p1=${p1Ids.join(",")} p2=${suP2.users.map((u) => u.userId).join(",")} cursor=${suP1.nextCursor ?? "null"}`,
+          suP2.users[0].userId < (suP1.users[0]?.userId ?? -1),
+        `p1=${p1Ids.join(",")} p2=${suP2.users.map((u) => u.userId).join(",")}`,
       );
 
       /* ── 清理：S11 行（软删行同删；d2 随硬删清） ── */
@@ -1057,7 +1077,7 @@ async function main(): Promise<void> {
             d2.ok ? d2.id : -1,
           ]),
         );
-      check("S11 微博行清零", Number(s11Left[0]?.n ?? -1) === 0);
+      check("S11 主题行清零", Number(s11Left[0]?.n ?? -1) === 0);
     }
 
     /* ── S12 用户中心 U6 — extra.avatar / OTP reset / 重设密码 / 用户名校验 ── */
@@ -1207,37 +1227,41 @@ async function main(): Promise<void> {
         (await getSessionUserByAuthId(authId))?.id === userId,
       );
 
-      /* ③ D10：private = 仅自己（关注者也不可见） */
+      /* ③ D10：旧 private 列保留（仅自己可见，关注者也不可见） */
       const d10Priv = await createPost({
         userId,
+        title: "s13 d10 private",
+        category: "general",
         content: "s13 d10 private",
-        visibility: "private",
       });
+      // 直接置 private（发帖器已移除可见性开关，列保留兼容旧数据）
+      await db.update(vblogPost).set({ visibility: "private" }).where(eq(vblogPost.id, d10Priv.ok ? d10Priv.id : -1));
       const d10PrivId = d10Priv.ok ? d10Priv.id : -1;
       const d10Pub = await createPost({
         userId,
+        title: "s13 d10 public",
+        category: "general",
         content: "s13 d10 public",
-        visibility: "public",
       });
       const d10PubId = d10Pub.ok ? d10Pub.id : -1;
       // phone 关注 userId
       const f1 = await toggleFollow(phone.userId, userId);
       check("D10 · phone 关注 userId", f1.ok && f1.following === true);
-      const d10Feed = await getFeed({ userId: phone.userId, limit: 50 });
+      const d10Feed = await getThreads({ viewerId: phone.userId, limit: 50 });
       check(
-        "D10 · 关注者 feed 不含其 private 帖",
+        "D10 · 关注者列表不含其 private 帖",
         d10PrivId !== -1 &&
-          d10Feed.posts.every((p) => p.id !== d10PrivId),
+          d10Feed.threads.every((p) => p.id !== d10PrivId),
         d10PrivId === -1 ? "create-fail" : `leak=${d10PrivId}`,
       );
       check(
-        "D10 · 关注者 feed 仍含其 public 帖",
-        d10PubId !== -1 && d10Feed.posts.some((p) => p.id === d10PubId),
+        "D10 · 关注者列表仍含其 public 帖",
+        d10PubId !== -1 && d10Feed.threads.some((p) => p.id === d10PubId),
       );
-      const d10Own = await getFeed({ userId, limit: 50 });
+      const d10Own = await getThreads({ viewerId: userId, limit: 50 });
       check(
-        "D10 · 作者本人 feed 含自己 private 帖",
-        d10PrivId !== -1 && d10Own.posts.some((p) => p.id === d10PrivId),
+        "D10 · 作者本人列表含自己 private 帖",
+        d10PrivId !== -1 && d10Own.threads.some((p) => p.id === d10PrivId),
       );
       check("D10 · 关注者 getPost(private) → null", (await getPost(d10PrivId, phone.userId)) === null);
       // 取关还原（stat 事务对称）

@@ -47,9 +47,9 @@ export function UserProfileCard({
             {profile.user.bio ?? (isSelf ? "" : "这个人很懒，什么都没写")}
           </p>
 
-          {/* stats：微博 / 关注 / 粉丝 */}
+          {/* stats：主题 / 关注 / 粉丝 */}
           <dl className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
-            <Stat label="微博" value={profile.stats.postCount} />
+            <Stat label="主题" value={profile.stats.postCount} />
             <Stat
               label="关注"
               value={profile.stats.followCount}

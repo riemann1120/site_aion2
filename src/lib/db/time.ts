@@ -24,3 +24,8 @@ export function nowCst(): Date {
 export function fmtCst(d: Date): string {
   return d.toISOString().slice(0, 19).replace("T", " ");
 }
+
+/** 伪 UTC Date → 'MM-DD HH:MM'（论坛列表紧凑时间列）。 */
+export function fmtCstShort(d: Date): string {
+  return d.toISOString().slice(5, 16).replace("T", " ");
+}

@@ -65,7 +65,7 @@ async function currentUserRow() {
 /** revalidate：Nav（全部登录态页）+ /u/<vblogId>。 */
 function revalidateUser(row: { vblogId: string }): void {
   revalidatePath("/");
-  revalidatePath("/weibo");
+  revalidatePath("/forum");
   revalidatePath("/search");
   revalidatePath("/u", "layout");
   revalidatePath(`/u/${row.vblogId}`);

@@ -27,7 +27,7 @@ import {
  * App Shell（R4/D19，同 /weibo）：壳静态；Nav / 内容槽各走 Suspense 流式。
  */
 
-export const metadata = { title: "关注 / 粉丝 · 微博" };
+export const metadata = { title: "关注 / 粉丝 · 论坛" };
 
 /** owner（user_info：id + username；vblogId → 行；无 → null）。
  *  title 显示 username（D24：路由 = vblog_id，显示名仍 username）。 */
@@ -78,7 +78,7 @@ async function ContentSlot({
         <div className="rounded-2xl border border-line bg-surface/70 px-4 py-10 text-center md:px-5">
           <p className="text-sm text-ink-dim">登录后可见</p>
           <p className="mt-1.5 text-xs text-ink-faint">
-            {owner.username} 的{title}列表需要登录微博后查看。
+            {owner.username} 的{title}列表需要登录后查看。
           </p>
         </div>
       </div>

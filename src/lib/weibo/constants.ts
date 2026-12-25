@@ -1,30 +1,66 @@
 /**
- * 微博系统常量单源（vblog_system.md §五.1 Q3/Q5）——
- * Composer / DAL / actions / FEED 共用；改这里即全站生效。
+ * 论坛（原微博）常量单源——Composer / DAL / actions / 页面共用；改这里即全站生效。
  */
 
-/** 单条微博正文字数上限（Q3） */
-export const POST_MAX_CHARS = 200;
+/** 主题正文长度上限（原微博 200 → 论坛 2000） */
+export const POST_MAX_CHARS = 2000;
 
-/** 单条微博配图上限（Q3） */
+/** 主题标题长度（应用层校验：2–80 字；DB varchar(120) 留余量） */
+export const TITLE_MIN_CHARS = 2;
+export const TITLE_MAX_CHARS = 80;
+
+/** 转评语长度上限（转发 = 生成一条新主题，正文为转评语） */
+export const REPOST_MAX_CHARS = 200;
+
+/** 单帖配图上限 */
 export const POST_MAX_IMAGES = 4;
 
-/** Feed 每页条数（Q5） */
+/** 主题列表每页条数 */
+export const THREAD_PAGE_SIZE = 20;
+
+/** 帖子内楼层每页条数 */
+export const FLOOR_PAGE_SIZE = 20;
+
+/** 兼容旧名：关注/粉丝列表、搜索用户每页条数 */
 export const FEED_PAGE_SIZE = 20;
 
-/** Feed 卡片内联评论预览条数（V2.5：feed 底部最新 N 条，点「共 N 条」进详情页） */
-export const FEED_COMMENT_PREVIEW = 3;
+/** 标签（复用 vblog_topic / vblog_post_topic）：每帖最多 3 个，词长 2–16 */
+export const TAG_MAX_COUNT = 3;
+export const TAG_MIN_CHARS = 2;
+export const TAG_MAX_CHARS = 16;
+
+/** 论坛分类（固定枚举，单选必填） */
+export const CATEGORIES = [
+  { key: "general", label: "综合讨论" },
+  { key: "guide", label: "攻略心得" },
+  { key: "qa", label: "提问求助" },
+  { key: "team", label: "组队招募" },
+  { key: "trade", label: "交易市场" },
+  { key: "chat", label: "闲聊灌水" },
+] as const;
+
+export type CategoryKey = (typeof CATEGORIES)[number]["key"];
+
+const CATEGORY_KEYS = new Set<string>(CATEGORIES.map((c) => c.key));
+
+/** 校验分类 key 是否合法 */
+export function isValidCategory(v: string): v is CategoryKey {
+  return CATEGORY_KEYS.has(v);
+}
+
+/** 分类 key → 中文标签（未知兜底「综合讨论」） */
+export function categoryLabel(key: string): string {
+  return CATEGORIES.find((c) => c.key === key)?.label ?? CATEGORIES[0].label;
+}
 
 /** 搜索关键词长度上限（§6.6；超长截断防滥用；LIKE %q% 无索引，q 不宜长） */
 export const SEARCH_MAX_CHARS = 50;
 
-/** 评论字数上限（vblog_comment.content varchar(1000)；V2） */
+/** 评论/楼层字数上限（vblog_comment.content varchar(1000)） */
 export const COMMENT_MAX_CHARS = 1000;
 
-/** 话题词长度下限（Q4：#词# 4–32 字） */
+/** 正文内联 #话题# 词长度下限/上限（#词# 4–32 字） */
 export const TOPIC_LEN_MIN = 4;
-
-/** 话题词长度上限（Q4） */
 export const TOPIC_LEN_MAX = 32;
 
 /** 图片类型白名单（upload.ts MIME → ext） */
