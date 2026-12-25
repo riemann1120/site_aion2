@@ -18,6 +18,16 @@
   --color-hero-ink: #ffffff;
   --color-hero-ink-accent: #f0c75e;
   --color-band-accent: #f0c75e;
+  --color-map-bg: #070b15;
+  --color-map-region: #ffffff66;
+  --color-map-region-ink: #e8ecf6d1;
+  --color-map-pin-location: #e3bd6e;
+  --color-map-pin-collection: #b6a0ff;
+  --color-map-pin-gathering: #7bd88f;
+  --color-map-pin-creature: #e06b5f;
+  --color-map-pin-monster: #e0708a;
+  --color-map-pin-npc: #6fc6e0;
+  --color-map-pin-quest: #5fd8cb;
   --color-light-primary: #f5f1e6;
   --color-light-secondary: #fffdf8;
   --color-light-tertiary: #8f6a14;
@@ -37,6 +47,7 @@
   --color-light-hero-ink: #ffffff;
   --color-light-hero-ink-accent: #ffe9a8;
   --color-light-band-accent: #36425a;
+  --color-light-map-bg: #141d33;
   --color-light-hero-bg: #1b2436;
   --color-light-band-bg: #eae4d4;
   --font-hero: "Cinzel";

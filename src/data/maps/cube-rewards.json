@@ -1,0 +1,238 @@
+{
+  "source": "https://aion2hub.com/maps/hidden-cubes",
+  "extractedAt": "2026-12-25",
+  "totalItems": 40,
+  "shownItems": 32,
+  "rarityCounts": {
+    "Epic": 2,
+    "Unique": 18,
+    "Rare": 1,
+    "Common": 8
+  },
+  "items": [
+    {
+      "id": "632440001",
+      "name": "Lucky Aura: Epic (Bound)",
+      "rarity": "Epic",
+      "color": "#4a9bf2",
+      "category": "Materials"
+    },
+    {
+      "id": "516010007",
+      "name": "Apple Candy (Skin: Helm)",
+      "rarity": "Epic",
+      "color": "#4a9bf2",
+      "category": "Skins"
+    },
+    {
+      "id": "632430001",
+      "name": "Lucky Aura: Unique (Bound)",
+      "rarity": "Unique",
+      "color": "#e3bd6e",
+      "category": "Materials"
+    },
+    {
+      "id": "516010004",
+      "name": "Guardian Token (Skin: Helm)",
+      "rarity": "Unique",
+      "color": "#e3bd6e",
+      "category": "Skins"
+    },
+    {
+      "id": "515910013",
+      "name": "Moonlight Blossom (Skin: Earrings)",
+      "rarity": "Unique",
+      "color": "#e3bd6e",
+      "category": "Skins"
+    },
+    {
+      "id": "515910014",
+      "name": "Moonlight Blossom (Skin: Necklace)",
+      "rarity": "Unique",
+      "color": "#e3bd6e",
+      "category": "Skins"
+    },
+    {
+      "id": "516010001",
+      "name": "Saam Laurel (Skin: Helm)",
+      "rarity": "Unique",
+      "color": "#e3bd6e",
+      "category": "Skins"
+    },
+    {
+      "id": "516010006",
+      "name": "Saendukal Mask (Skin: Helm)",
+      "rarity": "Unique",
+      "color": "#e3bd6e",
+      "category": "Skins"
+    },
+    {
+      "id": "515910009",
+      "name": "Spring Blossom Whisper (Skin: Earrings)",
+      "rarity": "Unique",
+      "color": "#e3bd6e",
+      "category": "Skins"
+    },
+    {
+      "id": "515910010",
+      "name": "Spring Blossom Whisper (Skin: Necklace)",
+      "rarity": "Unique",
+      "color": "#e3bd6e",
+      "category": "Skins"
+    },
+    {
+      "id": "515910015",
+      "name": "Sweet Whisper (Skin: Earrings)",
+      "rarity": "Unique",
+      "color": "#e3bd6e",
+      "category": "Skins"
+    },
+    {
+      "id": "515910016",
+      "name": "Sweet Whisper (Skin: Necklace)",
+      "rarity": "Unique",
+      "color": "#e3bd6e",
+      "category": "Skins"
+    },
+    {
+      "id": "516010003",
+      "name": "Water Spirit Mask (Skin: Helm)",
+      "rarity": "Unique",
+      "color": "#e3bd6e",
+      "category": "Skins"
+    },
+    {
+      "id": "515910011",
+      "name": "White Petal Sigh (Skin: Earrings)",
+      "rarity": "Unique",
+      "color": "#e3bd6e",
+      "category": "Skins"
+    },
+    {
+      "id": "515910012",
+      "name": "White Petal Sigh (Skin: Necklace)",
+      "rarity": "Unique",
+      "color": "#e3bd6e",
+      "category": "Skins"
+    },
+    {
+      "id": "516010002",
+      "name": "Windmancer Mask (Skin: Helm)",
+      "rarity": "Unique",
+      "color": "#e3bd6e",
+      "category": "Skins"
+    },
+    {
+      "id": "512400033",
+      "name": "Ornate Golden Motif Wings",
+      "rarity": "Unique",
+      "color": "#e3bd6e",
+      "category": "Wings"
+    },
+    {
+      "id": "512400034",
+      "name": "Ornate Golden Motif Wings",
+      "rarity": "Unique",
+      "color": "#e3bd6e",
+      "category": "Wings"
+    },
+    {
+      "id": "512400017",
+      "name": "Radiant Love Wings",
+      "rarity": "Unique",
+      "color": "#e3bd6e",
+      "category": "Wings"
+    },
+    {
+      "id": "512400018",
+      "name": "Radiant Love Wings",
+      "rarity": "Unique",
+      "color": "#e3bd6e",
+      "category": "Wings"
+    },
+    {
+      "id": "632450001",
+      "name": "Lucky Aura: Rare (Bound)",
+      "rarity": "Rare",
+      "color": "#57c98a",
+      "category": "Materials"
+    },
+    {
+      "id": "514200001",
+      "name": "Emote: Kurukuru",
+      "rarity": "Special",
+      "color": "#2beed0",
+      "category": "Consumables"
+    },
+    {
+      "id": "534200023",
+      "name": "Emote: Techno Dance",
+      "rarity": "Special",
+      "color": "#2beed0",
+      "category": "Consumables"
+    },
+    {
+      "id": "510800007",
+      "name": "Festival Shugo Transformation Candy",
+      "rarity": "Special",
+      "color": "#2beed0",
+      "category": "Consumables"
+    },
+    {
+      "id": "503700235",
+      "name": "Mysterious Odyle Bundle (Bound)",
+      "rarity": "Special",
+      "color": "#2beed0",
+      "category": "Consumables"
+    },
+    {
+      "id": "510800006",
+      "name": "Shugo Transformation Candy",
+      "rarity": "Special",
+      "color": "#2beed0",
+      "category": "Consumables"
+    },
+    {
+      "id": "503700120",
+      "name": "Small Odyle Energy (Bound)",
+      "rarity": "Special",
+      "color": "#2beed0",
+      "category": "Consumables"
+    },
+    {
+      "id": "532000015",
+      "name": "Small Odyle Energy (Bound)",
+      "rarity": "Special",
+      "color": "#2beed0",
+      "category": "Consumables"
+    },
+    {
+      "id": "535400001",
+      "name": "Soul Codex (Bound)",
+      "rarity": "Special",
+      "color": "#2beed0",
+      "category": "Consumables"
+    },
+    {
+      "id": "535200001",
+      "name": "Soul Codex: Reset (Bound)",
+      "rarity": "Special",
+      "color": "#2beed0",
+      "category": "Consumables"
+    },
+    {
+      "id": "531900009",
+      "name": "Soul Crystal (Bound)",
+      "rarity": "Special",
+      "color": "#2beed0",
+      "category": "Consumables"
+    },
+    {
+      "id": "630840002",
+      "name": "Silentium (Bound)",
+      "rarity": "Special",
+      "color": "#2beed0",
+      "category": "Materials"
+    }
+  ]
+}

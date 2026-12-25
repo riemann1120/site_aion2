@@ -27,6 +27,19 @@ colors:
   hero-ink: "#ffffff"
   hero-ink-accent: "#f0c75e"
   band-accent: "#f0c75e"
+  # ---- 地图模块（第四十四轮）----
+  # 画布两主题都保持深色底（地图瓦片是暗调游戏图，浅色纸底上直接放会脏）；
+  # 图钉/区域标签色固定在深色画布上，不随主题翻转。
+  map-bg: "#070b15"
+  map-region: "rgba(255, 255, 255, 0.4)"
+  map-region-ink: "rgba(232, 236, 246, 0.82)"
+  map-pin-location: "#e3bd6e"
+  map-pin-collection: "#b6a0ff"
+  map-pin-gathering: "#7bd88f"
+  map-pin-creature: "#e06b5f"
+  map-pin-monster: "#e0708a"
+  map-pin-npc: "#6fc6e0"
+  map-pin-quest: "#5fd8cb"
   # 浅色主题（data-theme="light"）—— 羊皮纸 + 墨蓝 + 古金
   light:
     primary: "#f5f1e6"
@@ -48,6 +61,8 @@ colors:
     hero-ink: "#ffffff"
     hero-ink-accent: "#ffe9a8"
     band-accent: "#36425a"
+    # 地图画布浅色下仍是深底（比深色主题略浅一档，与纸面形成「嵌在纸上的地图」）
+    map-bg: "#141d33"
     # Hero / 呼吸区的**等效底色**（= 底图被遮罩压暗后的合成色，用于对比度计算）
     hero-bg: "#1b2436"
     band-bg: "#eae4d4"
@@ -321,6 +336,40 @@ components:
     backgroundColor: "{colors.surface-deep}"
     textColor: "{colors.band-accent}"
     typography: "{typography.label}"
+  # ---- 地图模块（第四十四轮）----
+  map-canvas:
+    backgroundColor: "{colors.map-bg}"
+    textColor: "{colors.ink}"
+  light-map-canvas:
+    backgroundColor: "{colors.light.map-bg}"
+    textColor: "{colors.hero-ink}"
+  map-region-line:
+    backgroundColor: "{colors.map-region}"
+    textColor: "{colors.primary}"
+  map-region-label:
+    backgroundColor: "{colors.map-bg}"
+    textColor: "{colors.map-region-ink}"
+  map-pin-location:
+    backgroundColor: "{colors.map-pin-location}"
+    textColor: "{colors.primary}"
+  map-pin-collection:
+    backgroundColor: "{colors.map-pin-collection}"
+    textColor: "{colors.primary}"
+  map-pin-gathering:
+    backgroundColor: "{colors.map-pin-gathering}"
+    textColor: "{colors.primary}"
+  map-pin-creature:
+    backgroundColor: "{colors.map-pin-creature}"
+    textColor: "{colors.primary}"
+  map-pin-monster:
+    backgroundColor: "{colors.map-pin-monster}"
+    textColor: "{colors.primary}"
+  map-pin-npc:
+    backgroundColor: "{colors.map-pin-npc}"
+    textColor: "{colors.primary}"
+  map-pin-quest:
+    backgroundColor: "{colors.map-pin-quest}"
+    textColor: "{colors.primary}"
 ---
 
 ## Overview
@@ -425,6 +474,30 @@ AION 2（永恒之塔 2）国服玩家资料站。视觉主张是**深渊里的�
    不要用 `bg-abyss/85` 这类「按深底色算透明度」的写法——浅色下 abyss 是浅色，遮罩会失效。
 5. **发光/阴影**：全部走 `var(--c-gold-glow*)` / `var(--c-violet-glow*)` / `var(--c-azure-glow)` /
    `var(--c-shadow)`，浅色下这些值已调暗调透，避免发光过曝。
+
+### 地图模块令牌（第四十四轮）
+
+地图画布（Leaflet 视口）在**深浅两主题下都是深底**：瓦片本身是暗调游戏图，浅色纸底直接承托会显脏。
+做法是把地图当成「嵌在纸面上的地图」——外框用 `surface` + `line`，画布内部用固定的深色令牌。
+
+| 令牌 | 深色 | 浅色 | 用途 |
+|---|---|---|---|
+| `--c-map-bg` | `#070b15` | `#141d33` | 地图画布底 / Leaflet 容器底 |
+| `--c-map-region` | `rgba(255,255,255,.4)` | 同左 | 区域边界虚线 |
+| `--c-map-region-ink` | `rgba(232,236,246,.82)` | 同左 | 区域名标签（画布内） |
+| `--c-map-pin-location` | `#e3bd6e` | 同左 | 地点图钉（金） |
+| `--c-map-pin-collection` | `#b6a0ff` | 同左 | 收集物图钉（紫） |
+| `--c-map-pin-gathering` | `#7bd88f` | 同左 | 采集图钉（绿） |
+| `--c-map-pin-creature` | `#e06b5f` | 同左 | 生物 / 首领图钉（红） |
+| `--c-map-pin-monster` | `#e0708a` | 同左 | 怪物图钉（玫红） |
+| `--c-map-pin-npc` | `#6fc6e0` | 同左 | NPC 图钉（青） |
+| `--c-map-pin-quest` | `#5fd8cb` | 同左 | 任务图钉（青绿，预留） |
+
+- 图钉 / 区域标签只在**深色画布**上出现，所以这些令牌只定义在 `:root`，浅色主题不覆盖（`--c-map-bg` 除外）。
+- **画布外的地图 UI**（侧栏分类圆点、图例、地图选择器、弹窗）一律走语义令牌：
+  地点 = gold、收集物 = violet、采集 = jade、怪物/生物 = ember、NPC = azure；
+  阵营 = 天族 gold / 魔族 ember / 深渊 violet。不要在图钉以外的 UI 上使用 `--c-map-pin-*`。
+- 地图视口的边框、弹窗、缩放控件、开关全部走 `surface / surface-2 / line / ink / gold` 语义令牌，双主题自动适配。
 
 ## Typography
 

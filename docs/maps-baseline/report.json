@@ -1,0 +1,158 @@
+[
+  {
+    "name": "maps-desktop-dark",
+    "info": {
+      "overflow": 0,
+      "tiles": 64,
+      "loadedTiles": 64,
+      "pins": 852,
+      "hasCanvas": true,
+      "labels": [
+        "Western Cantas Valley",
+        "Forestof Exiles",
+        "Drana Plantation"
+      ],
+      "sidebarText": "永恒之塔2\nAION 2 · 国服资料站\n首页\n数据库\n职业\n装备\n工具\n赛季\n地图\n微博\n搜索\n⌘K\n登录\n注册\nATLAS · 地图\n亚特雷亚地图\n\n探索亚特雷亚的每一个角落——天族、魔族与深渊。查找隐藏方块、巨石材料、传送点与采集点，按类型筛选，并追踪你的收集进度。\n\n数据提取自 aion2hub.com（非官方整理）。Eltnen / Morheim / Chaotic Middle Re"
+    },
+    "errors": []
+  },
+  {
+    "name": "sidebar-rows",
+    "count": 0,
+    "labels": []
+  },
+  {
+    "name": "popup-open",
+    "cls": "leaflet-marker-icon aion-pin leaflet-zoom-animated leaflet-interactive",
+    "popup": "Monolith Material\n巨石材料 · Ellun River Marsh\n标记完成",
+    "hasCompleteBtn": true
+  },
+  {
+    "name": "popup-complete",
+    "stored": "{\"World_L_A\":[\"38f4124a-a94a-4033-848a-53e4d93d2262\"]}",
+    "btnText": "✓ 已完成",
+    "done": true
+  },
+  {
+    "name": "maps-light-1440",
+    "overflow": 0,
+    "tiles": 64,
+    "pins": 852,
+    "legend": true,
+    "spinner": false,
+    "viewport": {
+      "w": 894,
+      "h": 682
+    }
+  },
+  {
+    "name": "maps-light-390",
+    "overflow": 0,
+    "tiles": 64,
+    "pins": 852,
+    "legend": true,
+    "spinner": false,
+    "viewport": {
+      "w": 356,
+      "h": 521
+    }
+  },
+  {
+    "name": "maps-light-360",
+    "overflow": 0,
+    "tiles": 64,
+    "pins": 852,
+    "legend": true,
+    "spinner": false,
+    "viewport": {
+      "w": 326,
+      "h": 482
+    }
+  },
+  {
+    "name": "cubes-1440-dark",
+    "overflow": 0,
+    "imgs": 32,
+    "broken": [],
+    "zoneLinks": [
+      "/maps?map=World_L_A&show=hiddenCube",
+      "/maps?map=World_D_A&show=hiddenCube",
+      "/maps?map=Abyss_Reshanta_B&show=hiddenCube"
+    ],
+    "itemCards": 37,
+    "chips": "2 史诗 18 传说 1 稀有 11 特殊 8 普通",
+    "faq": 4,
+    "h1": "隐藏方块位置"
+  },
+  {
+    "name": "cubes-1440-light",
+    "overflow": 0,
+    "imgs": 32,
+    "broken": [],
+    "zoneLinks": [
+      "/maps?map=World_L_A&show=hiddenCube",
+      "/maps?map=World_D_A&show=hiddenCube",
+      "/maps?map=Abyss_Reshanta_B&show=hiddenCube"
+    ],
+    "itemCards": 37,
+    "chips": "2 史诗 18 传说 1 稀有 11 特殊 8 普通",
+    "faq": 4,
+    "h1": "隐藏方块位置"
+  },
+  {
+    "name": "cubes-390-light",
+    "overflow": 0,
+    "imgs": 32,
+    "broken": [],
+    "zoneLinks": [
+      "/maps?map=World_L_A&show=hiddenCube",
+      "/maps?map=World_D_A&show=hiddenCube",
+      "/maps?map=Abyss_Reshanta_B&show=hiddenCube"
+    ],
+    "itemCards": 37,
+    "chips": "2 史诗 18 传说 1 稀有 11 特殊 8 普通",
+    "faq": 4,
+    "h1": "隐藏方块位置"
+  },
+  {
+    "name": "cubes-360-dark",
+    "overflow": 0,
+    "imgs": 32,
+    "broken": [],
+    "zoneLinks": [
+      "/maps?map=World_L_A&show=hiddenCube",
+      "/maps?map=World_D_A&show=hiddenCube",
+      "/maps?map=Abyss_Reshanta_B&show=hiddenCube"
+    ],
+    "itemCards": 37,
+    "chips": "2 史诗 18 传说 1 稀有 11 特殊 8 普通",
+    "faq": 4,
+    "h1": "隐藏方块位置"
+  },
+  {
+    "name": "deeplink-hiddenCube",
+    "overflow": 0,
+    "pins": 129,
+    "status": [
+      "8,421 个标记 · 已显示 102"
+    ],
+    "activeMapBtn": "Verteron",
+    "sidebarText": "显示已完成\n区域边界\n收集进度\n0 / 662\n标记 · MARKERS\n重置\n地点\n163\n战场\n22\n占领据点\n15\n封印\n61\n传送点\n61\n村庄\n4\n收集物\n662\n隐藏方块\n102\n巨石材料\n560\n采集\n539\n怪物\n6467\n兽性\n2241\n智性\n2519\n自然\n893\n特殊\n814\nNPC\n590"
+  },
+  {
+    "name": "maps-360-details",
+    "overflow": 0,
+    "detailsOpen": true,
+    "asideVisible": "none"
+  },
+  {
+    "name": "perf",
+    "tReadyMs": 146,
+    "readyPins": 852,
+    "tMon": {
+      "ms": 353,
+      "pins": 917,
+      "status": "8,421 个标记 · 已显示 7,292"
+    }
+  }
+]

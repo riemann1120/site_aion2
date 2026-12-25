@@ -1,4 +1,8 @@
 @import "tailwindcss";
+/* Leaflet 基础样式：必须排在本文件所有覆盖规则之前（否则覆盖会被压回默认白底） */
+@import "leaflet/dist/leaflet.css";
+/* Leaflet 基础样式：必须排在本文件所有覆盖规则之前（否则覆盖会被压回默认白底） */
+@import "leaflet/dist/leaflet.css";
 
 /* ============================================================================
    颜色令牌 = 可切换的两套值（第四十二轮 · 浅色方案）
@@ -105,6 +109,21 @@
   --c-portrait-fade: #141d33;
   --c-portrait-fade-mid: rgba(20, 29, 51, 0.25);
   --c-overlay: rgba(4, 7, 15, 0.78);
+  /* ---- 地图模块（第四十四轮 · maps_system.md）----
+     画布恒深底（两主题共用）；图钉/区域标签只在深色画布上出现，故固定不随主题翻转。
+     画布外 UI 一律走语义令牌（gold/violet/jade/ember/azure）。 */
+  --c-map-bg: #070b15;
+  --c-map-region: rgba(255, 255, 255, 0.4);
+  --c-map-region-ink: rgba(232, 236, 246, 0.82);
+  --c-map-pin-location: #e3bd6e;
+  --c-map-pin-collection: #b6a0ff;
+  --c-map-pin-gathering: #7bd88f;
+  --c-map-pin-creature: #e06b5f;
+  --c-map-pin-monster: #e0708a;
+  --c-map-pin-npc: #6fc6e0;
+  --c-map-pin-quest: #5fd8cb;
+  --c-map-pin-ring: rgba(4, 7, 15, 0.85);
+  --c-map-pin-shadow: rgba(4, 7, 15, 0.7);
   /* 页面整体 color-scheme（原生控件：滚动条 / 表单 / 日期选择） */
   color-scheme: dark;
 }
@@ -193,6 +212,8 @@
   --c-portrait-fade: rgba(236, 229, 211, 0.72);
   --c-portrait-fade-mid: rgba(236, 229, 211, 0.16);
   --c-overlay: rgba(245, 241, 230, 0.86);
+  /* 地图画布浅色下仍是深底（略浅一档，像嵌在纸面上的地图）；图钉色不翻转 */
+  --c-map-bg: #141d33;
 
   color-scheme: light;
 }
@@ -429,4 +450,332 @@ input::-webkit-credentials-auto-fill-button {
   pointer-events: none;
   position: absolute;
   right: 0;
+}
+
+/* ============================================================================
+   地图模块（第四十四轮 · maps_system.md）
+   Leaflet 控件 / 弹窗 / 图钉 / 区域标签的主题化覆盖：全部走令牌，深浅两主题一致。
+   画布本身恒深底（--c-map-bg），图钉与区域标签用固定 --c-map-pin-* 令牌。
+   ============================================================================ */
+
+.leaflet-container {
+  background: var(--c-map-bg);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  outline: none;
+}
+.leaflet-container a {
+  color: var(--c-azure);
+}
+
+/* 缩放控件 */
+.leaflet-bar {
+  border: 1px solid var(--c-line);
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 8px 20px var(--c-shadow);
+}
+.leaflet-bar a,
+.leaflet-bar a:hover {
+  width: 32px;
+  height: 32px;
+  line-height: 32px;
+  background-color: var(--c-surface);
+  color: var(--c-ink);
+  border-bottom-color: var(--c-line);
+}
+.leaflet-bar a:hover {
+  background-color: var(--c-surface-2);
+  color: var(--c-gold-soft);
+}
+.leaflet-bar a.leaflet-disabled {
+  background-color: var(--c-surface);
+  color: var(--c-ink-faint);
+}
+.leaflet-bar a:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--c-gold);
+}
+/* 触屏环境下 Leaflet 会给 .leaflet-bar 加 .leaflet-touch 提升特异性（2px 黑边 / 30px 按钮），
+   这里用同等级更高特异性压回站点控件样式 */
+.leaflet-container.leaflet-touch .leaflet-bar {
+  border: 1px solid var(--c-line);
+  border-radius: 10px;
+  box-shadow: 0 8px 20px var(--c-shadow);
+}
+.leaflet-container.leaflet-touch .leaflet-bar a {
+  width: 32px;
+  height: 32px;
+  line-height: 32px;
+}
+.leaflet-container.leaflet-touch .leaflet-bar a:first-child {
+  border-top-left-radius: 9px;
+  border-top-right-radius: 9px;
+}
+.leaflet-container.leaflet-touch .leaflet-bar a:last-child {
+  border-bottom-right-radius: 9px;
+  border-bottom-left-radius: 9px;
+}
+/* 触屏环境下 Leaflet 会给 .leaflet-bar 加 .leaflet-touch 提升特异性（2px 黑边 / 30px 按钮），
+   这里用同等级更高特异性压回站点控件样式 */
+.leaflet-container.leaflet-touch .leaflet-bar {
+  border: 1px solid var(--c-line);
+  border-radius: 10px;
+  box-shadow: 0 8px 20px var(--c-shadow);
+}
+.leaflet-container.leaflet-touch .leaflet-bar a {
+  width: 32px;
+  height: 32px;
+  line-height: 32px;
+}
+.leaflet-container.leaflet-touch .leaflet-bar a:first-child {
+  border-top-left-radius: 9px;
+  border-top-right-radius: 9px;
+}
+.leaflet-container.leaflet-touch .leaflet-bar a:last-child {
+  border-bottom-right-radius: 9px;
+  border-bottom-left-radius: 9px;
+}
+
+/* 弹窗 */
+.leaflet-popup-content-wrapper {
+  background: var(--c-surface);
+  color: var(--c-ink);
+  border: 1px solid var(--c-line);
+  border-radius: 12px;
+  box-shadow: 0 14px 36px var(--c-shadow-strong);
+}
+.leaflet-popup-tip {
+  background: var(--c-surface);
+  border: 1px solid var(--c-line);
+  box-shadow: none;
+}
+.leaflet-popup-content {
+  margin: 14px 16px;
+  line-height: 1.5;
+}
+.leaflet-container a.leaflet-popup-close-button {
+  color: var(--c-ink-faint);
+  font-size: 18px;
+  padding: 6px 8px 0 0;
+}
+.leaflet-container a.leaflet-popup-close-button:hover {
+  color: var(--c-ink);
+}
+
+/* 区域名标签（画布内，深底上恒浅字） */
+.leaflet-tooltip.region-label {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  color: var(--c-map-region-ink);
+}
+.leaflet-tooltip.region-label::before {
+  display: none;
+}
+.region-label .rl-text {
+  display: inline-block;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--c-map-region-ink);
+  text-shadow: 0 1px 4px var(--c-map-pin-shadow);
+  pointer-events: none;
+}
+
+/* 标记：子类图标 / 色点 / 怪物立绘 */
+.aion-pin {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 0;
+}
+.aion-pin img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 3px var(--c-map-pin-shadow));
+  pointer-events: none;
+  user-select: none;
+}
+.aion-dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 0;
+}
+.aion-dot span {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  box-shadow:
+    0 0 0 1.5px var(--c-map-pin-ring),
+    0 0 6px currentColor;
+}
+.mob-pin {
+  border-radius: 9999px;
+  overflow: hidden;
+  background: var(--c-surface);
+  border: 2px solid var(--c-map-pin-npc);
+  box-shadow: 0 2px 8px var(--c-map-pin-shadow);
+}
+.mob-pin img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  user-select: none;
+}
+.mob-pin.mob-named {
+  border-color: var(--c-map-pin-location);
+}
+.mob-pin.mob-elite {
+  border-color: var(--c-map-pin-collection);
+}
+.mob-pin.mob-normal {
+  border-color: var(--c-map-pin-npc);
+}
+
+/* 弹窗内容（MapCanvas 注入） */
+.amp {
+  min-width: 180px;
+  max-width: 250px;
+  color: var(--c-ink);
+}
+.amp-head {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.amp-portrait {
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  border: 1px solid var(--c-line);
+  background: var(--c-surface-2);
+  object-fit: cover;
+}
+.amp-title {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--c-ink);
+}
+.amp-meta {
+  margin-top: 3px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--c-ink-dim);
+}
+.amp-dot {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 9999px;
+}
+.amp-drops {
+  margin-top: 10px;
+}
+.amp-drops-h {
+  margin-bottom: 5px;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--c-ink-faint);
+}
+.amp-drops-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-height: 108px;
+  overflow-y: auto;
+}
+.amp-drops-list span {
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--c-line);
+  background: var(--c-surface-2);
+  color: var(--c-ink-dim);
+  font-size: 10px;
+}
+.amp-complete {
+  margin-top: 10px;
+  width: 100%;
+  padding: 5px 10px;
+  border: 1px solid var(--c-gold);
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--c-gold-soft);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+.amp-complete:hover {
+  background: color-mix(in srgb, var(--c-gold) 14%, transparent);
+}
+.amp-complete.is-done {
+  background: var(--c-gold);
+  color: var(--c-on-gold);
+}
+.amp-complete:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--c-gold) 45%, transparent);
+}
+
+/* 地图图例（画布内浮层，恒深底） */
+.map-legend {
+  background: color-mix(in srgb, var(--c-map-bg) 90%, transparent);
+  border: 1px solid color-mix(in srgb, var(--c-map-region-ink) 22%, transparent);
+  color: var(--c-map-region-ink);
+  backdrop-filter: blur(6px);
+}
+.map-legend-title {
+  color: var(--c-map-region-ink);
+}
+.map-legend-label {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--c-map-region-ink) 62%, transparent);
+}
+.map-legend-note {
+  font-size: 10px;
+  line-height: 1.45;
+  color: color-mix(in srgb, var(--c-map-region-ink) 60%, transparent);
+}
+
+/* 地图加载指示（MapExplorer 遮罩内） */
+.map-spinner {
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  border: 2px solid color-mix(in srgb, var(--c-gold) 22%, transparent);
+  border-top-color: var(--c-gold);
+  animation: map-spin 0.8s linear infinite;
+}
+@keyframes map-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-spinner {
+    animation-duration: 1.8s;
+  }
 }

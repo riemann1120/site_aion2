@@ -44,6 +44,7 @@
 | 2026-12-05 | 首页图片策略：从台服抓真实游戏图（Hero 背景 hero.avif + 9 职业立绘 webp + 武器图标 png）下载至 `public/images/`，仅原型演示用（用户确认无侵权顾虑） | 拳星仅有 256px 纹章素材→按"纹章卡"设计处理；韩服图尚未侦察 |
 | 2026-12-06 | 静态导出配置：`output: 'export'` 开启；`cacheComponents` / `partialPrefetching` 关闭（Next 16 中二者与静态导出不兼容，create-next-app 默认开启会导致导出阶段报错） | 构建+静态服务器实测通过；访问方式须以 `out/` 为网站根目录走 http，详见进度记录第四轮 |
 | 2026-12-11 | **vblog 路由标识 = `vblog_id`**（D24）：`user_info` 加 `vblog_id`（VARCHAR(16) UNIQUE，base64url 8 字节随机串，注册生成，永久不可变）；`/u/<vblogId>` 路由，username 回归纯显示，数字 id 不出现在 URL | 详见 `vblog_system.md` §十二 D24 + `user_system.md` §二/§四；有迁移（0002） |
+| 2026-12-25 | **地图系统（Maps）立项**：参考 aion2hub.com/maps 移植世界地图（`/maps`）+ 隐藏方块（`/maps/hidden-cubes`）；子系统 SSOT = **`maps_system.md`**；零后端（不建表、不用 Redis/会话），静态数据 + localStorage；规划完成待拍板 Q1–Q5 | 详见 `maps_system.md`（参考站拆解 / D1–D11 / M0–M4 / Q1–Q5） |
 
 ## 五、待办任务
 
@@ -60,6 +61,7 @@
 - [ ] 韩服图片侦察（用户提及可参考韩服图片，尚未执行）
 - [ ] **用户系统（注册 / 登录）**：规划与实施文档 **`user_system.md`**（子系统 SSOT，作用等同本文件；2026-12-08 立项——D1–D10 决策、U0–U5 分阶段、Q1–Q8 已拍板；2027.01「开放注册」运营节点前须就绪；U3 余量（找回密码/守卫）待做）
 - [ ] **微博系统（发布 / feed / 互动）**：规划与实施文档 **`vblog_system.md`**（子系统 SSOT，作用等同本文件；2026-12-10 立项——参考 weibo.com 裁剪 F1–F11、D1–D20 决策、V0–V4 分阶段、Q1–Q9 已拍板；基于已完成用户系统生长；第五轮拍板 D7 改述 + D19/D20 时序 → 可进 V0）
+- [ ] **地图系统（世界地图 / 隐藏方块）**：规划与实施文档 **`maps_system.md`**（子系统 SSOT，2026-12-25 立项——参考 aion2hub.com/maps 两块全移植：`/maps` 交互地图 + `/maps/hidden-cubes`；零后端纯静态 + localStorage；D1–D11 决策 / M0–M4 分阶段 / **Q1–Q5 待拍板**；与用户/微博系统解耦）
 
 ## 六、进度记录
 
@@ -457,6 +459,23 @@
   - **DESIGN.md 新增节**「全出血大图区（Hero / 呼吸区）· 第四十三轮」——含选型表、6 条核心纪律、
     文字令牌对照表、对比度实测值。**改动 Hero / 呼吸区前必读**。
 
+- **2026-12-25（第四十四轮 · 地图系统立项：参考站拆解 + 移植规划）**
+  - **需求（用户）**：新增地图模块，参考 https://aion2hub.com/maps；两块都要——**世界地图** + **隐藏方块**；新模块与之前系统关系不大；先看参考站再思考如何移植。
+  - ✅ **参考站拆解**（实测抓取，非目测）：
+    - 世界地图 `/maps`：8 图（Elyos: Verteron `World_L_A` 8×8/8421 标记、Eltnen `World_L_B` 8×8/5195/KR-TW、Poeta `World_L_Starter` 4×4/空；Asmodian: Altgard `World_D_A` 8×8/9160、Morheim `World_D_B` 8×8/3667/KR-TW、Ishalgen `World_D_Starter` 5×5/空；Abyss: Lower Reshanta `Abyss_Reshanta_A` 4×4/221、Middle `Abyss_Reshanta_B` 2×2/13/KR-TW）→ 合计 **26,677 标记 / 66 区域 / 317 瓦片（1024px WebP，~15–20 MB）/ JSON 5.03 MB**；29 子类图标 / 220 立绘 / 1,043 截图（~100 MB，R2 远程）；5 大类 29 子类（地点/收集物/采集/怪物/NPC），默认只开 location+collection+creature（~2,300 个）；Leaflet 1.9.4 CRS.Simple + `imageOverlay` 瓦片（`/api/map-tile/{map}/{map}_{xx}_{yy}.webp`，坐标补零两位）+ divIcon/circleMarker + 区域多边形；筛选/搜索/完成度（`localStorage["aion2hub-progress-{map}"]`）/区域边界/图例/路线规划（Farming route）/深链 `?map=&show=&marker=`。
+    - 隐藏方块 `/maps/hidden-cubes`：172 个（Verteron 102 / Altgard 69 / Reshanta 1，3 区域卡 → 深链 `?show=hiddenCube`）；奖励 40 种（32 notable：2 Epic/18 Unique/1 Rare/11 Special + 8 common 说明），图标 `/api/icon/items/{id}`；FAQ 4 条。注：Eltnen/Morheim 数据里各有 26 方块但专题页不列（KR/TW 未上线）。
+  - ✅ **`maps_system.md` 成文（子系统 SSOT）**：定位（零后端纯静态 + localStorage，与用户/微博系统解耦）；F1–F10 功能清单；D1–D11 决策（路由 `/maps` + `/maps/hidden-cubes`、Leaflet 动态 import、本地镜像不镜像截图、按图拆包、瓦片 sharp 重压、单 key 进度、怪物 Canvas+缩放分级、UI 中文/实体名 v1 英文预留 `nameZh`、方块 3 区域 172 口径、物品数据驱动链接）；数据模型 TS 草拟；目录结构；**M0 数据管道 → M1 世界地图 → M2 隐藏方块 → M3 打磨（路线规划可选）→ M4 后续** 各带验收门；质量闸门 / R1–R8 风险。
+  - ✅ **待拍板 Q1–Q5**：Q1 数据范围（推荐全量，默认关怪物）／Q2 实体名语言（推荐 v1 英文 + `nameZh`）／Q3 资源镜像与瓦片重压（推荐接受，~+20 MB → 重压 ~8–12 MB）／Q4 路线规划是否 v1（推荐 M3）／Q5 是否立即开工 M0–M2。
+  - 同步：`plan.md` §四决策 + §五待办 + §7.4 候选 + 本轮记录。未动代码。
+  - **拍板（用户）**：Q1 全量 / Q2 先保留英文原名 / Q3 接受镜像+可重压但保留原图 / Q4 路线规划后置 / Q5 立即开工 M0–M2。
+  - ✅ **M0–M2 落地**：
+    - 数据管道：`scripts/maps/sync.mjs`（8 图 JSON → `public/maps/data`，去 `markers[].p`；317 瓦片原图存 `assets/maps/tiles-original/`、sharp q72 重压至 `public/maps/tiles/` 18.8→13.3 MB；29 图标 / 220 立绘 / 32 物品图标；`manifest.json` + `cube-rewards.json`）+ `scripts/maps/verify.mjs`（0 错）；`public/maps` 合计 20.7 MB。
+    - 令牌：`DESIGN.md` 增 `map-bg` / `map-region*` / `map-pin-*`（lint 0e0w），`globals.css` 增 `--c-map-*` + Leaflet 覆盖 + 图例 + `.map-spinner`；Leaflet CSS 改由 globals 顶部 `@import`（否则 Next 拆包顺序会把弹窗压回白底）。
+    - `/maps`：`MapExplorer` + `MapSelector` + `MapSidebar` + `MapCanvas` + `MapLegend` + `explorer-store` / `progress-store`（`useSyncExternalStore` 规避 set-state-in-effect；进度 `aion2-maps-progress-v1`；深链 `?map/?show/?marker`）；Nav 加「地图」。
+    - `/maps/hidden-cubes`：3 区域卡深链 + `CubeRewards`（chips + 32 卡）+ FAQ 4 条；服务端静态渲染。
+    - 验证：lint 0 error（仅既有 2 warning）/ tsc / build 绿；`design.md lint` 0e0w；CDP 实测 1440·390·360 双主题 0 溢出、825 默认标记、弹窗勾选持久化、开怪物 ~350 ms、深链仅 102 方块、32 图标 0 破图；截图基线 `docs/maps-baseline/`。
+  - ▶ **下一步**：M3/M4（可选）——完成度增强、路线规划、首页入口卡、中文实体名回填、物品词条联动。
+
 ## 七、阶段交接总结（2026-12-08 收尾 · 新会话从这里读起）
 
 > 本阶段（2026-12-05 立项 → 12-08 词条详情页升级与 console 清理）暂告段落。以下为交接摘要，供新会话快速恢复上下文。
@@ -495,3 +514,4 @@
 6. 小项：上线计划对齐 2027.01。（pre-existing lint warning 已于第十四轮清掉）
 7. **用户系统（注册 / 登录）**：规划与实施文档 `user_system.md`（2026-12-08 立项；范围 / D1–D10 决策 / U0–U5 分阶段 / R1–R5 风险 / Q1–Q8 已拍板均在该文件；对齐 2027.01「开放注册」运营节点；U3 余量待做）。
 8. **微博系统（发布 / feed / 互动）**：规划与实施文档 `vblog_system.md`（2026-12-10 立项；裁剪后 F1–F11 核心功能 / D1–D20 决策 / 9 表数据模型 / V0–V4 分阶段 / R1–R7 风险 / Q1–Q9 已拍板均在该文件；基于已完成用户系统生长，对齐 2027.01–02 MVP）。
+9. **地图系统（世界地图 / 隐藏方块）**：规划与实施文档 `maps_system.md`（2026-12-25 立项；参考 aion2hub.com/maps 两块全移植；零后端纯静态 + localStorage；D1–D11 / M0–M4 / Q1–Q5 待拍板；与用户/微博系统解耦）。

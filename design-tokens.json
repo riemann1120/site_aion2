@@ -213,6 +213,118 @@
         "hex": "#f0c75e"
       }
     },
+    "map-bg": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.027,
+          0.043,
+          0.082
+        ],
+        "hex": "#070b15"
+      }
+    },
+    "map-region": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          1,
+          1,
+          1
+        ],
+        "hex": "#ffffff",
+        "alpha": 0.4
+      }
+    },
+    "map-region-ink": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.91,
+          0.925,
+          0.965
+        ],
+        "hex": "#e8ecf6",
+        "alpha": 0.82
+      }
+    },
+    "map-pin-location": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.89,
+          0.741,
+          0.431
+        ],
+        "hex": "#e3bd6e"
+      }
+    },
+    "map-pin-collection": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.714,
+          0.627,
+          1
+        ],
+        "hex": "#b6a0ff"
+      }
+    },
+    "map-pin-gathering": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.482,
+          0.847,
+          0.561
+        ],
+        "hex": "#7bd88f"
+      }
+    },
+    "map-pin-creature": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.878,
+          0.42,
+          0.373
+        ],
+        "hex": "#e06b5f"
+      }
+    },
+    "map-pin-monster": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.878,
+          0.439,
+          0.541
+        ],
+        "hex": "#e0708a"
+      }
+    },
+    "map-pin-npc": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.435,
+          0.776,
+          0.878
+        ],
+        "hex": "#6fc6e0"
+      }
+    },
+    "map-pin-quest": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.373,
+          0.847,
+          0.796
+        ],
+        "hex": "#5fd8cb"
+      }
+    },
     "light": {
       "primary": {
         "$value": {
@@ -422,6 +534,17 @@
             0.353
           ],
           "hex": "#36425a"
+        }
+      },
+      "map-bg": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.078,
+            0.114,
+            0.2
+          ],
+          "hex": "#141d33"
         }
       },
       "hero-bg": {

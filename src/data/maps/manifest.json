@@ -1,0 +1,140 @@
+{
+  "source": "https://aion2hub.com",
+  "sourceUrl": "https://aion2hub.com/maps",
+  "extractedAt": "2026-12-25",
+  "syncedAt": "2026-12-25",
+  "tileQuality": 72,
+  "dataNote": "数据提取自 aion2hub.com（非官方整理）。Eltnen / Morheim / Chaotic Middle Reshanta 来自韩台服客户端 v110（2026-09-09）；Eltnen、Morheim 为第一章区域，国服/国际服尚未开放。",
+  "cubeRewardsTotal": 40,
+  "cubeRewardsShown": 32,
+  "cubeZones": [
+    {
+      "map": "World_L_A",
+      "hiddenCubes": 102
+    },
+    {
+      "map": "World_D_A",
+      "hiddenCubes": 69
+    },
+    {
+      "map": "Abyss_Reshanta_B",
+      "hiddenCubes": 1
+    }
+  ],
+  "totals": {
+    "maps": 8,
+    "mapsWithData": 8,
+    "markers": 26677,
+    "hiddenCubes": 172,
+    "tiles": 317
+  },
+  "maps": {
+    "World_L_A": {
+      "krTw": false,
+      "cols": 8,
+      "rows": 8,
+      "tile": 1024,
+      "tiles": 64,
+      "hasData": true,
+      "markers": 8421,
+      "hiddenCubes": 102,
+      "regions": 27,
+      "drops": 269,
+      "dataBytes": 1590787
+    },
+    "World_L_B": {
+      "krTw": true,
+      "cols": 8,
+      "rows": 8,
+      "tile": 1024,
+      "tiles": 64,
+      "hasData": true,
+      "markers": 5195,
+      "hiddenCubes": 26,
+      "regions": 0,
+      "drops": 191,
+      "dataBytes": 981743
+    },
+    "World_L_Starter": {
+      "krTw": false,
+      "cols": 4,
+      "rows": 4,
+      "tile": 1024,
+      "tiles": 16,
+      "hasData": true,
+      "markers": 0,
+      "hiddenCubes": 0,
+      "regions": 0,
+      "drops": 0,
+      "dataBytes": 126
+    },
+    "World_D_A": {
+      "krTw": false,
+      "cols": 8,
+      "rows": 8,
+      "tile": 1024,
+      "tiles": 64,
+      "hasData": true,
+      "markers": 9160,
+      "hiddenCubes": 69,
+      "regions": 26,
+      "drops": 246,
+      "dataBytes": 1719599
+    },
+    "World_D_B": {
+      "krTw": true,
+      "cols": 8,
+      "rows": 8,
+      "tile": 1024,
+      "tiles": 64,
+      "hasData": true,
+      "markers": 3667,
+      "hiddenCubes": 26,
+      "regions": 0,
+      "drops": 135,
+      "dataBytes": 686636
+    },
+    "World_D_Starter": {
+      "krTw": false,
+      "cols": 5,
+      "rows": 5,
+      "tile": 1024,
+      "tiles": 25,
+      "hasData": true,
+      "markers": 0,
+      "hiddenCubes": 0,
+      "regions": 0,
+      "drops": 0,
+      "dataBytes": 125
+    },
+    "Abyss_Reshanta_A": {
+      "krTw": false,
+      "cols": 4,
+      "rows": 4,
+      "tile": 1024,
+      "tiles": 16,
+      "hasData": true,
+      "markers": 221,
+      "hiddenCubes": 0,
+      "regions": 7,
+      "drops": 0,
+      "dataBytes": 32321
+    },
+    "Abyss_Reshanta_B": {
+      "krTw": true,
+      "cols": 2,
+      "rows": 2,
+      "tile": 1024,
+      "tiles": 4,
+      "hasData": true,
+      "markers": 13,
+      "hiddenCubes": 1,
+      "regions": 6,
+      "drops": 0,
+      "dataBytes": 4937
+    }
+  },
+  "tileBytes": 13911882,
+  "originalTileBytes": 18824120,
+  "publicBytes": 20740966
+}

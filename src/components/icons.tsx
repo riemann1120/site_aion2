@@ -122,6 +122,15 @@ const paths: Record<string, JSX.Element> = {
     </>
   ),
   bolt: <path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z" />,
+  check: <path d="m4 12.5 5 5L20 6.5" />,
+  chevron: <path d="m6 9 6 6 6-6" />,
+  locate: (
+    <>
+      <circle cx="12" cy="12" r="7" />
+      <circle cx="12" cy="12" r="2.5" />
+      <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+    </>
+  ),
   trash: (
     <>
       <path d="M3 6h18" />
