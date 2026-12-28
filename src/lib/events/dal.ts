@@ -13,6 +13,7 @@
  *   - 写路径（后台 CRUD / 投稿 / 投票）见 events_system.md §五，本期不实现。
  */
 
+import { cacheLife, cacheTag } from "next/cache";
 import { asc, desc, eq, sql } from "drizzle-orm";
 import { db } from "../db";
 import { eventActivity, eventNews } from "../db/schema";
@@ -70,7 +71,7 @@ function phaseOf(startAt: Date, endAt: Date, now: Date): ActivityPhase {
 
 /* ── 行 → 视图 ────────────────────────────────────────────── */
 
-function toActivityView(row: DbEventActivity, now: Date): ActivityView {
+export function toActivityView(row: DbEventActivity, now: Date): ActivityView {
   const endAtMs = realMs(row.endAt);
   const nowRealMs = realMs(now);
   return {
@@ -103,7 +104,7 @@ function toActivityView(row: DbEventActivity, now: Date): ActivityView {
   };
 }
 
-function toNewsView(row: DbEventNews): NewsView {
+export function toNewsView(row: DbEventNews): NewsView {
   return {
     id: row.id,
     slug: row.slug,
@@ -224,4 +225,20 @@ export async function getEventsPageData(
     updatedLabel,
     season: CURRENT_SEASON,
   };
+}
+
+/* ── 公开页缓存读路径（admin_system.md §6.3，Q1 方案 B） ─────────
+ *
+ * "use cache" + cacheTag("events") + cacheLife：
+ *   - 命中缓存时公开页请求 0 条 SQL；每 revalidate(300s) 后台刷新一次；
+ *   - 后台审核通过 / 上线 / 下线后 Server Action 调 updateTag("events") 立即失效；
+ *   - 活动阶段（进行中/即将开始/已结束）在缓存填充时刻计算，最多滞后 revalidate；
+ *     倒计时由客户端按 endAtMs 自算，不受缓存影响；
+ *   - 预览 / 后台列表不走本函数（直查库），草稿内容不会进入公开缓存。
+ */
+export async function getEventsPageDataCached(): Promise<EventsPageData> {
+  "use cache";
+  cacheTag("events");
+  cacheLife({ stale: 60, revalidate: 300, expire: 3600 });
+  return getEventsPageData();
 }

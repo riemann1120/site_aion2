@@ -19,7 +19,9 @@
     "seed:events": "node --env-file=.env.local --import tsx scripts/seed-events.ts",
     "backfill:forum": "node --env-file=.env.local --import tsx scripts/deploy/2026-12-25/backfill.ts",
     "backfill:thumbs": "node --env-file=.env.local --import tsx scripts/backfill-thumbs.ts",
-    "backfill:avatars": "node --env-file=.env.local --import tsx scripts/backfill-avatars.ts"
+    "backfill:avatars": "node --env-file=.env.local --import tsx scripts/backfill-avatars.ts",
+    "admin:grant": "node --env-file=.env.local --import tsx scripts/admin-grant.ts",
+    "admin:revoke": "node --env-file=.env.local --import tsx scripts/admin-grant.ts --revoke"
   },
   "dependencies": {
     "drizzle-kit": "^0.31.11",

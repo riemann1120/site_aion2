@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>后台 · 设计稿 | 永恒之塔2 国服资料站</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ============ 令牌：与 src/app/globals.css 完全一致 ============ */
+:root{
+  --c-abyss:#070b15; --c-abyss-deep:#04070f; --c-surface:#0d1424; --c-surface-2:#141d33;
+  --c-line:rgba(148,163,199,.14);
+  --c-gold:#d9a93f; --c-gold-soft:#f0c75e; --c-gold-deep:#9a741f;
+  --c-azure:#58a6e8; --c-ember:#e8703a; --c-violet:#b57be8; --c-jade:#4fc98a;
+  --c-ink:#e8ecf6; --c-ink-dim:#9aa4bd; --c-ink-faint:#7d89a6;
+  --c-on-gold:#070b15; --c-overlay:rgba(4,7,15,.78);
+  --c-shadow:rgba(4,7,15,.65); --c-shadow-strong:rgba(4,7,15,.6);
+  --c-gold-glow-sm:rgba(217,169,63,.35);
+  --c-portrait-fade:#141d33;
+  --ease-out-expo:cubic-bezier(.16,1,.3,1);
+  color-scheme:dark;
+}
+[data-theme="light"]{
+  --c-abyss:#f5f1e6; --c-abyss-deep:#e8e1cd; --c-surface:#fffdf8; --c-surface-2:#ece5d3;
+  --c-line:rgba(74,86,112,.16);
+  --c-gold:#8f6a14; --c-gold-soft:#7c590e; --c-gold-deep:#6f5110;
+  --c-azure:#1d5fa8; --c-ember:#9c3f17; --c-violet:#6d3fb5; --c-jade:#17673f;
+  --c-ink:#1b2436; --c-ink-dim:#4a5670; --c-ink-faint:#566179;
+  --c-on-gold:#fffdf8; --c-overlay:rgba(245,241,230,.86);
+  --c-shadow:rgba(27,36,54,.16); --c-shadow-strong:rgba(27,36,54,.14);
+  --c-gold-glow-sm:rgba(143,106,20,.22);
+  --c-portrait-fade:#ece5d3;
+  color-scheme:light;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  background:var(--c-abyss); color:var(--c-ink);
+  font-family:"Geist","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+  font-size:14px; line-height:1.55; -webkit-font-smoothing:antialiased; min-height:100vh;
+}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:root{
+  --font-sans:"Geist","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+  --font-display:"Cinzel","Songti SC","STSong","SimSun",serif;
+  --font-mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+.font-mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+
+/* ============ 后台壳：左菜单 232 + 右功能区 ============ */
+.shell{display:flex;min-height:100vh}
+.sidebar{
+  width:232px;flex-shrink:0;background:var(--c-abyss-deep);border-right:1px solid var(--c-line);
+  display:flex;flex-direction:column;position:sticky;top:0;height:100vh;z-index:40;
+}
+.brand{display:flex;align-items:center;gap:10px;padding:16px 16px 14px;border-bottom:1px solid var(--c-line)}
+.brand svg{width:10px;height:10px;flex-shrink:0}
+.brand-name{display:block;font-size:14px;font-weight:600;letter-spacing:.02em;line-height:1.25}
+.brand-sub{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.24em;color:color-mix(in srgb,var(--c-gold-soft) 80%,transparent);white-space:nowrap}
+.menu{flex:1;overflow-y:auto;padding:10px 8px 16px}
+.menu-group{margin-top:14px}
+.menu-group:first-child{margin-top:4px}
+.menu-title{font-size:11px;text-transform:uppercase;letter-spacing:.18em;color:var(--c-ink-faint);padding:0 10px 6px}
+.menu-item{
+  position:relative;display:flex;align-items:center;gap:10px;height:36px;padding:0 10px;border-radius:8px;
+  font-size:13.5px;color:var(--c-ink-dim);transition:background .2s var(--ease-out-expo),color .2s var(--ease-out-expo);
+}
+.menu-item:hover{background:var(--c-surface);color:var(--c-ink)}
+.menu-item.active{background:var(--c-surface);color:var(--c-ink)}
+.menu-item.active::before{
+  content:"";position:absolute;left:0;top:8px;bottom:8px;width:2px;border-radius:2px;background:var(--c-gold);
+}
+.menu-item .ico{width:16px;height:16px;flex-shrink:0;opacity:.85}
+.menu-item .badge{
+  margin-left:auto;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--c-gold);color:var(--c-on-gold);
+  font-family:var(--font-mono);font-size:11px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;
+}
+.sidebar-foot{border-top:1px solid var(--c-line);padding:10px 8px}
+.sidebar-foot a{display:flex;align-items:center;gap:8px;height:34px;padding:0 10px;border-radius:8px;font-size:13px;color:var(--c-ink-faint);transition:color .2s,background .2s}
+.sidebar-foot a:hover{color:var(--c-ink);background:var(--c-surface)}
+
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.topbar{
+  height:56px;flex-shrink:0;border-bottom:1px solid var(--c-line);background:var(--c-abyss);
+  display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 24px;position:sticky;top:0;z-index:30;
+}
+.crumb{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--c-ink-dim);min-width:0}
+.crumb .sep{color:var(--c-ink-faint)}
+.crumb .cur{color:var(--c-ink);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top-right{display:flex;align-items:center;gap:10px}
+.icon-btn{
+  width:32px;height:32px;border-radius:8px;border:1px solid var(--c-line);display:inline-flex;align-items:center;justify-content:center;
+  color:var(--c-ink-dim);transition:border-color .2s,color .2s;
+}
+.icon-btn:hover{border-color:color-mix(in srgb,var(--c-gold) 45%,transparent);color:var(--c-ink)}
+.icon-btn svg{width:15px;height:15px}
+.user-chip{display:flex;align-items:center;gap:8px;height:32px;padding:0 10px 0 4px;border-radius:999px;border:1px solid var(--c-line)}
+.user-chip .ava{width:24px;height:24px;border-radius:999px;background:var(--c-surface-2);border:1px solid var(--c-line);display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:var(--c-gold-soft)}
+.user-chip .nm{font-size:12.5px;color:var(--c-ink)}
+.user-chip .rl{font-size:11px;color:var(--c-ink-faint)}
+
+.content{width:100%;max-width:1200px;margin:0 auto;padding:24px}
+.page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:18px;flex-wrap:wrap}
+.page-head h1{font-size:20px;font-weight:600;letter-spacing:.01em}
+.page-head p{margin-top:4px;font-size:13px;color:var(--c-ink-dim)}
+.btn{
+  display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border-radius:8px;font-size:13px;font-weight:500;
+  border:1px solid var(--c-line);color:var(--c-ink);background:var(--c-surface);transition:border-color .2s,background .2s,transform .2s var(--ease-out-expo);
+}
+.btn:hover{border-color:color-mix(in srgb,var(--c-gold) 45%,transparent);background:var(--c-surface-2)}
+.btn-gold{background:var(--c-gold);border-color:var(--c-gold);color:var(--c-on-gold);font-weight:600}
+.btn-gold:hover{background:var(--c-gold-soft);border-color:var(--c-gold-soft)}
+.btn-sm{height:28px;padding:0 10px;font-size:12px;border-radius:6px}
+.btn-ghost{background:transparent}
+.btn-danger{color:var(--c-ember);border-color:color-mix(in srgb,var(--c-ember) 35%,transparent)}
+.btn-danger:hover{background:color-mix(in srgb,var(--c-ember) 10%,transparent);border-color:var(--c-ember)}
+
+/* ============ 筛选条 ============ */
+.filters{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.chips{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.chip{
+  height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--c-line);background:transparent;color:var(--c-ink-dim);
+  font-size:12.5px;display:inline-flex;align-items:center;gap:6px;transition:all .2s var(--ease-out-expo);
+}
+.chip:hover{color:var(--c-ink);border-color:color-mix(in srgb,var(--c-gold) 40%,transparent)}
+.chip.on{background:var(--c-surface);border-color:color-mix(in srgb,var(--c-gold) 55%,transparent);color:var(--c-ink)}
+.chip .n{font-family:var(--font-mono);font-size:11px;color:var(--c-ink-faint)}
+.chip.on .n{color:var(--c-gold-soft)}
+.search{
+  margin-left:auto;display:flex;align-items:center;gap:8px;height:32px;padding:0 10px;border-radius:8px;
+  background:var(--c-surface-2);border:1px solid var(--c-line);min-width:200px;
+}
+.search svg{width:14px;height:14px;color:var(--c-ink-faint);flex-shrink:0}
+.search input{flex:1;background:none;border:0;outline:0;color:var(--c-ink);font:inherit;font-size:12.5px}
+.search input::placeholder{color:var(--c-ink-faint)}
+
+/* ============ 表格 ============ */
+.table-wrap{background:var(--c-surface);border:1px solid var(--c-line);border-radius:12px;overflow:hidden}
+.table-scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:860px}
+th{
+  text-align:left;font-size:11.5px;font-weight:500;letter-spacing:.06em;color:var(--c-ink-faint);
+  padding:10px 14px;border-bottom:1px solid var(--c-line);white-space:nowrap;background:color-mix(in srgb,var(--c-surface) 92%,var(--c-abyss-deep));
+}
+td{padding:12px 14px;border-bottom:1px solid var(--c-line);font-size:13px;vertical-align:middle}
+tr:last-child td{border-bottom:0}
+tbody tr{transition:background .15s}
+tbody tr:hover{background:var(--c-surface-2)}
+.t-title{font-size:13.5px;font-weight:500;color:var(--c-ink);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.t-slug{font-family:var(--font-mono);font-size:11px;color:var(--c-ink-faint);margin-top:2px}
+.t-sub{font-size:12px;color:var(--c-ink-dim)}
+.t-time{font-family:var(--font-mono);font-size:12px;color:var(--c-ink-dim);white-space:nowrap}
+.t-actions{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.t-actions a,.t-actions button{font-size:12px;color:var(--c-ink-dim);padding:3px 6px;border-radius:6px;transition:color .15s,background .15s}
+.t-actions a:hover,.t-actions button:hover{color:var(--c-ink);background:var(--c-surface-2)}
+.t-actions .acc{color:var(--c-gold-soft)}
+
+/* 状态徽章 */
+.pill{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:999px;font-size:11.5px;font-weight:500;white-space:nowrap;border:1px solid transparent}
+.pill::before{content:"";width:5px;height:5px;border-radius:999px;background:currentColor;opacity:.9}
+.p-jade{color:var(--c-jade);background:color-mix(in srgb,var(--c-jade) 12%,transparent);border-color:color-mix(in srgb,var(--c-jade) 28%,transparent)}
+.p-gold{color:var(--c-gold-soft);background:color-mix(in srgb,var(--c-gold) 14%,transparent);border-color:color-mix(in srgb,var(--c-gold) 34%,transparent)}
+.p-azure{color:var(--c-azure);background:color-mix(in srgb,var(--c-azure) 12%,transparent);border-color:color-mix(in srgb,var(--c-azure) 28%,transparent)}
+.p-ember{color:var(--c-ember);background:color-mix(in srgb,var(--c-ember) 12%,transparent);border-color:color-mix(in srgb,var(--c-ember) 30%,transparent)}
+.p-dim{color:var(--c-ink-dim);background:color-mix(in srgb,var(--c-ink-dim) 10%,transparent);border-color:var(--c-line)}
+.p-faint{color:var(--c-ink-faint);background:color-mix(in srgb,var(--c-ink-faint) 10%,transparent);border-color:var(--c-line)}
+.pill.plain::before{display:none}
+.tag{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:5px;font-size:11px;color:var(--c-ink-dim);background:var(--c-surface-2);border:1px solid var(--c-line)}
+.tag-gold{color:var(--c-gold-soft);border-color:color-mix(in srgb,var(--c-gold) 34%,transparent);background:color-mix(in srgb,var(--c-gold) 10%,transparent)}
+.tag-ember{color:var(--c-ember);border-color:color-mix(in srgb,var(--c-ember) 30%,transparent);background:color-mix(in srgb,var(--c-ember) 8%,transparent)}
+.star{width:13px;height:13px;color:var(--c-gold)}
+.dim{color:var(--c-ink-faint)}
+
+/* ============ 审核中心：队列 + 预览 ============ */
+.review-grid{display:grid;grid-template-columns:312px minmax(0,1fr);gap:16px;align-items:start}
+.queue{background:var(--c-surface);border:1px solid var(--c-line);border-radius:12px;overflow:hidden;position:sticky;top:72px}
+.queue-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--c-line)}
+.queue-head h2{font-size:13px;font-weight:600}
+.queue-head span{font-family:var(--font-mono);font-size:11.5px;color:var(--c-ink-faint)}
+.q-item{display:block;padding:12px 14px;border-bottom:1px solid var(--c-line);cursor:pointer;transition:background .15s;position:relative}
+.q-item:last-child{border-bottom:0}
+.q-item:hover{background:var(--c-surface-2)}
+.q-item.on{background:var(--c-surface-2)}
+.q-item.on::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:2px;background:var(--c-gold);border-radius:2px}
+.q-meta{display:flex;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap}
+.q-title{font-size:13.5px;font-weight:500;color:var(--c-ink);line-height:1.45}
+.q-sub{margin-top:6px;font-size:11.5px;color:var(--c-ink-faint);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.q-sub .font-mono{font-size:11px}
+.preview-col{min-width:0;display:flex;flex-direction:column;gap:12px}
+.preview-bar{
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;border-radius:10px;
+  background:color-mix(in srgb,var(--c-gold) 10%,var(--c-surface));border:1px solid color-mix(in srgb,var(--c-gold) 32%,transparent);
+  font-size:12.5px;color:var(--c-ink);
+}
+.preview-bar .dot{width:7px;height:7px;border-radius:999px;background:var(--c-gold);flex-shrink:0;box-shadow:0 0 0 3px color-mix(in srgb,var(--c-gold) 22%,transparent)}
+.preview-bar b{font-weight:600}
+.preview-bar .hint{color:var(--c-ink-dim)}
+.preview-bar .right{margin-left:auto;display:flex;gap:6px;align-items:center}
+.preview-frame{background:var(--c-abyss);border:1px solid var(--c-line);border-radius:12px;overflow:hidden}
+.pv-head{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-bottom:1px solid var(--c-line);background:var(--c-abyss-deep)}
+.pv-head .url{font-family:var(--font-mono);font-size:11.5px;color:var(--c-ink-faint)}
+.pv-head .url b{color:var(--c-ink-dim);font-weight:500}
+/* 预览内的活动主推卡（复用公开页视觉） */
+.ev-hero{
+  position:relative;display:grid;grid-template-columns:1.05fr .95fr;min-height:340px;overflow:hidden;
+  background:
+    radial-gradient(60% 80% at 78% 40%, color-mix(in srgb,var(--c-gold) 13%,transparent), transparent 70%),
+    linear-gradient(140deg, var(--c-surface-2), var(--c-abyss) 62%);
+}
+.ev-hero-art{position:relative;min-height:280px}
+.ev-hero-art img{position:absolute;right:4%;bottom:0;height:104%;width:auto;max-width:none;object-fit:contain;filter:drop-shadow(0 18px 40px rgba(0,0,0,.5))}
+.ev-hero-art::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,var(--c-abyss) 0%,transparent 34%),linear-gradient(0deg,var(--c-abyss) 2%,transparent 38%)}
+.ev-hero-body{position:relative;z-index:2;padding:26px 26px 24px 6px;display:flex;flex-direction:column;gap:10px;justify-content:center}
+.ev-pills{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ev-kicker{font-family:var(--font-mono);font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--c-gold-soft)}
+.ev-title{font-family:var(--font-display);font-size:clamp(22px,2.6vw,30px);font-weight:700;letter-spacing:.06em;line-height:1.2}
+.ev-sum{font-size:13px;color:var(--c-ink-dim);line-height:1.7;max-width:44ch}
+.ev-cta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px}
+.ev-meta{display:flex;gap:18px;flex-wrap:wrap;margin-top:8px;padding-top:12px;border-top:1px solid var(--c-line)}
+.ev-meta .k{font-size:11px;color:var(--c-ink-faint);letter-spacing:.04em}
+.ev-meta .v{font-family:var(--font-mono);font-size:14px;color:var(--c-ink);margin-top:2px}
+.pv-detail{padding:16px 18px;border-top:1px solid var(--c-line);background:var(--c-surface)}
+.pv-detail h3{font-size:12.5px;font-weight:600;color:var(--c-ink);margin-bottom:8px;display:flex;align-items:center;gap:8px}
+.pv-detail h3::before{content:"";width:3px;height:12px;border-radius:2px;background:var(--c-gold)}
+.pv-detail p{font-size:12.5px;color:var(--c-ink-dim);line-height:1.75;margin-bottom:6px}
+.pv-detail p:last-child{margin-bottom:0}
+.action-bar{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 14px;
+  background:var(--c-surface);border:1px solid var(--c-line);border-radius:12px;
+}
+.action-bar .who{font-size:12px;color:var(--c-ink-dim)}
+.action-bar .who b{color:var(--c-ink);font-weight:500}
+.action-bar .btns{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+
+/* ============ 用户组：列表 + 权限矩阵 ============ */
+.groups-grid{display:grid;grid-template-columns:280px minmax(0,1fr);gap:16px;align-items:start}
+.glist{background:var(--c-surface);border:1px solid var(--c-line);border-radius:12px;overflow:hidden}
+.gitem{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--c-line);cursor:pointer;transition:background .15s}
+.gitem:last-child{border-bottom:0}
+.gitem:hover{background:var(--c-surface-2)}
+.gitem.on{background:var(--c-surface-2);box-shadow:inset 2px 0 0 var(--c-gold)}
+.gitem .nm{font-size:13.5px;font-weight:500}
+.gitem .sub{font-size:11.5px;color:var(--c-ink-faint);margin-top:2px}
+.gitem .cnt{margin-left:auto;font-family:var(--font-mono);font-size:11.5px;color:var(--c-ink-faint)}
+.gpanel{background:var(--c-surface);border:1px solid var(--c-line);border-radius:12px;overflow:hidden}
+.gpanel-head{padding:16px 18px;border-bottom:1px solid var(--c-line);display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.gpanel-head h2{font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.gpanel-head p{margin-top:4px;font-size:12.5px;color:var(--c-ink-dim)}
+.gpanel-head .ops{display:flex;gap:6px;flex-wrap:wrap}
+.gsec{padding:14px 18px;border-bottom:1px solid var(--c-line)}
+.gsec:last-child{border-bottom:0}
+.gsec-title{font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--c-ink-faint);margin-bottom:10px}
+.members{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.member{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 10px 0 4px;border-radius:999px;border:1px solid var(--c-line);background:var(--c-surface-2);font-size:12.5px}
+.member .ava{width:22px;height:22px;border-radius:999px;background:var(--c-abyss-deep);border:1px solid var(--c-line);display:inline-flex;align-items:center;justify-content:center;font-size:10.5px;color:var(--c-gold-soft);font-weight:600}
+.member .x{color:var(--c-ink-faint);font-size:14px;line-height:1;padding:0 2px}
+.member-add{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:999px;border:1px dashed color-mix(in srgb,var(--c-gold) 45%,transparent);color:var(--c-gold-soft);font-size:12.5px}
+.perm-group{padding:10px 0;border-bottom:1px dashed var(--c-line)}
+.perm-group:last-child{border-bottom:0}
+.perm-mod{font-size:12px;font-weight:600;color:var(--c-ink-dim);margin-bottom:6px;letter-spacing:.04em}
+.perm-row{display:flex;align-items:flex-start;gap:10px;padding:6px 0}
+.ck{width:16px;height:16px;border-radius:4px;border:1px solid var(--c-line);background:var(--c-surface-2);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
+.ck.on{background:var(--c-gold);border-color:var(--c-gold);color:var(--c-on-gold)}
+.ck.on svg{width:11px;height:11px}
+.ck.dis{opacity:.55}
+.perm-text{flex:1;min-width:0}
+.perm-text .k{font-family:var(--font-mono);font-size:11.5px;color:var(--c-ink);display:block}
+.perm-text .d{font-size:12px;color:var(--c-ink-dim);margin-top:1px}
+.perm-note{font-size:11.5px;color:var(--c-gold-soft);white-space:nowrap;padding-top:2px}
+
+/* ============ 视图切换（mockup 控制条） ============ */
+.view{display:none}
+.view.on{display:block}
+.mock-bar{
+  position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:90;
+  display:flex;align-items:center;gap:4px;padding:5px;border-radius:999px;
+  background:var(--c-overlay);border:1px solid var(--c-line);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  box-shadow:0 10px 30px var(--c-shadow-strong);
+}
+.mock-bar .tag-mini{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--c-gold-soft);padding:0 8px 0 10px;white-space:nowrap}
+.mock-bar button{padding:6px 12px;border-radius:999px;font-size:12.5px;color:var(--c-ink-dim);white-space:nowrap;transition:all .2s}
+.mock-bar button:hover{color:var(--c-ink)}
+.mock-bar button.on{background:var(--c-gold);color:var(--c-on-gold);font-weight:600}
+.mobile-btn{display:none}
+
+@media(max-width:1024px){
+  .sidebar{position:fixed;left:0;top:0;transform:translateX(-100%);transition:transform .28s var(--ease-out-expo);box-shadow:0 0 40px var(--c-shadow-strong)}
+  .sidebar.open{transform:none}
+  .mobile-btn{display:inline-flex}
+  .review-grid,.groups-grid{grid-template-columns:1fr}
+  .queue{position:static}
+  .ev-hero{grid-template-columns:1fr;min-height:0}
+  .ev-hero-art{min-height:220px;order:-1}
+  .ev-hero-art img{right:50%;transform:translateX(50%);height:108%}
+  .ev-hero-art::after{background:linear-gradient(0deg,var(--c-abyss) 2%,transparent 52%)}
+  .ev-hero-body{padding:4px 18px 20px}
+  .content{padding:18px 14px 84px}
+  .topbar{padding:0 14px}
+  .user-chip .rl{display:none}
+  .mock-bar{bottom:10px;max-width:calc(100vw - 20px);overflow-x:auto}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+  <!-- ══════════ 左侧菜单 ══════════ -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 0L10 5L5 10L0 5Z" fill="var(--c-gold)"/></svg>
+      <div>
+        <span class="brand-name">永恒之塔 2</span>
+        <span class="brand-sub">Admin Console</span>
+      </div>
+    </div>
+    <nav class="menu" aria-label="后台菜单">
+      <div class="menu-group">
+        <div class="menu-title">内容</div>
+        <a class="menu-item active" href="#" data-nav="events">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v16"/></svg>
+          活动管理
+        </a>
+        <a class="menu-item" href="#" data-nav="news">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h13v14H4zM17 8h3v9a2 2 0 0 1-2 2h-1M7 9h7M7 12h7M7 15h4"/></svg>
+          新闻管理
+        </a>
+      </div>
+      <div class="menu-group">
+        <div class="menu-title">审核</div>
+        <a class="menu-item" href="#" data-nav="reviews">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l2.5 2.5L16 9"/><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
+          审核中心
+          <span class="badge">3</span>
+        </a>
+      </div>
+      <div class="menu-group">
+        <div class="menu-title">系统</div>
+        <a class="menu-item" href="#" data-nav="admins">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 19c0-3 2.7-5 6-5s6 2 6 5M16 7h5M18.5 4.5v5"/></svg>
+          管理员
+        </a>
+        <a class="menu-item" href="#" data-nav="groups">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="2.6"/><circle cx="16.5" cy="9.5" r="2.2"/><path d="M3 19c0-2.6 2.2-4.4 5-4.4s5 1.8 5 4.4M13.5 19c0-2 1.5-3.4 3.3-3.4 1.9 0 3.2 1.4 3.2 3.4"/></svg>
+          用户组与权限
+        </a>
+        <a class="menu-item" href="#" data-nav="audit">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h6M9 16h6"/></svg>
+          审计日志
+        </a>
+      </div>
+    </nav>
+    <div class="sidebar-foot">
+      <a href="../public/index.html">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>
+        返回前台
+      </a>
+    </div>
+  </aside>
+
+  <!-- ══════════ 右侧功能区 ══════════ -->
+  <div class="main">
+    <header class="topbar">
+      <div class="crumb">
+        <button class="icon-btn mobile-btn" type="button" aria-label="菜单" onclick="document.getElementById('sidebar').classList.toggle('open')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+        <span id="crumbRoot">内容</span>
+        <span class="sep">/</span>
+        <span class="cur" id="crumbCur">活动管理</span>
+      </div>
+      <div class="top-right">
+        <button class="icon-btn" type="button" aria-label="切换主题" onclick="toggleTheme()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.5 6.5 0 0 0 9.8 9.8z"/></svg>
+        </button>
+        <div class="user-chip">
+          <span class="ava">R</span>
+          <span class="nm">riemann</span>
+          <span class="rl">· 超级管理员</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="content">
+
+      <!-- ═══════════════════════ 视图 1：活动管理 ═══════════════════════ -->
+      <section class="view on" id="view-events">
+        <div class="page-head">
+          <div>
+            <h1>活动管理</h1>
+            <p>站内运营活动的内容、时间窗口与上线状态。修改已上线内容会生成待审版本，审核通过后才替换线上内容。</p>
+          </div>
+          <button class="btn btn-gold" type="button">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            新建活动
+          </button>
+        </div>
+
+        <div class="filters">
+          <div class="chips">
+            <button class="chip on" type="button">全部 <span class="n">6</span></button>
+            <button class="chip" type="button">已上线 <span class="n">3</span></button>
+            <button class="chip" type="button">待审核 <span class="n">1</span></button>
+            <button class="chip" type="button">草稿 <span class="n">1</span></button>
+            <button class="chip" type="button">已驳回 <span class="n">0</span></button>
+            <button class="chip" type="button">已下线 <span class="n">1</span></button>
+          </div>
+          <label class="search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>
+            <input type="search" placeholder="搜索标题或 slug" aria-label="搜索活动">
+          </label>
+        </div>
+
+        <div class="table-wrap">
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>活动</th>
+                  <th>分类</th>
+                  <th>阶段</th>
+                  <th>状态</th>
+                  <th>主推</th>
+                  <th>排序</th>
+                  <th>时间窗口</th>
+                  <th>更新时间</th>
+                  <th style="text-align:right">操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>
+                    <div class="t-title">深渊捏脸大赛</div>
+                    <div class="t-slug">face-contest-s1</div>
+                  </td>
+                  <td><span class="tag">创意赛事</span></td>
+                  <td><span class="pill p-jade">进行中</span></td>
+                  <td><span class="pill p-jade">已上线</span></td>
+                  <td><svg class="star" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5 6.1 20.6l1.2-6.5L2.5 9.5l6.6-.9z"/></svg></td>
+                  <td class="font-mono t-sub">1</td>
+                  <td class="t-time">12.15 10:00 – 01.09 23:59</td>
+                  <td class="t-time">12-28 10:12</td>
+                  <td>
+                    <div class="t-actions" style="justify-content:flex-end">
+                      <a href="#" class="acc">编辑</a>
+                      <a href="#view-reviews" onclick="showView('reviews')">预览</a>
+                      <button type="button">下线</button>
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <div class="t-title">升级攻略赛 <span class="tag tag-gold">有修改待审</span></div>
+                    <div class="t-slug">leveling-guide-race</div>
+                  </td>
+                  <td><span class="tag">攻略征集</span></td>
+                  <td><span class="pill p-jade">进行中</span></td>
+                  <td><span class="pill p-jade">已上线</span></td>
+                  <td class="dim">—</td>
+                  <td class="font-mono t-sub">2</td>
+                  <td class="t-time">12.20 10:00 – 01.02 23:59</td>
+                  <td class="t-time">12-28 11:05</td>
+                  <td>
+                    <div class="t-actions" style="justify-content:flex-end">
+                      <a href="#" class="acc">编辑</a>
+                      <a href="#view-reviews" onclick="showView('reviews')">预览</a>
+                      <button type="button">下线</button>
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <div class="t-title">星夜时装秀 · 冬日篇</div>
+                    <div class="t-slug">starlight-fashion-show</div>
+                  </td>
+                  <td><span class="tag">外观搭配</span></td>
+                  <td><span class="pill p-azure">即将开始</span></td>
+                  <td><span class="pill p-gold">待审核</span></td>
+                  <td class="dim">—</td>
+                  <td class="font-mono t-sub">3</td>
+                  <td class="t-time">12.31 10:00 – 01.20 23:59</td>
+                  <td class="t-time">12-28 09:40</td>
+                  <td>
+                    <div class="t-actions" style="justify-content:flex-end">
+                      <a href="#" class="acc">编辑</a>
+                      <a href="#view-reviews" onclick="showView('reviews')">预览</a>
+                      <button type="button">撤回</button>
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <div class="t-title">首测反馈征集</div>
+                    <div class="t-slug">cbt-feedback</div>
+                  </td>
+                  <td><span class="tag">社区征集</span></td>
+                  <td><span class="pill p-faint">已结束</span></td>
+                  <td><span class="pill p-faint">已下线</span></td>
+                  <td class="dim">—</td>
+                  <td class="font-mono t-sub">10</td>
+                  <td class="t-time">11.20 10:00 – 12.05 23:59</td>
+                  <td class="t-time">12-05 23:59</td>
+                  <td>
+                    <div class="t-actions" style="justify-content:flex-end">
+                      <a href="#">编辑</a>
+                      <button type="button" class="acc">恢复上线</button>
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <div class="t-title">公会招募季</div>
+                    <div class="t-slug">guild-recruit-season</div>
+                  </td>
+                  <td><span class="tag">社区征集</span></td>
+                  <td><span class="pill p-faint">已结束</span></td>
+                  <td><span class="pill p-ember">已驳回</span></td>
+                  <td class="dim">—</td>
+                  <td class="font-mono t-sub">11</td>
+                  <td class="t-time">11.08 10:00 – 11.30 23:59</td>
+                  <td class="t-time">12-27 17:22</td>
+                  <td>
+                    <div class="t-actions" style="justify-content:flex-end">
+                      <a href="#" class="acc">编辑</a>
+                      <button type="button">删除草稿</button>
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <div class="t-title">深渊首杀竞速</div>
+                    <div class="t-slug">abyss-first-clear-race</div>
+                  </td>
+                  <td><span class="tag">竞速挑战</span></td>
+                  <td><span class="pill p-faint">已结束</span></td>
+                  <td><span class="pill p-faint">已下线</span></td>
+                  <td class="dim">—</td>
+                  <td class="font-mono t-sub">12</td>
+                  <td class="t-time">10.28 10:00 – 11.15 23:59</td>
+                  <td class="t-time">11-15 23:59</td>
+                  <td>
+                    <div class="t-actions" style="justify-content:flex-end">
+                      <a href="#">编辑</a>
+                      <button type="button" class="acc">恢复上线</button>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══════════════════════ 视图 2：审核中心 ═══════════════════════ -->
+      <section class="view" id="view-reviews">
+        <div class="page-head">
+          <div>
+            <h1>审核中心</h1>
+            <p>左侧为待审核队列（新建与修改统一排队），右侧实时预览上线后的效果。通过后立即生效，无需重新构建站点。</p>
+          </div>
+        </div>
+
+        <div class="review-grid">
+          <!-- 队列 -->
+          <div class="queue">
+            <div class="queue-head">
+              <h2>待审核</h2>
+              <span>3 条 · 按提交时间</span>
+            </div>
+            <a class="q-item on" href="#">
+              <div class="q-meta"><span class="tag">活动</span><span class="tag tag-gold">新建</span></div>
+              <div class="q-title">星夜时装秀 · 冬日篇</div>
+              <div class="q-sub"><span>由</span><b>riemann</b><span>提交</span><span class="font-mono">· 12-28 09:40</span></div>
+            </a>
+            <a class="q-item" href="#">
+              <div class="q-meta"><span class="tag">活动</span><span class="tag">修改</span></div>
+              <div class="q-title">升级攻略赛</div>
+              <div class="q-sub"><span>由</span><b>riemann</b><span>提交</span><span class="font-mono">· 12-28 11:05</span></div>
+            </a>
+            <a class="q-item" href="#">
+              <div class="q-meta"><span class="tag">新闻</span><span class="tag tag-gold">新建</span></div>
+              <div class="q-title">1 月 3 日「深渊回响」开服活动一览</div>
+              <div class="q-sub"><span>由</span><b>ops_w</b><span>提交</span><span class="font-mono">· 12-28 10:22</span></div>
+            </a>
+          </div>
+
+          <!-- 预览 -->
+          <div class="preview-col">
+            <div class="preview-bar">
+              <span class="dot"></span>
+              <b>预览模式 · 未上线内容</b>
+              <span class="hint">审核通过后才会出现在 /events，公开页当前仍显示旧版本</span>
+              <span class="right"><a class="btn btn-sm btn-ghost" href="#">← 返回队列</a></span>
+            </div>
+
+            <div class="preview-frame">
+              <div class="pv-head">
+                <span class="url">预览地址 <b>/admin/preview/activity/12</b></span>
+                <span class="tag">活动 · 新建</span>
+              </div>
+              <div class="ev-hero">
+                <div class="ev-hero-body">
+                  <div class="ev-pills">
+                    <span class="pill p-azure">即将开始</span>
+                    <span class="pill p-dim plain">外观搭配</span>
+                  </div>
+                  <div class="ev-kicker">Vol.03 / Season 1</div>
+                  <h2 class="ev-title">星夜时装秀 · 冬日篇</h2>
+                  <p class="ev-sum">以「冬日星夜」为主题搭配你的角色时装，人气投票前十将获得限定染色与站内展示位。</p>
+                  <div class="ev-cta">
+                    <span class="btn btn-gold btn-sm">查看活动</span>
+                    <span class="btn btn-sm btn-ghost">活动规则</span>
+                  </div>
+                  <div class="ev-meta">
+                    <div><div class="k">开启时间</div><div class="v">12.31 10:00</div></div>
+                    <div><div class="k">剩余</div><div class="v">3 天 00:00</div></div>
+                    <div><div class="k">已投稿</div><div class="v">0</div></div>
+                  </div>
+                </div>
+                <div class="ev-hero-art">
+                  <img src="../public/images/classes/gladiator.webp" alt="角色立绘（占位）">
+                </div>
+              </div>
+              <div class="pv-detail">
+                <h3>活动说明（上线后用户点击「查看活动」看到的内容）</h3>
+                <p>【主题】以「冬日星夜」为灵感搭配你的角色时装，配色、发型与配饰不限。</p>
+                <p>【参与方式】活动开启后投稿角色全身截图与搭配思路（100 字以内）。</p>
+                <p>【奖励】人气前十名获得限定染色「星夜蓝」与站内展示位；参与投稿即可获得限时称号「星夜旅人」。</p>
+              </div>
+            </div>
+
+            <div class="action-bar">
+              <div class="who">提交人 <b>riemann</b> · 2026-12-28 09:40 · 版本基于草稿 #12</div>
+              <div class="btns">
+                <button class="btn btn-danger" type="button">驳回</button>
+                <button class="btn btn-gold" type="button">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+                  通过并上线
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══════════════════════ 视图 3：用户组与权限 ═══════════════════════ -->
+      <section class="view" id="view-groups">
+        <div class="page-head">
+          <div>
+            <h1>用户组与权限</h1>
+            <p>后台用户沿用站内账号，进入白名单后按组授权；有效权限 = 所属各组权限的并集。</p>
+          </div>
+          <button class="btn btn-gold" type="button">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            新建用户组
+          </button>
+        </div>
+
+        <div class="groups-grid">
+          <div class="glist">
+            <div class="gitem on">
+              <div>
+                <div class="nm">审核员</div>
+                <div class="sub">审核内容、把关上线</div>
+              </div>
+              <span class="cnt">2 人</span>
+            </div>
+            <div class="gitem">
+              <div>
+                <div class="nm">内容编辑</div>
+                <div class="sub">写稿、提交审核</div>
+              </div>
+              <span class="cnt">3 人</span>
+            </div>
+            <div class="gitem">
+              <div>
+                <div class="nm">超级管理员</div>
+                <div class="sub">系统组 · 全部权限 · 不可修改</div>
+              </div>
+              <span class="cnt">1 人</span>
+            </div>
+            <div class="gitem">
+              <div>
+                <div class="nm">只读观察</div>
+                <div class="sub">仅查看列表与审计日志</div>
+              </div>
+              <span class="cnt">1 人</span>
+            </div>
+          </div>
+
+          <div class="gpanel">
+            <div class="gpanel-head">
+              <div>
+                <h2>审核员 <span class="tag">自定义组</span></h2>
+                <p>拥有审核权限的成员可以预览并处理待审核内容（不能审核自己提交的内容）。</p>
+              </div>
+              <div class="ops">
+                <button class="btn btn-sm" type="button">重命名</button>
+                <button class="btn btn-sm btn-danger" type="button">删除组</button>
+              </div>
+            </div>
+
+            <div class="gsec">
+              <div class="gsec-title">成员（2）</div>
+              <div class="members">
+                <span class="member"><span class="ava">R</span>riemann <span class="x">×</span></span>
+                <span class="member"><span class="ava">O</span>ops_w <span class="x">×</span></span>
+                <button class="member-add" type="button">＋ 添加成员</button>
+              </div>
+            </div>
+
+            <div class="gsec">
+              <div class="gsec-title">权限</div>
+              <div class="perm-group">
+                <div class="perm-mod">活动与新闻</div>
+                <div class="perm-row">
+                  <span class="ck on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+                  <div class="perm-text"><span class="k">admin.access</span><span class="d">进入后台（基线权限）</span></div>
+                </div>
+                <div class="perm-row">
+                  <span class="ck on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+                  <div class="perm-text"><span class="k">events.view</span><span class="d">查看活动 / 新闻后台列表、详情与预览</span></div>
+                </div>
+                <div class="perm-row">
+                  <span class="ck"></span>
+                  <div class="perm-text"><span class="k">events.edit</span><span class="d">新建、编辑、保存草稿、提交审核、撤回</span></div>
+                </div>
+                <div class="perm-row">
+                  <span class="ck on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+                  <div class="perm-text"><span class="k">events.review</span><span class="d">审核通过 / 驳回（不可审自己提交的内容）</span></div>
+                </div>
+                <div class="perm-row">
+                  <span class="ck"></span>
+                  <div class="perm-text"><span class="k">events.publish</span><span class="d">直接上线 / 下线 / 删除草稿（紧急通道）</span></div>
+                </div>
+              </div>
+              <div class="perm-group">
+                <div class="perm-mod">系统</div>
+                <div class="perm-row">
+                  <span class="ck"></span>
+                  <div class="perm-text"><span class="k">system.admins</span><span class="d">管理员白名单增删 / 禁用</span></div>
+                </div>
+                <div class="perm-row">
+                  <span class="ck"></span>
+                  <div class="perm-text"><span class="k">system.groups</span><span class="d">用户组与权限配置</span></div>
+                </div>
+                <div class="perm-row">
+                  <span class="ck"></span>
+                  <div class="perm-text"><span class="k">system.audit</span><span class="d">查看审计日志</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</div>
+
+<!-- 设计稿控制条（仅 mockup 用） -->
+<div class="mock-bar" role="tablist" aria-label="设计稿视图切换">
+  <span class="tag-mini">设计稿</span>
+  <button type="button" class="on" data-view="events" onclick="showView('events')">活动管理</button>
+  <button type="button" data-view="reviews" onclick="showView('reviews')">审核中心 · 预览</button>
+  <button type="button" data-view="groups" onclick="showView('groups')">用户组与权限</button>
+</div>
+
+<script>
+const META = {
+  events:  { root: "内容", cur: "活动管理", nav: "events" },
+  reviews: { root: "审核", cur: "审核中心", nav: "reviews" },
+  groups:  { root: "系统", cur: "用户组与权限", nav: "groups" },
+};
+function showView(name) {
+  document.querySelectorAll(".view").forEach((v) => v.classList.toggle("on", v.id === "view-" + name));
+  document.querySelectorAll(".mock-bar button").forEach((b) => b.classList.toggle("on", b.dataset.view === name));
+  document.querySelectorAll(".menu-item").forEach((m) => m.classList.toggle("active", m.dataset.nav === META[name].nav));
+  document.getElementById("crumbRoot").textContent = META[name].root;
+  document.getElementById("crumbCur").textContent = META[name].cur;
+  document.getElementById("sidebar").classList.remove("open");
+  window.scrollTo({ top: 0 });
+}
+function toggleTheme() {
+  const root = document.documentElement;
+  root.dataset.theme = root.dataset.theme === "light" ? "dark" : "light";
+}
+document.querySelectorAll(".menu-item").forEach((m) => {
+  m.addEventListener("click", (e) => {
+    e.preventDefault();
+    const nav = m.dataset.nav;
+    if (nav === "events" || nav === "reviews" || nav === "groups") showView(nav);
+  });
+});
+document.querySelectorAll(".chip").forEach((c) => c.addEventListener("click", () => {
+  c.parentElement.querySelectorAll(".chip").forEach((x) => x.classList.remove("on"));
+  c.classList.add("on");
+}));
+document.querySelectorAll(".q-item").forEach((q) => q.addEventListener("click", (e) => {
+  e.preventDefault();
+  document.querySelectorAll(".q-item").forEach((x) => x.classList.remove("on"));
+  q.classList.add("on");
+}));
+document.querySelectorAll(".gitem").forEach((g) => g.addEventListener("click", () => {
+  document.querySelectorAll(".gitem").forEach((x) => x.classList.remove("on"));
+  g.classList.add("on");
+}));
+document.querySelectorAll(".ck").forEach((ck) => ck.addEventListener("click", () => ck.classList.toggle("on")));
+if (new URLSearchParams(location.search).get("theme") === "light") toggleTheme();
+if (new URLSearchParams(location.search).get("view")) showView(new URLSearchParams(location.search).get("view"));
+</script>
+</body>
+</html>

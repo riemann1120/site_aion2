@@ -285,7 +285,7 @@ export interface SessionUser {
  *   - 软删 = deleted_at（NULL = 未删；S3 列表过滤 IS NULL）。
  * ══════════════════════════════════════════════════════════════ */
 
-import { text, tinyint } from "drizzle-orm/mysql-core";
+import { bigint, primaryKey, text, tinyint } from "drizzle-orm/mysql-core";
 
 /** 帖子可见性（Q3；MVP 全 public，列先备） */
 export const POST_VISIBILITIES = ["public", "private"] as const;
@@ -940,3 +940,182 @@ export type NewDbEventActivity = typeof eventActivity.$inferInsert;
 
 export type DbEventNews = typeof eventNews.$inferSelect;
 export type NewDbEventNews = typeof eventNews.$inferInsert;
+
+/* ══════════════════════════════════════════════════════════════
+ * 后台系统（Admin）数据模型 — admin_system.md §七 / 迁移 0006_admin.sql
+ *
+ *   admin_user              管理员白名单（引用 user_info.id；status active/disabled）
+ *   admin_group             权限组（is_system=1 = 超级管理员组：全权限、不可删改）
+ *   admin_group_member      组成员
+ *   admin_group_permission  组权限（permission 单源 = src/lib/admin/permissions.ts）
+ *   admin_revision          审核单（新建/修改统一队列；payload = 提交时全字段快照）
+ *   admin_audit_log         审计日志
+ * ══════════════════════════════════════════════════════════════ */
+
+export const ADMIN_STATUSES = ["active", "disabled"] as const;
+export type AdminStatus = (typeof ADMIN_STATUSES)[number];
+
+export const REVISION_STATUSES = [
+  "pending",
+  "approved",
+  "rejected",
+  "withdrawn",
+  "conflict",
+] as const;
+export type RevisionStatus = (typeof REVISION_STATUSES)[number];
+
+export const REVISION_ACTIONS = ["create", "update"] as const;
+export type RevisionAction = (typeof REVISION_ACTIONS)[number];
+
+/** 审核对象类型（后续扩展 guide / map / thread …） */
+export const REVISION_TARGET_TYPES = ["activity", "news"] as const;
+export type RevisionTargetType = (typeof REVISION_TARGET_TYPES)[number];
+
+export const adminUser = mysqlTable(
+  "admin_user",
+  {
+    /** 站内用户 id（主键；引用 user_info.id） */
+    userId: int("user_id", { unsigned: true }).primaryKey(),
+    /** 岗位 / 备注 */
+    title: varchar("title", { length: 64 }).default("").notNull(),
+    /** active / disabled */
+    status: varchar("status", { length: 16 }).default("active").notNull(),
+    grantedBy: int("granted_by", { unsigned: true }),
+    createdAt: datetime("created_at", { fsp: 3 })
+      .default(sql`CURRENT_TIMESTAMP(3)`)
+      .notNull(),
+    updatedAt: datetime("updated_at", { fsp: 3 })
+      .default(sql`CURRENT_TIMESTAMP(3)`)
+      .notNull(),
+  },
+  (t) => [
+    foreignKey({
+      name: "fk_admin_user_user",
+      columns: [t.userId],
+      foreignColumns: [userInfo.id],
+    }).onDelete("cascade"),
+    index("idx_admin_user_status").on(t.status),
+  ],
+);
+
+export const adminGroup = mysqlTable(
+  "admin_group",
+  {
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+    name: varchar("name", { length: 64 }).notNull(),
+    description: varchar("description", { length: 255 }).default("").notNull(),
+    /** 1 = 超级管理员组（全权限、不可删改） */
+    isSystem: tinyint("is_system", { unsigned: true }).default(0).notNull(),
+    createdBy: int("created_by", { unsigned: true }),
+    createdAt: datetime("created_at", { fsp: 3 })
+      .default(sql`CURRENT_TIMESTAMP(3)`)
+      .notNull(),
+    updatedAt: datetime("updated_at", { fsp: 3 })
+      .default(sql`CURRENT_TIMESTAMP(3)`)
+      .notNull(),
+  },
+  (t) => [unique("uk_admin_group_name").on(t.name)],
+);
+
+export const adminGroupMember = mysqlTable(
+  "admin_group_member",
+  {
+    groupId: int("group_id", { unsigned: true }).notNull(),
+    userId: int("user_id", { unsigned: true }).notNull(),
+    addedBy: int("added_by", { unsigned: true }),
+    createdAt: datetime("created_at", { fsp: 3 })
+      .default(sql`CURRENT_TIMESTAMP(3)`)
+      .notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.groupId, t.userId], name: "admin_group_member_pk" }),
+    index("idx_agm_user").on(t.userId),
+    foreignKey({
+      name: "fk_agm_group",
+      columns: [t.groupId],
+      foreignColumns: [adminGroup.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "fk_agm_user",
+      columns: [t.userId],
+      foreignColumns: [adminUser.userId],
+    }).onDelete("cascade"),
+  ],
+);
+
+export const adminGroupPermission = mysqlTable(
+  "admin_group_permission",
+  {
+    groupId: int("group_id", { unsigned: true }).notNull(),
+    permission: varchar("permission", { length: 64 }).notNull(),
+    createdAt: datetime("created_at", { fsp: 3 })
+      .default(sql`CURRENT_TIMESTAMP(3)`)
+      .notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.groupId, t.permission], name: "admin_group_permission_pk" }),
+    foreignKey({
+      name: "fk_agp_group",
+      columns: [t.groupId],
+      foreignColumns: [adminGroup.id],
+    }).onDelete("cascade"),
+  ],
+);
+
+export const adminRevision = mysqlTable(
+  "admin_revision",
+  {
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+    targetType: varchar("target_type", { length: 24 }).notNull(),
+    targetId: int("target_id", { unsigned: true }).notNull(),
+    /** create / update */
+    action: varchar("action", { length: 16 }).default("update").notNull(),
+    /** 提交时的全字段快照 */
+    payload: json("payload").notNull(),
+    /** 编辑所基于的内容行版本（冲突检测） */
+    baseUpdatedAt: datetime("base_updated_at", { fsp: 3 }),
+    /** pending / approved / rejected / withdrawn / conflict */
+    status: varchar("status", { length: 16 }).default("pending").notNull(),
+    submittedBy: int("submitted_by", { unsigned: true }).notNull(),
+    submittedAt: datetime("submitted_at", { fsp: 3 })
+      .default(sql`CURRENT_TIMESTAMP(3)`)
+      .notNull(),
+    reviewedBy: int("reviewed_by", { unsigned: true }),
+    reviewedAt: datetime("reviewed_at", { fsp: 3 }),
+    reviewNote: varchar("review_note", { length: 500 }).default("").notNull(),
+    appliedAt: datetime("applied_at", { fsp: 3 }),
+  },
+  (t) => [
+    index("idx_revision_queue").on(t.status, t.targetType, t.submittedAt),
+    index("idx_revision_target").on(t.targetType, t.targetId, t.status),
+  ],
+);
+
+export const adminAuditLog = mysqlTable(
+  "admin_audit_log",
+  {
+    id: bigint("id", { mode: "number", unsigned: true }).autoincrement().primaryKey(),
+    actorId: int("actor_id", { unsigned: true }).notNull(),
+    action: varchar("action", { length: 48 }).notNull(),
+    targetType: varchar("target_type", { length: 24 }).default("").notNull(),
+    targetId: int("target_id", { unsigned: true }),
+    summary: varchar("summary", { length: 255 }).default("").notNull(),
+    detail: json("detail"),
+    ip: varchar("ip", { length: 45 }),
+    createdAt: datetime("created_at", { fsp: 3 })
+      .default(sql`CURRENT_TIMESTAMP(3)`)
+      .notNull(),
+  },
+  (t) => [
+    index("idx_audit_actor").on(t.actorId, t.createdAt),
+    index("idx_audit_target").on(t.targetType, t.targetId),
+  ],
+);
+
+/* ── 后台系统类型导出 ─────────────────────────────────────── */
+
+export type DbAdminUser = typeof adminUser.$inferSelect;
+export type DbAdminGroup = typeof adminGroup.$inferSelect;
+export type DbAdminRevision = typeof adminRevision.$inferSelect;
+export type NewDbAdminRevision = typeof adminRevision.$inferInsert;
+export type DbAdminAuditLog = typeof adminAuditLog.$inferSelect;

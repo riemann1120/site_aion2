@@ -1,9 +1,11 @@
 /**
  * Next.js 16 Proxy（替代 middleware；Node.js runtime 默认）。
  *
- * 登录守卫（user_system.md U3；vblog_system.md D15 / S1）：
- *   matcher：/forum/:path+、/u/:vblogId/follow、/u/:vblogId/follower
+ * 登录守卫（user_system.md U3；vblog_system.md D15 / S1；admin_system.md §2.2）：
+ *   matcher：/forum/:path+、/u/:vblogId/follow、/u/:vblogId/follower、/admin/:path*
  *   未登录（cookie aion2_session 不存在）→ 302 /login?next=<原路径+查询>
+ *   /admin 用 :path*（零段或多段）连 /admin 根路径一起拦；/forum 用 :path+（见下）。
+ *   后台的真实鉴权（白名单 + 权限）在 (admin)/admin/layout.tsx 与各 action 内复验。
  *
  * ⚠️ 必须用 :path+（一段以上）而不是 :path*：path-to-regexp 的 * 是「零段或
  * 多段」，编译出的正则 `\/forum(?:\/(...))?$` 会连 /forum 根路径一起命中 →
@@ -45,5 +47,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/forum/:path+", "/u/:vblogId/follow", "/u/:vblogId/follower"],
+  matcher: ["/forum/:path+", "/u/:vblogId/follow", "/u/:vblogId/follower", "/admin/:path*"],
 };

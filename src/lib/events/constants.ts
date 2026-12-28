@@ -26,8 +26,16 @@ export const NEWS_CATEGORIES = [
 
 export type NewsCategoryKey = (typeof NEWS_CATEGORIES)[number]["key"];
 
-/** 内容生命周期（DB status 列；与展示状态无关） */
-export const CONTENT_STATUSES = ["draft", "published", "archived"] as const;
+/** 内容生命周期（DB status 列；与展示状态无关）
+ *  draft 草稿 / pending 待审核 / rejected 已驳回 / published 已上线 / archived 已下线
+ *  （审核流见 admin_system.md §5.1；公开页只读 published） */
+export const CONTENT_STATUSES = [
+  "draft",
+  "pending",
+  "rejected",
+  "published",
+  "archived",
+] as const;
 export type ContentStatus = (typeof CONTENT_STATUSES)[number];
 
 /**

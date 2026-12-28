@@ -315,6 +315,8 @@ rejected / withdrawn ──作者修改重提──▶ pending
 
 ## 六、第三期：后台管理（设计要点）
 
+> 后台系统的完整设计已独立为 **`admin_system.md`**（白名单/权限组/审核流/预览/发布缓存/布局/DDL 草案）；本节仅保留活动模块视角的要点，如有冲突以 `admin_system.md` 为准。
+
 - 路由：`/admin/events`（活动列表 + 表单）、`/admin/events/news`（新闻）、`/admin/events/submissions`（审核队列）、`/admin/events/[id]/votes`（投票统计）。
 - 守卫：`proxy.ts` matcher 拦 `/admin/:path+` 做 cookie 乐观重定向；布局/页面 `getSessionUser()` 校验 `role==='admin'`，非管理员 404/重定向；所有写 action 内 `requireAdmin()` 复验。
 - 活动表单字段 = §3.1 全列；保存时若 `is_featured=1`，事务内把其它活动 `is_featured=0`（同一时间仅一张主推）；`status` 切换 draft/published/archived；发布前校验 `start_at < end_at`、`slug` 合法且唯一。

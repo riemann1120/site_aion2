@@ -1,5 +1,5 @@
 import { io } from "next/cache";
-import { getEventsPageData } from "@/lib/events/dal";
+import { getEventsPageDataCached } from "@/lib/events/dal";
 import { formatRemaining } from "@/lib/events/format";
 import { GoldDiamond } from "../icons";
 import { ActivityShowcase } from "./ActivityShowcase";
@@ -16,7 +16,8 @@ export async function EventsContent() {
   // cacheComponents：时间窗口判定依赖 Date.now()（nowCst）→ 先 io() 退出静态壳，
   // 由 Suspense fallback 兜底（同 Next 16 blocking-prerender-current-time 指引）。
   await io();
-  const data = await getEventsPageData();
+  // 数据层缓存（"use cache" + cacheTag("events")）；后台发布走 updateTag("events") 即时失效
+  const data = await getEventsPageDataCached();
   const featuredRemaining = data.featured
     ? formatRemaining(data.featured.remainingMs).long
     : "";

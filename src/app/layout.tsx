@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Cinzel, Geist, Geist_Mono } from "next/font/google";
 import { AnimFlag } from "@/components/AnimFlag";
-import { UserProvider } from "@/components/UserProvider";
 import "./globals.css";
 
 const geist = Geist({
@@ -61,7 +60,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="flex min-h-full flex-col bg-abyss font-sans">
         <AnimFlag />
-        <UserProvider>{children}</UserProvider>
+        {children}
       </body>
     </html>
   );
