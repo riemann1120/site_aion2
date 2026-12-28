@@ -60,7 +60,18 @@ export function Nav() {
   const [regOpen, setRegOpen] = useState(false);
   const [acctOpen, setAcctOpen] = useState(false);
   const [guidesOpen, setGuidesOpen] = useState(false);
+  /** 当前入口高亮（由页面内 <NavPath /> 挂载时派发 aion2:nav-active 设置；不用 URL hook 以规避 layout 级 CLIENT_HOOK_DYNAMIC） */
+  const [activePath, setActivePath] = useState<string | null>(null);
   const router = useRouter();
+
+  useEffect(() => {
+    const onActive = (e: Event) => {
+      const detail = (e as CustomEvent<{ path?: string | null }>).detail;
+      setActivePath(detail?.path ?? null);
+    };
+    window.addEventListener("aion2:nav-active", onActive);
+    return () => window.removeEventListener("aion2:nav-active", onActive);
+  }, []);
 
   // ?next= 深链回跳（D15）：proxy.ts 未登录重定向到 /login?next=<原路径>。
   // /login 页内派发 aion2:open-login 事件（带 next）→ 自动弹登录框。
@@ -100,15 +111,23 @@ export function Nav() {
 
           {/* 桌面导航：P2 hover = 金色下划线自左扫入（expo 缓动） */}
           <nav className="hidden items-center gap-6 lg:flex">
-            {links.map((l) => (
-              <Link
-                key={l.href}
-                href={l.href}
-                className={`relative rounded-sm text-sm text-ink-dim transition-colors after:absolute after:-bottom-1 after:left-0 after:h-px after:w-full after:origin-left after:scale-x-0 after:bg-gold-soft/80 after:transition-transform after:duration-300 after:ease-out-expo hover:text-ink hover:after:scale-x-100 motion-reduce:after:transition-none ${linkFocus}`}
-              >
-                {l.label}
-              </Link>
-            ))}
+            {links.map((l) => {
+              const active = activePath === l.href;
+              return (
+                <Link
+                  key={l.href}
+                  href={l.href}
+                  aria-current={active ? "page" : undefined}
+                  className={`relative rounded-sm text-sm transition-colors after:absolute after:-bottom-1 after:left-0 after:h-px after:w-full after:origin-left after:bg-gold-soft/80 after:transition-transform after:duration-300 after:ease-out-expo motion-reduce:after:transition-none ${linkFocus} ${
+                    active
+                      ? "text-gold-soft after:scale-x-100"
+                      : "text-ink-dim after:scale-x-0 hover:text-ink hover:after:scale-x-100"
+                  }`}
+                >
+                  {l.label}
+                </Link>
+              );
+            })}
             {/* 攻略：可展开菜单（指南 / 升级两组，对齐参考站 Guides 双列下拉） */}
             <div className="group relative">
               <Link
@@ -158,9 +177,26 @@ export function Nav() {
             </div>
             <Link
               href="/forum"
-              className={`relative rounded-sm text-sm text-ink-dim transition-colors after:absolute after:-bottom-1 after:left-0 after:h-px after:w-full after:origin-left after:scale-x-0 after:bg-gold-soft/80 after:transition-transform after:duration-300 after:ease-out-expo hover:text-ink hover:after:scale-x-100 motion-reduce:after:transition-none ${linkFocus}`}
+              aria-current={activePath === "/forum" ? "page" : undefined}
+              className={`relative rounded-sm text-sm transition-colors after:absolute after:-bottom-1 after:left-0 after:h-px after:w-full after:origin-left after:bg-gold-soft/80 after:transition-transform after:duration-300 after:ease-out-expo motion-reduce:after:transition-none ${linkFocus} ${
+                activePath === "/forum"
+                  ? "text-gold-soft after:scale-x-100"
+                  : "text-ink-dim after:scale-x-0 hover:text-ink hover:after:scale-x-100"
+              }`}
             >
               论坛
+            </Link>
+            {/* 活动：站内运营活动 + 官方新闻（/events；2026-12-28） */}
+            <Link
+              href="/events"
+              aria-current={activePath === "/events" ? "page" : undefined}
+              className={`relative rounded-sm text-sm transition-colors after:absolute after:-bottom-1 after:left-0 after:h-px after:w-full after:origin-left after:bg-gold-soft/80 after:transition-transform after:duration-300 after:ease-out-expo motion-reduce:after:transition-none ${linkFocus} ${
+                activePath === "/events"
+                  ? "text-gold-soft after:scale-x-100"
+                  : "text-ink-dim after:scale-x-0 hover:text-ink hover:after:scale-x-100"
+              }`}
+            >
+              活动
             </Link>
           </nav>
 
@@ -245,7 +281,12 @@ export function Nav() {
                 key={l.href}
                 href={l.href}
                 onClick={() => setOpen(false)}
-                className={`rounded-lg px-3 py-2 text-sm text-ink-dim hover:bg-surface hover:text-ink ${linkFocus}`}
+                aria-current={activePath === l.href ? "page" : undefined}
+                className={`rounded-lg px-3 py-2 text-sm hover:bg-surface hover:text-ink ${linkFocus} ${
+                  activePath === l.href
+                    ? "font-medium text-gold-soft"
+                    : "text-ink-dim"
+                }`}
               >
                 {l.label}
               </Link>
@@ -298,9 +339,27 @@ export function Nav() {
             <Link
               href="/forum"
               onClick={() => setOpen(false)}
-              className={`rounded-lg px-3 py-2 text-sm text-ink-dim hover:bg-surface hover:text-ink ${linkFocus}`}
+              aria-current={activePath === "/forum" ? "page" : undefined}
+              className={`rounded-lg px-3 py-2 text-sm hover:bg-surface hover:text-ink ${linkFocus} ${
+                activePath === "/forum"
+                  ? "font-medium text-gold-soft"
+                  : "text-ink-dim"
+              }`}
             >
               论坛
+            </Link>
+            {/* 活动（移动端） */}
+            <Link
+              href="/events"
+              onClick={() => setOpen(false)}
+              aria-current={activePath === "/events" ? "page" : undefined}
+              className={`rounded-lg px-3 py-2 text-sm hover:bg-surface hover:text-ink ${linkFocus} ${
+                activePath === "/events"
+                  ? "font-medium text-gold-soft"
+                  : "text-ink-dim"
+              }`}
+            >
+              活动
             </Link>
             {user ? (
               <>

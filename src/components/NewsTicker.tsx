@@ -21,7 +21,7 @@ export function NewsTicker() {
           kicker="Intel"
           title="国服情报"
           desc="封测一手信息、BUG 汇总与测试周报——同步更新，官方溯源。"
-          href="#"
+          href="/events#news"
           cta="全部动态"
         />
       </Reveal>

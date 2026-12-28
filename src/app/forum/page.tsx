@@ -4,6 +4,7 @@ import { getSessionUserId } from "@/lib/auth/session";
 import { getThreads } from "@/lib/weibo/dal";
 import { CATEGORIES, THREAD_PAGE_SIZE, isValidCategory } from "@/lib/weibo/constants";
 import { Footer } from "@/components/Footer";
+import { NavPath } from "@/components/NavPath";
 import { ThreadList } from "@/components/weibo/ThreadList";
 import { Pagination } from "@/components/weibo/Pagination";
 
@@ -51,6 +52,7 @@ export default async function ForumPage({
 }) {
   return (
     <>
+      <NavPath path="/forum" />
       <main className="mx-auto w-full max-w-5xl flex-1 px-3 pb-16 pt-6 md:px-6">
         <div className="mb-4 flex items-end justify-between gap-3">
           <div>

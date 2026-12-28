@@ -757,3 +757,186 @@ export type NewDbVblogTopic = typeof vblogTopic.$inferInsert;
 
 export type DbVblogPostTopic = typeof vblogPostTopic.$inferSelect;
 export type NewDbVblogPostTopic = typeof vblogPostTopic.$inferInsert;
+
+/* ══════════════════════════════════════════════════════════════
+ * 活动系统数据模型（两表，events_system.md §三）
+ *
+ *   event_activity — 站内运营活动（捏脸大赛 / 升级攻略赛 / 时装秀 …）
+ *   event_news     — 官方新闻（公告 / 版本更新 / 赛事活动 / 社区动态）
+ *
+ * 约定（同用户系统）：
+ *   - id = int unsigned autoincrement；时间列 = datetime(3) UTC+8 墙钟；
+ *   - status 只管**内容生命周期**（draft / published / archived），不表达展示状态；
+ *     活动的「即将开始 / 进行中 / 已结束」由时间窗口（start_at / end_at）在 DAL 派生；
+ *   - 公开读路径一律过滤 status='published'；
+ *   - 分类枚举单源 = lib/events/constants.ts（varchar 存 key，不建枚举表）；
+ *   - submission_count 为冗余计数（未来投稿功能维护，口径同 vblog like_count）；
+ *   - 投稿 / 投票表（event_submission / event_vote）本期不建，设计见 events_system.md §五。
+ * ══════════════════════════════════════════════════════════════ */
+
+/**
+ * 站内运营活动表。
+ * is_featured = 主推大卡（活动区 bento 的 7 列主角，同一时间取排序最前的一张）；
+ * sort_order 小的在前（同状态内）。
+ */
+export const eventActivity = mysqlTable(
+  "event_activity",
+  {
+    /** 内部主键 */
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+
+    /** 路由标识（锚点 / 未来详情页 /events/<slug>；小写短横线） */
+    slug: varchar("slug", { length: 80 }).notNull(),
+
+    /** 标题 */
+    title: varchar("title", { length: 120 }).notNull(),
+
+    /** 眉标（主推卡 kicker，如 "Vol.01 / Season 1"） */
+    kicker: varchar("kicker", { length: 80 }).default("").notNull(),
+
+    /** 分类 key（creative / guide / fashion / race / community） */
+    category: varchar("category", { length: 24 }).default("creative").notNull(),
+
+    /** 卡片简介（1–2 句，列表展示） */
+    summary: varchar("summary", { length: 500 }).default("").notNull(),
+
+    /** 活动说明正文（规则 / 奖励 / 参与方式；纯文本分段，未来详情页复用） */
+    description: text("description"),
+
+    /** 奖励摘要（"限定外观 + 专属称号"） */
+    reward: varchar("reward", { length: 255 }).default("").notNull(),
+
+    /** 内容生命周期：draft / published / archived（展示状态由时间窗口派生） */
+    status: varchar("status", { length: 16 }).default("draft").notNull(),
+
+    /** 是否主推大卡（1 = 是） */
+    isFeatured: tinyint("is_featured", { unsigned: true }).default(0).notNull(),
+
+    /** 排序权重（小的在前） */
+    sortOrder: int("sort_order").default(0).notNull(),
+
+    /** 开始时间（UTC+8 墙钟；晚于 now = 即将开始） */
+    startAt: datetime("start_at", { fsp: 3 }).notNull(),
+
+    /** 结束时间（UTC+8 墙钟；早于 now = 已结束） */
+    endAt: datetime("end_at", { fsp: 3 }).notNull(),
+
+    /** 封面 / 立绘 URL（主推卡大图；空串 = 无图卡） */
+    coverImage: varchar("cover_image", { length: 512 }).default("").notNull(),
+
+    /** 封面 alt 文本 */
+    coverAlt: varchar("cover_alt", { length: 160 }).default("").notNull(),
+
+    /** 主按钮文案（空 = 不渲染主按钮） */
+    ctaLabel: varchar("cta_label", { length: 32 }).default("").notNull(),
+
+    /** 主按钮链接（空 = 打开站内说明弹窗；未来可填外链或详情页） */
+    ctaHref: varchar("cta_href", { length: 512 }).default("").notNull(),
+
+    /** 次按钮文案（空 = 不渲染） */
+    secondaryLabel: varchar("secondary_label", { length: 32 }).default("").notNull(),
+
+    /** 次按钮链接（空 = 打开站内说明弹窗） */
+    secondaryHref: varchar("secondary_href", { length: 512 }).default("").notNull(),
+
+    /** 投稿数（冗余计数；未来投稿功能维护，当前展示用） */
+    submissionCount: int("submission_count", { unsigned: true })
+      .default(0)
+      .notNull(),
+
+    /** 创建时间（UTC+8 墙钟；动态默认） */
+    createdAt: datetime("created_at", { fsp: 3 })
+      .default(sql`CURRENT_TIMESTAMP(3)`)
+      .notNull(),
+
+    /** 更新时间（UTC+8 墙钟；动态默认） */
+    updatedAt: datetime("updated_at", { fsp: 3 })
+      .default(sql`CURRENT_TIMESTAMP(3)`)
+      .notNull(),
+  },
+  (t) => [
+    /** slug 唯一（锚点 / 未来详情页） */
+    unique("uk_activity_slug").on(t.slug),
+    /** 公开列表：status + 主推 + 排序 */
+    index("idx_activity_list").on(t.status, t.isFeatured, t.sortOrder),
+    /** 时间窗口（进行中 / 即将开始 / 往期） */
+    index("idx_activity_window").on(t.status, t.startAt, t.endAt),
+  ],
+);
+
+/**
+ * 官方新闻表。
+ * is_pinned = 置顶（活动页新闻区置顶大卡；多条时取发布时间最新的一条）；
+ * published_at = 对外发布时间（列表倒序 + 日期展示口径，独立于 created_at）。
+ */
+export const eventNews = mysqlTable(
+  "event_news",
+  {
+    /** 内部主键 */
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+
+    /** 路由标识（未来详情页 /events/news/<slug>） */
+    slug: varchar("slug", { length: 120 }).notNull(),
+
+    /** 标题 */
+    title: varchar("title", { length: 160 }).notNull(),
+
+    /** 分类 key（announcement / update / event / community） */
+    category: varchar("category", { length: 24 })
+      .default("announcement")
+      .notNull(),
+
+    /** 摘要（列表一行；卡片两行） */
+    excerpt: varchar("excerpt", { length: 400 }).default("").notNull(),
+
+    /** 正文（纯文本分段，未来详情页复用） */
+    content: text("content"),
+
+    /** 缩略图 URL（置顶大卡用；空串 = 无图） */
+    coverImage: varchar("cover_image", { length: 512 }).default("").notNull(),
+
+    /** 缩略图 alt 文本 */
+    coverAlt: varchar("cover_alt", { length: 160 }).default("").notNull(),
+
+    /** 来源（"国服官网" / "官方微博" …） */
+    source: varchar("source", { length: 64 }).default("").notNull(),
+
+    /** 来源链接（官方原文 URL；空 = 无） */
+    sourceUrl: varchar("source_url", { length: 512 }).default("").notNull(),
+
+    /** 置顶（1 = 是） */
+    isPinned: tinyint("is_pinned", { unsigned: true }).default(0).notNull(),
+
+    /** 内容生命周期：draft / published / archived */
+    status: varchar("status", { length: 16 }).default("draft").notNull(),
+
+    /** 发布时间（UTC+8 墙钟；列表倒序 + 日期展示口径） */
+    publishedAt: datetime("published_at", { fsp: 3 }).notNull(),
+
+    /** 创建时间（UTC+8 墙钟；动态默认） */
+    createdAt: datetime("created_at", { fsp: 3 })
+      .default(sql`CURRENT_TIMESTAMP(3)`)
+      .notNull(),
+
+    /** 更新时间（UTC+8 墙钟；动态默认） */
+    updatedAt: datetime("updated_at", { fsp: 3 })
+      .default(sql`CURRENT_TIMESTAMP(3)`)
+      .notNull(),
+  },
+  (t) => [
+    /** slug 唯一 */
+    unique("uk_news_slug").on(t.slug),
+    /** 列表：status + 置顶 + 发布时间倒序 */
+    index("idx_news_list").on(t.status, t.isPinned, t.publishedAt),
+    /** 分类筛选：status + category + 发布时间倒序 */
+    index("idx_news_category").on(t.status, t.category, t.publishedAt),
+  ],
+);
+
+/* ── 活动系统类型导出 ─────────────────────────────────────── */
+
+export type DbEventActivity = typeof eventActivity.$inferSelect;
+export type NewDbEventActivity = typeof eventActivity.$inferInsert;
+
+export type DbEventNews = typeof eventNews.$inferSelect;
+export type NewDbEventNews = typeof eventNews.$inferInsert;
