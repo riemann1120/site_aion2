@@ -21,7 +21,9 @@
     "backfill:thumbs": "node --env-file=.env.local --import tsx scripts/backfill-thumbs.ts",
     "backfill:avatars": "node --env-file=.env.local --import tsx scripts/backfill-avatars.ts",
     "admin:grant": "node --env-file=.env.local --import tsx scripts/admin-grant.ts",
-    "admin:revoke": "node --env-file=.env.local --import tsx scripts/admin-grant.ts --revoke"
+    "admin:revoke": "node --env-file=.env.local --import tsx scripts/admin-grant.ts --revoke",
+    "migrate:admin": "node --env-file=.env.local --import tsx scripts/deploy/2026-12-28-admin/migrate.ts",
+    "backfill:admin": "node --env-file=.env.local --import tsx scripts/deploy/2026-12-28-admin/backfill.ts"
   },
   "dependencies": {
     "drizzle-kit": "^0.31.11",
