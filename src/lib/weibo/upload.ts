@@ -43,6 +43,24 @@ export interface UploadResult {
 
 export type UploadFail = { ok: false; message: string };
 
+/**
+ * 上传根目录绝对路径；`key` 为运行时动态段，由 resolveUploadKey 约束在 root 内。
+ * 此处显式加 `turbopackIgnore`：用户上传目录是运行时写入内容，
+ * 不参与构建期文件追踪（否则 Turbopack 会追踪整个项目，把源码/public 打进 server 输出）。
+ */
+function uploadRootAbs(): string {
+  // 上传目录为运行时写入的用户内容，不参与构建期文件追踪
+  return path.join(/*turbopackIgnore: true*/ process.cwd(), UPLOAD_ROOT);
+}
+
+/** 把受控相对 key 解析到 UPLOAD_ROOT 内；拒绝路径穿越 / 绝对路径 */
+function resolveUploadKey(key: string): string | null {
+  if (!key || path.isAbsolute(key) || key.includes("..")) return null;
+  const root = uploadRootAbs();
+  const abs = path.join(/*turbopackIgnore: true*/ root, key);
+  return abs === root || abs.startsWith(root + path.sep) ? abs : null;
+}
+
 /** MIME 白名单检查 */
 export function isImageType(mime: string): mime is ImageType {
   return (IMAGE_TYPES as readonly string[]).includes(mime);
@@ -92,7 +110,8 @@ async function makeThumb(buf: Buffer): Promise<Buffer | null> {
  * key = makeKey() 产出；存 UPLOAD_ROOT/key；返回 URL（+ thumbUrl）。
  */
 export async function put(key: string, file: Buffer): Promise<UploadResult | UploadFail> {
-  const abs = path.join(process.cwd(), UPLOAD_ROOT, key);
+  const abs = resolveUploadKey(key);
+  if (!abs) return { ok: false, message: "图片路径不合法" };
   try {
     await mkdir(path.dirname(abs), { recursive: true });
     await writeFile(abs, file);
@@ -106,7 +125,8 @@ export async function put(key: string, file: Buffer): Promise<UploadResult | Upl
   if (!thumb) return { ok: true, url, key, thumbUrl: url };
 
   const thumbKey = thumbKeyOf(key);
-  const thumbAbs = path.join(process.cwd(), UPLOAD_ROOT, thumbKey);
+  const thumbAbs = resolveUploadKey(thumbKey);
+  if (!thumbAbs) return { ok: true, url, key, thumbUrl: url };
   try {
     await writeFile(thumbAbs, thumb);
     return { ok: true, url, key, thumbUrl: `${UPLOAD_URL_PREFIX}/${thumbKey}` };
@@ -118,7 +138,8 @@ export async function put(key: string, file: Buffer): Promise<UploadResult | Upl
 
 /** 删图（软引用清理；key 不存在不报错） */
 export async function remove(key: string): Promise<boolean> {
-  const abs = path.join(process.cwd(), UPLOAD_ROOT, key);
+  const abs = resolveUploadKey(key);
+  if (!abs) return false;
   try {
     await unlink(abs);
     return true;
