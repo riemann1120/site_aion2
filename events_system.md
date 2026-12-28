@@ -150,11 +150,20 @@ status: 第一期 ✅（建表 + 公开页，已提交）；第二/三期 = 设�
 ### 3.4 初始化与运维
 
 ```bash
-npm run migrate        # 应用 0005_events.sql（本地 / 线上各一次）
-npm run seed:events    # 幂等种子（6 活动 + 6 新闻；按 slug 覆盖）
+# 本地开发
+npm run migrate          # 应用 0005_events.sql（一次性；本地 / 线上各一次）
+npm run seed:events      # 种子（6 活动 + 6 新闻；按 slug 覆盖 upsert，仅开发/演示迭代用）
+
+# 线上部署（幂等，部署包 scripts/deploy/2026-12-28/，详见其 README）
+npm run migrate:events -- --dry-run    # 预览：建表 + 4 索引（已存在则跳过）
+npm run migrate:events                 # 执行 DDL + 回读核验（列 / 索引）
+npm run backfill:events -- --dry-run   # 预览：待写入的种子行
+npm run backfill:events                # 写入缺失种子（只补缺、不覆盖已有 slug）+ 回读核验
 ```
 
-回滚：两表为全新表，`DROP TABLE event_news, event_activity;` 即可（无存量依赖）。
+- 种子数据单源 = `scripts/seed-events-data.ts`（`seed:events` 与 `backfill:events` 共用）。
+- 线上重跑 `backfill:events` 不会覆盖后台/人工改过的行（slug 已存在即跳过）；重跑结果 = 0 行待写入。
+- 回滚：两表为全新表，`DROP TABLE event_news, event_activity;` 即可（无存量依赖）。
 
 ---
 

@@ -12,7 +12,9 @@
 --   published_at  datetime(3)  NOT NULL  对外发布时间（列表倒序 + 日期展示口径）
 --
 -- 约定：时间列 = datetime(3) 北京墙钟（U2f）；分类枚举单源 = lib/events/constants.ts。
--- 一次性迁移（表已存在会报错）；本地 / 线上各执行一次。
+-- 字符集显式钉住 DEFAULT CHARACTER SET utf8mb4（与 scripts/deploy/2026-12-28/migrate.ts 及 vblog_* 建表口径一致，
+-- 不随库默认排序规则漂移；MySQL 8 下排序规则为 utf8mb4_0900_ai_ci）。
+-- 一次性迁移（表已存在会报错）；本地 / 线上各执行一次（线上请用幂等脚本 npm run migrate:events）。
 
 CREATE TABLE `event_activity` (
 	`id` int unsigned AUTO_INCREMENT NOT NULL,
@@ -39,7 +41,7 @@ CREATE TABLE `event_activity` (
 	`updated_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
 	CONSTRAINT `event_activity_id` PRIMARY KEY(`id`),
 	CONSTRAINT `uk_activity_slug` UNIQUE(`slug`)
-);
+) DEFAULT CHARACTER SET utf8mb4;
 --> statement-breakpoint
 CREATE TABLE `event_news` (
 	`id` int unsigned AUTO_INCREMENT NOT NULL,
@@ -59,7 +61,7 @@ CREATE TABLE `event_news` (
 	`updated_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
 	CONSTRAINT `event_news_id` PRIMARY KEY(`id`),
 	CONSTRAINT `uk_news_slug` UNIQUE(`slug`)
-);
+) DEFAULT CHARACTER SET utf8mb4;
 --> statement-breakpoint
 CREATE INDEX `idx_activity_list` ON `event_activity` (`status`,`is_featured`,`sort_order`);
 --> statement-breakpoint
